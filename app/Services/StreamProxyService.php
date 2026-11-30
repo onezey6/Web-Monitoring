@@ -1,0 +1,168 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Camera;
+use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Http;
+use RuntimeException;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+
+class StreamProxyService
+{
+    /**
+     * Validate that target URL belongs to the camera's allowlisted origins (SSRF protection)
+     * and proxy the HLS playlist / TS segment / MJPEG stream with clean CORS headers.
+     */
+    public function proxy(Camera $camera, ?string $requestedUrl = null): Response|StreamedResponse
+    {
+        $targetUrl = $requestedUrl ? trim($requestedUrl) : $camera->resolved_stream_url;
+
+        if (! $this->isAllowedForCamera($camera, $targetUrl)) {
+            throw new RuntimeException('URL target ditolak oleh kebijakan anti-SSRF proxy.');
+        }
+
+        $timeout = (int) config('cctv.proxy.timeout', 15);
+        $userAgent = (string) config('cctv.sync.user_agent');
+
+        $upstream = Http::timeout($timeout)
+            ->withHeaders(['User-Agent' => $userAgent])
+            ->withOptions(['stream' => true, 'verify' => false])
+            ->get($targetUrl);
+
+        if (! $upstream->successful()) {
+            return response('Upstream stream unavailable (HTTP ' . $upstream->status() . ')', 502)
+                ->header('Access-Control-Allow-Origin', '*');
+        }
+
+        $contentType = $upstream->header('Content-Type') ?: 'application/octet-stream';
+        $isPlaylist = str_contains(strtolower($targetUrl), '.m3u8')
+            || str_contains(strtolower($contentType), 'mpegurl');
+
+        if ($isPlaylist) {
+            $body = $upstream->body();
+            $rewritten = $this->rewriteM3u8Playlist($body, $targetUrl, $camera);
+
+            return response($rewritten, 200, [
+                'Content-Type' => 'application/vnd.apple.mpegurl',
+                'Cache-Control' => 'no-cache, no-store, must-revalidate',
+                'Access-Control-Allow-Origin' => '*',
+                'Access-Control-Allow-Methods' => 'GET, OPTIONS',
+            ]);
+        }
+
+        if (! str_contains(strtolower($contentType), 'multipart/x-mixed-replace')) {
+            $body = $upstream->body();
+
+            return response($body, 200, [
+                'Content-Type' => $contentType,
+                'Content-Length' => (string) strlen($body),
+                'Cache-Control' => 'no-cache',
+                'Access-Control-Allow-Origin' => '*',
+                'Access-Control-Allow-Methods' => 'GET, OPTIONS',
+            ]);
+        }
+
+        $psrBody = $upstream->toPsrResponse()->getBody();
+
+        return response()->stream(function () use ($psrBody): void {
+            while (! $psrBody->eof()) {
+                echo $psrBody->read(8192);
+                if (ob_get_level() > 0) {
+                    ob_flush();
+                }
+                flush();
+            }
+        }, 200, [
+            'Content-Type' => $contentType,
+            'Cache-Control' => 'no-cache',
+            'Access-Control-Allow-Origin' => '*',
+            'Access-Control-Allow-Methods' => 'GET, OPTIONS',
+        ]);
+    }
+
+    /**
+     * Prevent SSRF: only allow exact allowlisted URLs or sub-paths on the exact same host/port
+     * as one of the camera's registered stream URLs.
+     */
+    public function isAllowedForCamera(Camera $camera, string $targetUrl): bool
+    {
+        $parsedTarget = parse_url($targetUrl);
+        if (! is_array($parsedTarget) || empty($parsedTarget['scheme']) || empty($parsedTarget['host'])) {
+            return false;
+        }
+
+        $scheme = strtolower($parsedTarget['scheme']);
+        if (! in_array($scheme, config('cctv.proxy.allowed_schemes', ['http', 'https']), true)) {
+            return false;
+        }
+
+        $targetHost = strtolower($parsedTarget['host']);
+        $targetPort = $parsedTarget['port'] ?? ($scheme === 'https' ? 443 : 80);
+
+        foreach ($camera->getAllAllowedStreamUrls() as $allowedUrl) {
+            $parsedAllowed = parse_url($allowedUrl);
+            if (! is_array($parsedAllowed) || empty($parsedAllowed['host'])) {
+                continue;
+            }
+            $allowedScheme = strtolower($parsedAllowed['scheme'] ?? 'http');
+            $allowedHost = strtolower($parsedAllowed['host']);
+            $allowedPort = $parsedAllowed['port'] ?? ($allowedScheme === 'https' ? 443 : 80);
+
+            if ($targetHost === $allowedHost && (int) $targetPort === (int) $allowedPort) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private function rewriteM3u8Playlist(string $content, string $baseUrl, Camera $camera): string
+    {
+        $proxyBase = route('proxy.stream', ['camera' => $camera->id]);
+        $lines = preg_split('/\r\n|\r|\n/', $content) ?: [];
+        $rewritten = [];
+
+        foreach ($lines as $line) {
+            $trimmed = trim($line);
+            if ($trimmed === '' || str_starts_with($trimmed, '#')) {
+                // Rewrite URI="..." inside EXT-X-KEY or EXT-X-MAP tags
+                if (str_contains($trimmed, 'URI="')) {
+                    $trimmed = preg_replace_callback('/URI="([^"]+)"/', function (array $m) use ($baseUrl, $proxyBase): string {
+                        $abs = $this->resolveRelativeUrl($baseUrl, $m[1]);
+
+                        return 'URI="' . $proxyBase . '?url=' . urlencode($abs) . '"';
+                    }, $trimmed) ?? $trimmed;
+                }
+                $rewritten[] = $trimmed;
+                continue;
+            }
+
+            $absoluteSegmentUrl = $this->resolveRelativeUrl($baseUrl, $trimmed);
+            $rewritten[] = $proxyBase . '?url=' . urlencode($absoluteSegmentUrl);
+        }
+
+        return implode("\n", $rewritten);
+    }
+
+    private function resolveRelativeUrl(string $baseUrl, string $relative): string
+    {
+        if (preg_match('/^https?:\/\//i', $relative)) {
+            return $relative;
+        }
+
+        $parsed = parse_url($baseUrl);
+        $scheme = $parsed['scheme'] ?? 'https';
+        $host = $parsed['host'] ?? '';
+        $port = isset($parsed['port']) ? ':' . $parsed['port'] : '';
+
+        if (str_starts_with($relative, '/')) {
+            return "{$scheme}://{$host}{$port}{$relative}";
+        }
+
+        $basePath = $parsed['path'] ?? '/';
+        $dir = rtrim(dirname($basePath), '/\\');
+
+        return "{$scheme}://{$host}{$port}{$dir}/{$relative}";
+    }
+}

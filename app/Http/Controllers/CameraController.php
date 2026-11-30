@@ -1,0 +1,377 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Http\Requests\StoreCameraRequest;
+use App\Http\Requests\UpdateCameraRequest;
+use App\Models\Camera;
+use App\Models\CameraIncident;
+use App\Models\UserPreference;
+use App\Services\CameraCodeService;
+use App\Services\CameraDeduplicationService;
+use App\Services\CameraHealthService;
+use App\Services\CctvSourceSyncService;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\View\View;
+
+class CameraController extends Controller
+{
+    private const FOREIGN_REGIONS = [
+        'Inggris (London)',
+        'Finlandia',
+        'Malaysia (Kuala Lumpur)',
+        'Singapura',
+    ];
+
+    public function __construct(
+        private readonly CameraCodeService $cameraCodeService,
+        private readonly CameraDeduplicationService $deduplicationService,
+        private readonly CctvSourceSyncService $syncService,
+        private readonly CameraHealthService $healthService
+    ) {}
+
+    public function dashboard(Request $request): View
+    {
+        $preference = UserPreference::firstOrCreate(
+            ['user_id' => $request->user()->id],
+            ['active_theme' => 'dark', 'default_grid' => '4x4']
+        );
+
+        $portals = Camera::query()
+            ->select('source_portal')
+            ->distinct()
+            ->orderBy('source_portal')
+            ->pluck('source_portal')
+            ->merge(array_keys(config('cctv.sync.portals', [])))
+            ->unique()
+            ->values();
+
+        $regionCounts = Camera::query()
+            ->whereNotNull('region')
+            ->where('region', '!=', '')
+            ->selectRaw('region, COUNT(*) as total')
+            ->groupBy('region')
+            ->orderBy('region')
+            ->get();
+
+        $domesticRegions = $regionCounts->whereNotIn('region', self::FOREIGN_REGIONS)->values();
+        $internationalRegions = $regionCounts->whereIn('region', self::FOREIGN_REGIONS)->values();
+
+        return view('dashboard', [
+            'preference' => $preference,
+            'portals' => $portals,
+            'domesticRegions' => $domesticRegions,
+            'internationalRegions' => $internationalRegions,
+            'nextCode' => $this->cameraCodeService->previewNextCode(),
+            'go2rtcBaseUrl' => config('cctv.go2rtc_base_url'),
+            'lastSync' => $this->syncService->getLastSummary(),
+        ]);
+    }
+
+    public function index(Request $request): JsonResponse
+    {
+        $query = $this->buildFilteredQuery($request)->withCount('incidents');
+
+        $perPage = min(max((int) $request->integer('per_page', 12), 1), 48);
+        $paginator = $query->orderByDesc('is_pinned')->orderByDesc('id')->paginate($perPage);
+
+        $items = $paginator->getCollection()->map(fn (Camera $cam): array => $this->serializeCamera($cam));
+
+        $totalUnique = Camera::count();
+        $totalOnline = Camera::where('status', 'Online')->count();
+        $totalOffline = Camera::where('status', 'Offline')->count();
+        $totalPinned = Camera::where('is_pinned', true)->count();
+        $totalWithGps = Camera::whereNotNull('latitude')->whereNotNull('longitude')->count();
+        $totalMergedBackups = (int) Camera::query()
+            ->whereNotNull('backup_urls')
+            ->get(['backup_urls'])
+            ->sum(fn (Camera $c): int => count($c->backup_urls ?? []));
+
+        $lastSync = $this->syncService->getLastSummary();
+
+        return response()->json([
+            'data' => $items,
+            'meta' => [
+                'current_page' => $paginator->currentPage(),
+                'last_page' => $paginator->lastPage(),
+                'per_page' => $paginator->perPage(),
+                'total' => $paginator->total(),
+                'next_code' => $this->cameraCodeService->previewNextCode(),
+            ],
+            'kpi' => [
+                'total_unique' => $totalUnique,
+                'online' => $totalOnline,
+                'offline' => $totalOffline,
+                'pinned' => $totalPinned,
+                'with_gps' => $totalWithGps,
+                'dedup_filtered' => $totalMergedBackups + (int) ($lastSync['merged'] ?? 0),
+                'backup_streams' => $totalMergedBackups,
+            ],
+        ]);
+    }
+
+    public function mapPoints(Request $request): JsonResponse
+    {
+        $points = $this->buildFilteredQuery($request)
+            ->whereNotNull('latitude')
+            ->whereNotNull('longitude')
+            ->limit(1500)
+            ->get()
+            ->map(fn (Camera $cam): array => [
+                'id' => $cam->id,
+                'camera_code' => $cam->camera_code,
+                'name' => $cam->name,
+                'category' => $cam->category,
+                'region' => $cam->region,
+                'source_portal' => $cam->source_portal,
+                'stream_type' => $cam->stream_type,
+                'stream_url' => $cam->stream_url,
+                'resolved_stream_url' => $cam->resolved_stream_url,
+                'proxy_url' => route('proxy.stream', ['camera' => $cam->id]),
+                'backup_urls' => $cam->backup_urls ?? [],
+                'use_proxy' => $cam->use_proxy,
+                'latitude' => $cam->latitude,
+                'longitude' => $cam->longitude,
+                'location' => $cam->location,
+                'status' => $cam->status,
+                'is_pinned' => $cam->is_pinned,
+            ]);
+
+        return response()->json(['points' => $points]);
+    }
+
+    public function store(StoreCameraRequest $request): JsonResponse
+    {
+        $data = $request->validated();
+        if (empty($data['source_portal'])) {
+            $data['source_portal'] = $data['category'] === 'Kantor' ? 'Manual/Kantor' : 'Manual';
+        }
+
+        $result = $this->deduplicationService->storeOrMerge($data);
+
+        return response()->json([
+            'action' => $result['action'],
+            'message' => $result['action'] === 'merged'
+                ? "Kamera terdeteksi duplikat ({$result['reason']}). URL digabung sebagai jalur cadangan pada {$result['camera']->camera_code}."
+                : "Kamera {$result['camera']->camera_code} berhasil ditambahkan.",
+            'camera' => $this->serializeCamera($result['camera']),
+            'next_code' => $this->cameraCodeService->previewNextCode(),
+        ], $result['action'] === 'created' ? 201 : 200);
+    }
+
+    public function update(UpdateCameraRequest $request, Camera $camera): JsonResponse
+    {
+        $data = $request->validated();
+
+        if (isset($data['stream_url'])) {
+            $parsed = $this->deduplicationService->parseUniversalStreamInput(
+                $data['stream_url'],
+                $data['stream_type'] ?? null
+            );
+            $data['stream_url'] = $parsed['stream_url'];
+            $data['stream_type'] = $parsed['stream_type'];
+        }
+
+        if (isset($data['name'])) {
+            $data['normalized_name'] = $this->deduplicationService->normalizeName($data['name']);
+        }
+        if (array_key_exists('region', $data)) {
+            $data['region'] = $this->deduplicationService->normalizeRegion($data['region']);
+        }
+
+        $camera->update($data);
+
+        return response()->json([
+            'message' => "Kamera {$camera->camera_code} berhasil diperbarui.",
+            'camera' => $this->serializeCamera($camera->fresh()->loadCount('incidents')),
+        ]);
+    }
+
+    public function destroy(Camera $camera): JsonResponse
+    {
+        $code = $camera->camera_code;
+        $camera->delete();
+
+        return response()->json([
+            'message' => "Kamera {$code} berhasil dihapus.",
+            'next_code' => $this->cameraCodeService->previewNextCode(),
+        ]);
+    }
+
+    public function toggleStatus(Request $request, Camera $camera): JsonResponse
+    {
+        $validated = $request->validate([
+            'status' => ['required', 'in:Online,Offline'],
+        ]);
+
+        $camera->update([
+            'status' => $validated['status'],
+            'last_checked_at' => now(),
+        ]);
+
+        return response()->json([
+            'message' => "Status {$camera->camera_code} diubah ke {$validated['status']}.",
+            'camera' => $this->serializeCamera($camera->fresh()->loadCount('incidents')),
+        ]);
+    }
+
+    public function togglePin(Camera $camera): JsonResponse
+    {
+        $camera->update(['is_pinned' => ! $camera->is_pinned]);
+
+        return response()->json([
+            'message' => $camera->is_pinned
+                ? "{$camera->camera_code} disematkan ke Pantauan Favorit."
+                : "{$camera->camera_code} dilepas dari Pantauan Favorit.",
+            'camera' => $this->serializeCamera($camera->fresh()->loadCount('incidents')),
+        ]);
+    }
+
+    public function checkHealthBatch(Request $request): JsonResponse
+    {
+        $cameras = $this->buildFilteredQuery($request)
+            ->orderBy('last_checked_at')
+            ->limit(18)
+            ->get();
+
+        $result = $this->healthService->checkBatch($cameras);
+
+        return response()->json([
+            'message' => "Cek kesehatan selesai ({$result['checked']} stream): {$result['online']} Online, {$result['offline']} Offline.",
+            'result' => $result,
+        ]);
+    }
+
+    public function incidents(Camera $camera): JsonResponse
+    {
+        $logs = $camera->incidents()
+            ->with('user:id,name')
+            ->limit(25)
+            ->get()
+            ->map(fn (CameraIncident $inc): array => [
+                'id' => $inc->id,
+                'severity' => $inc->severity,
+                'note' => $inc->note,
+                'operator' => $inc->user?->name ?? 'Admin',
+                'captured_at' => $inc->captured_at?->format('d/m/Y H:i:s'),
+            ]);
+
+        return response()->json(['incidents' => $logs]);
+    }
+
+    public function storeIncident(Request $request, Camera $camera): JsonResponse
+    {
+        $validated = $request->validate([
+            'severity' => ['required', 'in:info,warning,critical'],
+            'note' => ['required', 'string', 'max:1000'],
+        ]);
+
+        $incident = $camera->incidents()->create([
+            'user_id' => $request->user()->id,
+            'severity' => $validated['severity'],
+            'note' => trim($validated['note']),
+            'captured_at' => now(),
+        ]);
+
+        return response()->json([
+            'message' => "Catatan insiden tersimpan untuk {$camera->camera_code}.",
+            'incident' => [
+                'id' => $incident->id,
+                'severity' => $incident->severity,
+                'note' => $incident->note,
+                'operator' => $request->user()->name,
+                'captured_at' => $incident->captured_at->format('d/m/Y H:i:s'),
+            ],
+            'incidents_count' => $camera->incidents()->count(),
+        ], 201);
+    }
+
+    private function buildFilteredQuery(Request $request): Builder
+    {
+        $query = Camera::query();
+
+        $category = $request->string('category')->toString();
+        if ($category === 'Publik' || $category === 'Kantor') {
+            $query->where('category', $category);
+        } elseif ($category === 'Favorit') {
+            $query->where('is_pinned', true);
+        } elseif ($category === 'Sekitar Monas') {
+            $query->where(function ($sub): void {
+                $sub->where('region', 'Sekitar Monas')
+                    ->orWhere('name', 'like', '%Monas%')
+                    ->orWhere('location', 'like', '%Monas%');
+            });
+        }
+
+        $portal = $request->string('source_portal')->toString();
+        if ($portal !== '' && $portal !== 'ALL') {
+            $query->where(function ($sub) use ($portal): void {
+                $sub->where('source_portal', $portal)
+                    ->orWhere('backup_urls', 'like', '%"source_portal":"' . $portal . '"%');
+            });
+        }
+
+        $region = $request->string('region')->toString();
+        if ($region !== '' && $region !== 'ALL') {
+            $query->where('region', $region);
+        }
+
+        $country = $request->string('country')->toString();
+        if ($country === 'Indonesia') {
+            $query->where(function ($sub): void {
+                $sub->whereNotIn('region', self::FOREIGN_REGIONS)->orWhereNull('region');
+            });
+        } elseif ($country === 'Inggris') {
+            $query->where('region', 'Inggris (London)');
+        } elseif ($country === 'Malaysia') {
+            $query->where('region', 'Malaysia (Kuala Lumpur)');
+        } elseif ($country === 'Finlandia' || $country === 'Singapura') {
+            $query->where('region', $country);
+        }
+
+        $status = $request->string('status')->toString();
+        if ($status === 'Online' || $status === 'Offline') {
+            $query->where('status', $status);
+        }
+
+        $search = trim($request->string('q')->toString());
+        if ($search !== '') {
+            $query->where(function ($sub) use ($search): void {
+                $sub->where('name', 'like', "%{$search}%")
+                    ->orWhere('camera_code', 'like', "%{$search}%")
+                    ->orWhere('location', 'like', "%{$search}%")
+                    ->orWhere('region', 'like', "%{$search}%")
+                    ->orWhere('source_portal', 'like', "%{$search}%");
+            });
+        }
+
+        return $query;
+    }
+
+    private function serializeCamera(Camera $cam): array
+    {
+        return [
+            'id' => $cam->id,
+            'camera_code' => $cam->camera_code,
+            'name' => $cam->name,
+            'category' => $cam->category,
+            'region' => $cam->region,
+            'source_portal' => $cam->source_portal,
+            'stream_type' => $cam->stream_type,
+            'stream_url' => $cam->stream_url,
+            'resolved_stream_url' => $cam->resolved_stream_url,
+            'proxy_url' => route('proxy.stream', ['camera' => $cam->id]),
+            'backup_urls' => $cam->backup_urls ?? [],
+            'use_proxy' => $cam->use_proxy,
+            'latitude' => $cam->latitude,
+            'longitude' => $cam->longitude,
+            'location' => $cam->location,
+            'status' => $cam->status,
+            'is_pinned' => (bool) $cam->is_pinned,
+            'incidents_count' => (int) ($cam->incidents_count ?? 0),
+            'last_checked_at' => $cam->last_checked_at?->diffForHumans(),
+        ];
+    }
+}

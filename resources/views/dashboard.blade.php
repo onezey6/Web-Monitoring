@@ -1,0 +1,2429 @@
+@extends('layouts.app', ['initialTheme' => $preference->active_theme])
+
+@section('title', 'CCTV Command Center // Tactical HUD')
+
+@section('content')
+<div x-data="commandCenter({
+        baseUrl: '{{ url('/') }}',
+        initialTheme: '{{ $preference->active_theme }}',
+        initialGrid: '{{ $preference->default_grid }}',
+        nextCode: '{{ $nextCode }}',
+        go2rtcBaseUrl: '{{ $go2rtcBaseUrl }}',
+        initialSync: @js($lastSync),
+     })"
+     x-init="init()"
+     @keydown.window="handleGlobalKeydown($event)"
+     @fullscreenchange.window="handleFullscreenChange()"
+     class="flex flex-col"
+     :class="commandMode ? 'h-screen overflow-hidden' : 'min-h-screen'">
+
+    {{-- COMMAND CENTER TOP TELEMETRY BAR (ONLY VISIBLE IN COMMAND CENTER MODE) --}}
+    <div x-show="commandMode" x-cloak
+         class="shrink-0 mx-2 mt-2 px-3.5 py-2 rounded-xl hud-glass border border-cyan-500/40 shadow-[0_0_25px_rgba(6,182,212,0.18)] flex flex-wrap items-center justify-between gap-2 z-40">
+        <div class="flex flex-wrap items-center gap-2.5">
+            <span class="inline-flex items-center gap-2 font-mono text-xs font-bold text-cyan-300 tracking-widest">
+                <span class="relative flex h-2.5 w-2.5">
+                    <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                    <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-400"></span>
+                </span>
+                COMMAND CENTER // LIVE WALL
+            </span>
+            <span class="font-mono text-[11px] px-2 py-0.5 rounded-md bg-cyan-500/15 text-cyan-200 border border-cyan-400/30"
+                  x-text="cameras.length + ' FEEDS'"></span>
+            <span class="hidden sm:inline-flex font-mono text-[11px] px-2 py-0.5 rounded-md bg-slate-800/80 text-slate-300 border border-slate-700"
+                  x-text="filters.region !== 'ALL' ? filters.region : (filters.category !== 'Semua' ? filters.category : 'SEMUA SEKTOR')"></span>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+            {{-- Quick Page Nav in Command Mode --}}
+            <div x-show="meta.last_page > 1" class="inline-flex items-center rounded-lg border border-slate-700 bg-slate-900/80 overflow-hidden font-mono text-[11px]">
+                <button type="button" @click.prevent="goToPage(meta.current_page - 1)" :disabled="meta.current_page <= 1"
+                        class="px-2 py-1 text-slate-300 hover:bg-cyan-500/20 disabled:opacity-35 transition-colors">&lsaquo;</button>
+                <span class="px-2 py-1 text-cyan-300 border-x border-slate-700" x-text="meta.current_page + '/' + meta.last_page"></span>
+                <button type="button" @click.prevent="goToPage(meta.current_page + 1)" :disabled="meta.current_page >= meta.last_page"
+                        class="px-2 py-1 text-slate-300 hover:bg-cyan-500/20 disabled:opacity-35 transition-colors">&rsaquo;</button>
+            </div>
+
+            {{-- Auto-Refresh Stream Toggle & Instant Refresh --}}
+            <button type="button"
+                    @click.prevent="cycleStreamRefresh()"
+                    title="Auto-Refresh Stream Berkala (Anti-Freeze)"
+                    class="inline-flex items-center gap-1.5 font-mono text-[11px] px-2.5 py-1 rounded-lg border transition-all"
+                    :class="streamRefreshMinutes > 0
+                        ? 'bg-cyan-500/20 text-cyan-200 border-cyan-400/50'
+                        : 'bg-slate-900/70 text-slate-400 border-slate-700 hover:border-cyan-500/50'">
+                <span x-text="streamRefreshMinutes > 0 ? ('AUTO-REFRESH ' + streamRefreshMinutes + 'm') : 'REFRESH OFF'"></span>
+            </button>
+
+            <button type="button"
+                    @click.prevent="refreshAllStreams()"
+                    title="Segarkan Semua Video Sekarang"
+                    class="inline-flex items-center gap-1 font-mono text-[11px] px-2 py-1 rounded-lg border border-cyan-500/40 bg-cyan-500/10 hover:bg-cyan-500/25 text-cyan-200 transition-colors">
+                <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                </svg>
+                <span class="hidden md:inline">Segarkan</span>
+            </button>
+
+            {{-- Auto-Patrol Toggle --}}
+            <button type="button"
+                    @click.prevent="togglePatrol()"
+                    class="inline-flex items-center gap-1.5 font-mono text-[11px] px-2.5 py-1 rounded-lg border transition-all"
+                    :class="patrolEnabled
+                        ? 'bg-amber-500/20 text-amber-300 border-amber-400/50 shadow-[0_0_12px_rgba(245,158,11,0.25)]'
+                        : 'bg-slate-900/70 text-slate-300 border-slate-700 hover:border-cyan-500/50'">
+                <span class="w-1.5 h-1.5 rounded-full" :class="patrolEnabled ? 'bg-amber-400 animate-pulse' : 'bg-slate-500'"></span>
+                <span x-text="patrolEnabled ? ('PATROL ' + patrolCountdown + 's') : 'AUTO-PATROL'"></span>
+            </button>
+
+            <span class="font-mono text-xs text-slate-200 border-l border-slate-700 pl-2.5 hidden sm:inline" x-text="liveClock"></span>
+
+            <button type="button"
+                    @click.prevent="exitCommandMode()"
+                    class="px-2.5 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/35 border border-rose-500/50 text-rose-200 font-mono text-[11px] font-semibold transition-colors">
+                Keluar (Esc)
+            </button>
+        </div>
+    </div>
+
+    {{-- TOP TACTICAL TELEMETRY HEADER --}}
+    <header x-show="!commandMode" class="sticky top-0 z-30 hud-glass border-b border-slate-300/80 dark:border-cyan-500/25">
+        <div class="w-full px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+                <button type="button"
+                        @click.prevent="toggleRail()"
+                        title="Lipat / Buka Command Rail"
+                        class="hidden lg:inline-flex p-2 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-cyan-400 hover:border-cyan-500 transition-colors">
+                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h10M4 18h16" />
+                    </svg>
+                </button>
+                <div class="w-9 h-9 rounded-lg bg-cyan-500/10 border border-cyan-500/40 flex items-center justify-center shrink-0">
+                    <svg class="w-5 h-5 text-cyan-600 dark:text-hudcyan" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                    </svg>
+                </div>
+                <div class="min-w-0">
+                    <div class="flex items-center gap-2">
+                        <h1 class="font-bold text-sm sm:text-base tracking-tight text-slate-900 dark:text-white truncate">CCTV Command Center</h1>
+                        <span class="hidden sm:inline-flex items-center gap-1 font-mono text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-700 dark:text-hudemerald border border-emerald-500/30">
+                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                            LIVE
+                        </span>
+                        <span x-show="patrolEnabled" x-cloak
+                              class="hidden sm:inline-flex items-center gap-1 font-mono text-[10px] px-2 py-0.5 rounded bg-amber-500/15 text-amber-500 border border-amber-500/30">
+                            PATROL <span x-text="patrolCountdown + 's'"></span>
+                        </span>
+                    </div>
+                    <p class="font-mono text-[11px] text-slate-500 dark:text-slate-400" x-text="liveClock"></p>
+                </div>
+            </div>
+
+            {{-- Desktop Quick Actions --}}
+            <div class="hidden md:flex items-center gap-2">
+                <button type="button"
+                        @click.prevent="openCreateModal()"
+                        class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-cyan-600 hover:bg-cyan-500 dark:bg-cyan-500 dark:hover:bg-cyan-400 text-white dark:text-slate-950 font-semibold text-xs transition-all">
+                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+                    </svg>
+                    Tambah Kamera
+                </button>
+
+                <button type="button"
+                        @click.prevent="syncSources()"
+                        :disabled="syncing"
+                        class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-cyan-500/40 text-cyan-700 dark:text-hudcyan hover:bg-cyan-500/10 font-mono text-xs transition-all disabled:opacity-50">
+                    <svg class="w-4 h-4" :class="syncing ? 'animate-spin' : ''" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                    </svg>
+                    <span x-text="syncing ? 'Sinkronisasi...' : 'Sinkronkan Sumber'"></span>
+                </button>
+
+                <button type="button"
+                        @click.prevent="bulkModalOpen = true"
+                        class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-cyan-500 text-xs font-medium transition-all">
+                    Import Cepat
+                </button>
+
+                <button type="button"
+                        @click.prevent="enterCommandMode()"
+                        title="Masuk Mode Pantauan Command Center (?mode=command)"
+                        class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-600/90 hover:bg-emerald-500 text-white font-mono font-semibold text-xs transition-all shadow">
+                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                    </svg>
+                    <span>Command Center</span>
+                </button>
+
+                <button type="button"
+                        @click.prevent="toggleVideoWall()"
+                        title="Fullscreen Video Wall"
+                        class="p-2 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-200 hover:border-cyan-500 transition-all">
+                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" />
+                    </svg>
+                </button>
+
+                <button type="button"
+                        @click.prevent="toggleTheme()"
+                        title="Ganti Tema Dark / Light"
+                        class="p-2 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-cyan-400 hover:border-cyan-500 transition-all">
+                    <svg x-show="theme === 'dark'" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+                    </svg>
+                    <svg x-show="theme !== 'dark'" x-cloak class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+                    </svg>
+                </button>
+
+                <form method="POST" action="{{ route('logout') }}">
+                    @csrf
+                    <button type="submit"
+                            title="Keluar"
+                            class="p-2 rounded-lg border border-rose-500/30 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 transition-all">
+                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+                        </svg>
+                    </button>
+                </form>
+            </div>
+
+            {{-- Mobile Actions + Overflow Drawer --}}
+            <div class="flex md:hidden items-center gap-2">
+                <button type="button"
+                        @click.prevent="openCreateModal()"
+                        class="inline-flex items-center gap-1 px-2.5 py-2 rounded-lg bg-cyan-600 text-white text-xs font-semibold">
+                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+                    </svg>
+                    <span>Tambah</span>
+                </button>
+                <button type="button"
+                        @click.prevent="mobileDrawerOpen = !mobileDrawerOpen"
+                        aria-label="Menu Lainnya"
+                        class="p-2 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200">
+                    <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+                    </svg>
+                </button>
+            </div>
+        </div>
+
+        {{-- Mobile Overflow Drawer --}}
+        <div x-show="mobileDrawerOpen" x-cloak @click.outside="mobileDrawerOpen = false"
+             class="md:hidden border-t border-slate-200 dark:border-slate-800 px-4 py-3 space-y-2 hud-glass">
+            <div class="grid grid-cols-3 gap-2">
+                <button type="button" @click.prevent="switchMode('grid'); mobileDrawerOpen = false"
+                        class="px-2.5 py-2 rounded-lg border border-cyan-500/40 text-xs font-mono">Grid Wall</button>
+                <button type="button" @click.prevent="openFocus(focusCam || cameras[0]); mobileDrawerOpen = false"
+                        class="px-2.5 py-2 rounded-lg border border-cyan-500/40 text-xs font-mono">Fokus Ops</button>
+                <button type="button" @click.prevent="switchMode('map'); mobileDrawerOpen = false"
+                        class="px-2.5 py-2 rounded-lg border border-cyan-500/40 text-xs font-mono">Peta Radar</button>
+            </div>
+            <button type="button" @click.prevent="enterCommandMode(); mobileDrawerOpen = false"
+                    class="w-full text-left px-3 py-2 rounded-lg bg-emerald-600/20 border border-emerald-500/50 text-emerald-400 text-xs font-mono font-semibold">
+                Mode Command Center (Fullscreen)
+            </button>
+            <button type="button" @click.prevent="syncSources(); mobileDrawerOpen = false" :disabled="syncing"
+                    class="w-full text-left px-3 py-2 rounded-lg border border-cyan-500/40 text-cyan-700 dark:text-hudcyan text-xs font-mono">
+                Sinkronkan Sumber CCTV
+            </button>
+            <button type="button" @click.prevent="runHealthCheck(); mobileDrawerOpen = false"
+                    class="w-full text-left px-3 py-2 rounded-lg border border-emerald-500/40 text-emerald-500 text-xs font-mono">
+                Cek Kesehatan Stream
+            </button>
+            <button type="button" @click.prevent="bulkModalOpen = true; mobileDrawerOpen = false"
+                    class="w-full text-left px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-xs">
+                Import Cepat JSON / Bulk URL
+            </button>
+            <button type="button" @click.prevent="dedupModalOpen = true; mobileDrawerOpen = false"
+                    class="w-full text-left px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-mono">
+                Log Deduplikasi & Status Portal
+            </button>
+            <div class="flex items-center justify-between pt-1">
+                <button type="button" @click.prevent="toggleTheme()"
+                        class="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-mono">
+                    Tema: <span x-text="theme === 'dark' ? 'DARK' : 'LIGHT'"></span>
+                </button>
+                <form method="POST" action="{{ route('logout') }}">
+                    @csrf
+                    <button type="submit" class="px-3 py-2 rounded-lg border border-rose-500/40 text-rose-500 text-xs font-mono">
+                        Logout Admin
+                    </button>
+                </form>
+            </div>
+        </div>
+    </header>
+
+    <div class="flex-1 flex min-h-0">
+        {{-- LEFT COMMAND RAIL (Desktop Collapsible NOC Sidebar) --}}
+        <aside class="flex-col shrink-0 hud-glass border-r border-slate-300/80 dark:border-cyan-500/20 transition-all duration-200 py-4 px-2.5 space-y-2"
+               :class="[commandMode ? 'hidden' : 'hidden lg:flex', railExpanded ? 'w-56' : 'w-16']">
+            <button type="button" @click.prevent="switchMode('grid')"
+                    title="Grid Monitoring Wall"
+                    class="flex items-center gap-3 px-2.5 py-2.5 rounded-lg text-xs font-mono transition-all"
+                    :class="viewMode === 'grid' && filters.category !== 'Favorit' && filters.category !== 'Sekitar Monas'
+                        ? 'bg-cyan-500/15 text-cyan-700 dark:text-hudcyan border border-cyan-500/40'
+                        : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200/60 dark:hover:bg-slate-800/60'">
+                <svg class="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
+                </svg>
+                <span x-show="railExpanded" class="truncate">Grid Wall</span>
+            </button>
+
+            <button type="button" @click.prevent="openFocus(focusCam || cameras[0])"
+                    title="Command Center Fokus Kamera"
+                    class="flex items-center gap-3 px-2.5 py-2.5 rounded-lg text-xs font-mono transition-all"
+                    :class="viewMode === 'focus'
+                        ? 'bg-cyan-500/15 text-cyan-700 dark:text-hudcyan border border-cyan-500/40'
+                        : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200/60 dark:hover:bg-slate-800/60'">
+                <svg class="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                </svg>
+                <span x-show="railExpanded" class="truncate">Fokus Ops</span>
+            </button>
+
+            <button type="button" @click.prevent="switchMode('map')"
+                    title="Peta Taktis Radar GPS"
+                    class="flex items-center gap-3 px-2.5 py-2.5 rounded-lg text-xs font-mono transition-all"
+                    :class="viewMode === 'map'
+                        ? 'bg-cyan-500/15 text-cyan-700 dark:text-hudcyan border border-cyan-500/40'
+                        : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200/60 dark:hover:bg-slate-800/60'">
+                <svg class="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
+                </svg>
+                <span x-show="railExpanded" class="truncate">Peta Radar</span>
+            </button>
+
+            <button type="button" @click.prevent="viewMode = 'grid'; setCategory('Favorit')"
+                    title="Pantauan Favorit"
+                    class="flex items-center gap-3 px-2.5 py-2.5 rounded-lg text-xs font-mono transition-all"
+                    :class="viewMode === 'grid' && filters.category === 'Favorit'
+                        ? 'bg-amber-500/15 text-amber-500 border border-amber-500/40'
+                        : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200/60 dark:hover:bg-slate-800/60'">
+                <svg class="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" />
+                </svg>
+                <span x-show="railExpanded" class="truncate">Favorit (<span x-text="kpi.pinned"></span>)</span>
+            </button>
+
+            <button type="button" @click.prevent="viewMode = 'grid'; setCategory('Sekitar Monas')"
+                    title="Sektor Sekitar Monas"
+                    class="flex items-center gap-3 px-2.5 py-2.5 rounded-lg text-xs font-mono transition-all"
+                    :class="viewMode === 'grid' && filters.category === 'Sekitar Monas'
+                        ? 'bg-cyan-500/15 text-cyan-700 dark:text-hudcyan border border-cyan-500/40'
+                        : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200/60 dark:hover:bg-slate-800/60'">
+                <svg class="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+                </svg>
+                <span x-show="railExpanded" class="truncate">Sekitar Monas</span>
+            </button>
+
+            <div class="border-t border-slate-200 dark:border-slate-800 my-2"></div>
+
+            <div class="space-y-1.5">
+                <button type="button" @click.prevent="togglePatrol()"
+                        title="Auto-Patrol Video Wall"
+                        class="w-full flex items-center gap-3 px-2.5 py-2.5 rounded-lg text-xs font-mono transition-all"
+                        :class="patrolEnabled
+                            ? 'bg-amber-500/15 text-amber-500 border border-amber-500/40'
+                            : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200/60 dark:hover:bg-slate-800/60'">
+                    <svg class="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    <span x-show="railExpanded" class="truncate">Auto-Patrol (<span x-text="patrolInterval + 's'"></span>)</span>
+                </button>
+                <div x-show="railExpanded" class="grid grid-cols-2 gap-1 px-1">
+                    <button type="button" @click.prevent="setPatrolInterval(30)"
+                            class="py-1 rounded font-mono text-[10px] border transition-colors"
+                            :class="patrolInterval === 30 ? 'border-amber-400 bg-amber-500/20 text-amber-300 font-bold' : 'border-slate-700 text-slate-400 hover:border-amber-500/40'">
+                        30 Detik
+                    </button>
+                    <button type="button" @click.prevent="setPatrolInterval(60)"
+                            class="py-1 rounded font-mono text-[10px] border transition-colors"
+                            :class="patrolInterval === 60 ? 'border-amber-400 bg-amber-500/20 text-amber-300 font-bold' : 'border-slate-700 text-slate-400 hover:border-amber-500/40'">
+                        60 Detik
+                    </button>
+                </div>
+            </div>
+
+            {{-- Auto-Refresh Stream Anti-Freeze --}}
+            <div class="space-y-1.5">
+                <button type="button" @click.prevent="refreshAllStreams()"
+                        title="Segarkan Semua Stream CCTV Sekarang"
+                        class="w-full flex items-center gap-3 px-2.5 py-2 rounded-lg text-xs font-mono transition-all text-cyan-600 dark:text-cyan-300 hover:bg-cyan-500/10 border border-cyan-500/30">
+                    <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                    </svg>
+                    <span x-show="railExpanded" class="truncate">Segarkan Stream</span>
+                </button>
+                <div x-show="railExpanded" class="grid grid-cols-4 gap-1 px-1">
+                    <template x-for="m in [0, 1, 3, 5]" :key="m">
+                        <button type="button" @click.prevent="setStreamRefresh(m)"
+                                class="py-1 rounded font-mono text-[10px] border transition-colors"
+                                :class="streamRefreshMinutes === m ? 'border-cyan-400 bg-cyan-500/20 text-cyan-300 font-bold' : 'border-slate-700 text-slate-400 hover:border-cyan-500/40'"
+                                x-text="m === 0 ? 'Off' : (m + 'm')"></button>
+                    </template>
+                </div>
+            </div>
+
+            <button type="button" @click.prevent="toggleEcoMode()"
+                    title="Mode Hemat Bandwidth (Klik untuk Putar)"
+                    class="flex items-center gap-3 px-2.5 py-2.5 rounded-lg text-xs font-mono transition-all"
+                    :class="ecoMode
+                        ? 'bg-emerald-500/15 text-emerald-500 border border-emerald-500/40'
+                        : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200/60 dark:hover:bg-slate-800/60'">
+                <svg class="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+                </svg>
+                <span x-show="railExpanded" class="truncate">Hemat Data</span>
+            </button>
+
+            <button type="button" @click.prevent="runHealthCheck()" :disabled="healthChecking"
+                    title="Cek Kesehatan Stream Batch"
+                    class="flex items-center gap-3 px-2.5 py-2.5 rounded-lg text-xs font-mono text-slate-600 dark:text-slate-400 hover:bg-slate-200/60 dark:hover:bg-slate-800/60 disabled:opacity-50 transition-all">
+                <svg class="w-5 h-5 shrink-0" :class="healthChecking ? 'animate-pulse text-emerald-400' : ''" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                <span x-show="railExpanded" class="truncate" x-text="healthChecking ? 'Mengecek...' : 'Cek Kesehatan'"></span>
+            </button>
+
+            <button type="button" @click.prevent="dedupModalOpen = true"
+                    title="Log Deduplikasi & Status Portal"
+                    class="flex items-center gap-3 px-2.5 py-2.5 rounded-lg text-xs font-mono text-slate-600 dark:text-slate-400 hover:bg-slate-200/60 dark:hover:bg-slate-800/60 transition-all">
+                <svg class="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+                </svg>
+                <span x-show="railExpanded" class="truncate">Log Deduplikasi</span>
+            </button>
+        </aside>
+
+        {{-- MAIN COMMAND WORKSPACE --}}
+        <main class="flex-1 min-w-0 mx-auto transition-all"
+              :class="commandMode ? 'w-full max-w-none flex-1 min-h-0 flex flex-col p-2 gap-2 overflow-hidden bg-[radial-gradient(ellipse_at_top,_rgba(6,182,212,0.09),_transparent_65%)]' : 'w-full max-w-[1800px] px-3 sm:px-5 py-4 space-y-4'">
+
+            {{-- 4-COLUMN BENTO KPI GRID --}}
+            <section x-show="!commandMode" class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+                <div class="hud-glass hud-bracket border border-slate-300/80 dark:border-cyan-500/25 rounded-xl p-3.5 sm:p-4">
+                    <p class="font-mono text-[10px] sm:text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">Total Kamera Unik</p>
+                    <p class="mt-1 font-mono text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white" x-text="kpi.total_unique"></p>
+                    <p class="mt-1 text-[11px] text-cyan-600 dark:text-hudcyan font-mono" x-text="kpi.with_gps + ' TITIK GPS RADAR'"></p>
+                </div>
+
+                <div class="hud-glass hud-bracket border border-slate-300/80 dark:border-emerald-500/25 rounded-xl p-3.5 sm:p-4">
+                    <p class="font-mono text-[10px] sm:text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">Kamera Online</p>
+                    <p class="mt-1 font-mono text-2xl sm:text-3xl font-bold text-emerald-600 dark:text-hudemerald" x-text="kpi.online"></p>
+                    <p class="mt-1 text-[11px] text-emerald-600 dark:text-hudemerald font-mono" x-text="kpi.pinned + ' DISIMPAN FAVORIT'"></p>
+                </div>
+
+                <div class="hud-glass hud-bracket border border-slate-300/80 dark:border-rose-500/25 rounded-xl p-3.5 sm:p-4">
+                    <p class="font-mono text-[10px] sm:text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">Kamera Offline</p>
+                    <p class="mt-1 font-mono text-2xl sm:text-3xl font-bold text-rose-600 dark:text-hudcrimson" x-text="kpi.offline"></p>
+                    <p class="mt-1 text-[11px] text-rose-600 dark:text-hudcrimson font-mono">NO SIGNAL</p>
+                </div>
+
+                <div class="hud-glass hud-bracket border border-slate-300/80 dark:border-cyan-500/25 rounded-xl p-3.5 sm:p-4">
+                    <p class="font-mono text-[10px] sm:text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">Duplikat Tersaring</p>
+                    <p class="mt-1 font-mono text-2xl sm:text-3xl font-bold text-cyan-600 dark:text-hudcyan" x-text="kpi.dedup_filtered"></p>
+                    <p class="mt-1 text-[11px] text-slate-500 dark:text-slate-400 font-mono" x-text="kpi.backup_streams + ' JALUR CADANGAN'"></p>
+                </div>
+            </section>
+
+            {{-- FILTER BAR, VIEW SWITCHER, & QUICK SECTORS --}}
+            <section x-show="!commandMode" class="hud-glass border border-slate-300/80 dark:border-cyan-500/25 rounded-xl p-3.5 sm:p-4 space-y-3">
+                <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+                    <div class="flex flex-wrap items-center gap-2">
+                        {{-- Category Tabs --}}
+                        <div class="inline-flex flex-wrap rounded-lg bg-slate-200/80 dark:bg-slate-900/90 p-1 gap-0.5">
+                            <template x-for="tab in ['Semua', 'Publik', 'Kantor', 'Favorit', 'Sekitar Monas']" :key="tab">
+                                <button type="button"
+                                        @click.prevent="setCategory(tab)"
+                                        class="px-2.5 py-1.5 rounded-md text-xs font-semibold transition-all"
+                                        :class="filters.category === tab
+                                            ? 'bg-cyan-600 text-white dark:bg-cyan-500 dark:text-slate-950 shadow'
+                                            : 'text-slate-600 dark:text-slate-300 hover:text-cyan-500'">
+                                    <span x-text="tab === 'Semua' || tab === 'Favorit' || tab === 'Sekitar Monas' ? tab : 'CCTV ' + tab"></span>
+                                </button>
+                            </template>
+                        </div>
+
+                        {{-- Grid vs Focus vs Radar Map Mode Toggle --}}
+                        <div class="inline-flex rounded-lg border border-cyan-500/40 overflow-hidden">
+                            <button type="button" @click.prevent="switchMode('grid')"
+                                    class="px-2.5 py-1.5 text-xs font-mono transition-colors"
+                                    :class="viewMode === 'grid' ? 'bg-cyan-600 text-white dark:bg-cyan-500 dark:text-slate-950 font-bold' : 'text-slate-500 dark:text-slate-300'">
+                                GRID
+                            </button>
+                            <button type="button" @click.prevent="openFocus(focusCam || cameras[0])"
+                                    class="px-2.5 py-1.5 text-xs font-mono transition-colors border-l border-cyan-500/25"
+                                    :class="viewMode === 'focus' ? 'bg-cyan-600 text-white dark:bg-cyan-500 dark:text-slate-950 font-bold' : 'text-slate-500 dark:text-slate-300'">
+                                FOKUS
+                            </button>
+                            <button type="button" @click.prevent="switchMode('map')"
+                                    class="px-2.5 py-1.5 text-xs font-mono transition-colors border-l border-cyan-500/25"
+                                    :class="viewMode === 'map' ? 'bg-cyan-600 text-white dark:bg-cyan-500 dark:text-slate-950 font-bold' : 'text-slate-500 dark:text-slate-300'">
+                                PETA RADAR
+                            </button>
+                        </div>
+                    </div>
+
+                    {{-- Search + Dropdowns + Grid Switcher --}}
+                    <div class="flex flex-wrap items-center gap-2">
+                        <div class="relative flex-1 min-w-[170px]">
+                            <input type="text"
+                                   x-model="filters.q"
+                                   @input.debounce.350ms="onFilterChanged()"
+                                   placeholder="Cari nama, kode CAM, lokasi..."
+                                   class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white/80 dark:bg-slate-900/80 pl-8 pr-3 py-1.5 text-xs font-mono focus:border-cyan-500 focus:outline-none">
+                            <svg class="w-4 h-4 text-slate-400 absolute left-2.5 top-2" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                            </svg>
+                        </div>
+
+                        <select x-model="filters.source_portal" @change="onFilterChanged()"
+                                class="rounded-lg border border-slate-300 dark:border-slate-700 bg-white/80 dark:bg-slate-900/80 px-2.5 py-1.5 text-xs font-mono focus:border-cyan-500 focus:outline-none">
+                            <option value="ALL">Semua Portal</option>
+                            @foreach($portals as $portal)
+                                <option value="{{ $portal }}">{{ $portal }}</option>
+                            @endforeach
+                        </select>
+
+                        <select x-model="filters.country" @change="filters.region = 'ALL'; onFilterChanged()"
+                                class="rounded-lg border border-slate-300 dark:border-slate-700 bg-white/80 dark:bg-slate-900/80 px-2.5 py-1.5 text-xs font-mono focus:border-cyan-500 focus:outline-none">
+                            <option value="ALL">Semua Negara</option>
+                            <option value="Indonesia">Indonesia</option>
+                            <option value="Inggris">Inggris</option>
+                            <option value="Finlandia">Finlandia</option>
+                            <option value="Malaysia">Malaysia</option>
+                            <option value="Singapura">Singapura</option>
+                        </select>
+
+                        <select x-model="filters.region" @change="onFilterChanged()"
+                                class="rounded-lg border border-slate-300 dark:border-slate-700 bg-white/80 dark:bg-slate-900/80 px-2.5 py-1.5 text-xs font-mono focus:border-cyan-500 focus:outline-none max-w-[180px]">
+                            <option value="ALL">Semua Daerah</option>
+                            <optgroup label="Indonesia">
+                                @foreach($domesticRegions as $reg)
+                                    <option value="{{ $reg->region }}">{{ $reg->region }} ({{ $reg->total }})</option>
+                                @endforeach
+                            </optgroup>
+                            @if($internationalRegions->isNotEmpty())
+                                <optgroup label="Luar Negeri">
+                                    @foreach($internationalRegions as $reg)
+                                        <option value="{{ $reg->region }}">{{ $reg->region }} ({{ $reg->total }})</option>
+                                    @endforeach
+                                </optgroup>
+                            @endif
+                        </select>
+
+                        <select x-model="filters.status" @change="onFilterChanged()"
+                                class="rounded-lg border border-slate-300 dark:border-slate-700 bg-white/80 dark:bg-slate-900/80 px-2.5 py-1.5 text-xs font-mono focus:border-cyan-500 focus:outline-none">
+                            <option value="ALL">Semua Status</option>
+                            <option value="Online">Hanya Online</option>
+                            <option value="Offline">Hanya Offline</option>
+                        </select>
+
+                        <div x-show="viewMode === 'grid'" class="inline-flex rounded-lg border border-slate-300 dark:border-slate-700 overflow-hidden">
+                            <template x-for="g in ['1x1', '2x2', '3x3', '4x4', '5x5']" :key="g">
+                                <button type="button"
+                                        @click.prevent="setGrid(g)"
+                                        class="px-2 py-1.5 text-[11px] font-mono transition-colors"
+                                        :class="gridMode === g
+                                            ? 'bg-cyan-600 text-white dark:bg-cyan-500 dark:text-slate-950 font-bold'
+                                            : 'text-slate-600 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-slate-800'"
+                                        x-text="g"></button>
+                            </template>
+                        </div>
+
+                        <select x-show="viewMode === 'grid'"
+                                x-model="customPerPage"
+                                @change="setPerPage($event.target.value)"
+                                title="Jumlah Kamera per Halaman"
+                                class="rounded-lg border border-slate-300 dark:border-slate-700 bg-white/80 dark:bg-slate-900/80 px-2.5 py-1.5 text-xs font-mono focus:border-cyan-500 focus:outline-none">
+                            <option value="8">8 Kamera / Hal</option>
+                            <option value="12">12 Kamera / Hal</option>
+                            <option value="16">16 Kamera / Hal</option>
+                        </select>
+
+                        <button type="button"
+                                @click.prevent="forceRefresh()"
+                                title="Refresh Data dari Server"
+                                class="p-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-cyan-500">
+                            <svg class="w-4 h-4" :class="loading ? 'animate-spin' : ''" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+
+                {{-- Quick-Jump Tactical Sector Pills --}}
+                <div class="pt-2 border-t border-slate-200/70 dark:border-slate-800/80 flex items-center gap-1.5 overflow-x-auto pb-0.5">
+                    <span class="font-mono text-[10px] uppercase tracking-wider text-slate-400 shrink-0 mr-1">SEKTOR CEPAT:</span>
+                    <template x-for="sec in ['ALL', 'Sekitar Monas', 'DKI Jakarta', 'Kota Depok', 'Kota Malang', 'Batam', 'Surabaya', 'Bali']" :key="sec">
+                        <button type="button"
+                                @click.prevent="quickSector(sec)"
+                                class="shrink-0 px-2.5 py-1 rounded-full font-mono text-[11px] border transition-all"
+                                :class="(filters.region === sec && filters.category === 'Semua')
+                                    ? 'bg-cyan-500/20 border-cyan-400 text-cyan-700 dark:text-hudcyan font-semibold'
+                                    : 'border-slate-300/70 dark:border-slate-700/80 text-slate-600 dark:text-slate-400 hover:border-cyan-500/60 hover:text-cyan-400'"
+                                x-text="sec === 'ALL' ? 'Reset Sektor' : sec"></button>
+                    </template>
+                </div>
+            </section>
+
+            {{-- VIEW MODE 1: INTERACTIVE TACTICAL RADAR MAP --}}
+            <section x-show="viewMode === 'map'" x-cloak class="hud-glass hud-bracket border border-cyan-500/35 rounded-xl overflow-hidden shadow-2xl">
+                <div class="px-4 py-2.5 border-b border-slate-200 dark:border-cyan-500/20 flex items-center justify-between text-xs font-mono">
+                    <span class="text-cyan-600 dark:text-hudcyan font-semibold">RADAR GEOSPASIAL // KLIK PIN UNTUK BUKA LIVE FEED</span>
+                    <span class="text-slate-500 dark:text-slate-400" x-text="mapPointsCount + ' titik GPS terplot'"></span>
+                </div>
+                <div id="tactical-map" class="w-full h-[65vh] min-h-[460px] z-10"></div>
+            </section>
+
+            {{-- VIEW MODE 3: COMMAND CENTER FOCUS WORKSTATION --}}
+            <section x-show="viewMode === 'focus'" x-cloak class="space-y-4">
+                <div class="hud-glass hud-bracket border border-cyan-500/40 rounded-xl p-3 sm:p-4 shadow-2xl">
+                    {{-- Focus Top Control Bar --}}
+                    <div class="pb-3 mb-3 border-b border-slate-200 dark:border-cyan-500/20 flex flex-wrap items-center justify-between gap-2.5">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <button type="button" @click.prevent="closeFocus()"
+                                    class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-mono text-slate-600 dark:text-slate-300 hover:border-cyan-500 hover:text-cyan-400 transition-colors shrink-0">
+                                <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18" /></svg>
+                                <span>Kembali ke Grid</span>
+                            </button>
+                            <span class="font-mono text-xs font-bold px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-600 dark:text-hudcyan border border-cyan-500/40 shrink-0"
+                                  x-text="focusCam?.camera_code || 'NO CAM'"></span>
+                            <span x-show="focusCam"
+                                  class="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold px-2 py-0.5 rounded-full shrink-0"
+                                  :class="focusCam?.status === 'Online'
+                                      ? 'bg-emerald-500/15 text-emerald-600 dark:text-hudemerald border border-emerald-500/30'
+                                      : 'bg-rose-500/15 text-rose-600 dark:text-hudcrimson border border-rose-500/30'">
+                                <span class="w-1.5 h-1.5 rounded-full" :class="focusCam?.status === 'Online' ? 'bg-emerald-500 animate-pulse' : 'bg-rose-500'"></span>
+                                <span x-text="focusCam?.status"></span>
+                            </span>
+                            <h2 class="text-sm sm:text-base font-bold text-slate-900 dark:text-white truncate" x-text="focusCam?.name || 'Pilih Kamera untuk Fokus'"></h2>
+                        </div>
+
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <button type="button" @click.prevent="stepFocus(-1)"
+                                    title="Kamera Sebelumnya (Tombol Panah Kiri)"
+                                    class="px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-mono hover:border-cyan-500 transition-colors">
+                                &larr; Prev
+                            </button>
+                            <button type="button" @click.prevent="stepFocus(1)"
+                                    title="Kamera Berikutnya (Tombol Panah Kanan)"
+                                    class="px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-mono hover:border-cyan-500 transition-colors">
+                                Next &rarr;
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
+                        {{-- Main Tactical Stage (~68% width) --}}
+                        <div class="xl:col-span-8 space-y-3">
+                            <div class="relative aspect-video bg-slate-950 rounded-xl overflow-hidden border border-cyan-500/30">
+                                <div x-show="focusCam && focusCam.status === 'Offline'"
+                                     class="absolute inset-0 z-20 tv-static bg-slate-950/90 flex flex-col items-center justify-center p-4 text-center">
+                                    <p class="font-mono text-sm text-hudcrimson font-bold tracking-wider">NO SIGNAL // STREAM OFFLINE</p>
+                                    <p class="font-mono text-xs text-slate-400 mt-1">Kamera sedang dalam status Offline atau jalur stream tidak merespons.</p>
+                                </div>
+
+                                <template x-if="focusCam && (focusCam.stream_type === 'HLS' || focusCam.stream_type === 'RTSP_BRIDGE' || focusCam.stream_type === 'MP4')">
+                                    <video id="focus-video" crossorigin="anonymous" class="w-full h-full object-contain" controls autoplay muted playsinline></video>
+                                </template>
+                                <template x-if="focusCam && (focusCam.stream_type === 'Embed' || focusCam.stream_type === 'WebRTC' || focusCam.stream_type === 'Custom')">
+                                    <iframe :src="focusPlaybackUrl()"
+                                            class="w-full h-full border-0"
+                                            allow="autoplay; fullscreen; picture-in-picture"
+                                            referrerpolicy="no-referrer"></iframe>
+                                </template>
+                                <template x-if="focusCam && focusCam.stream_type === 'MJPEG'">
+                                    <img id="focus-img"
+                                         :src="focusMjpegUrl()"
+                                         crossorigin="anonymous"
+                                         alt="Focus Stream"
+                                         class="w-full h-full object-contain">
+                                </template>
+
+                                <div x-show="focusCam" class="pointer-events-none absolute top-3 left-3 z-10 flex items-center gap-2">
+                                    <span class="font-mono text-[11px] font-bold px-2 py-0.5 rounded bg-slate-950/80 text-cyan-300 border border-cyan-500/40"
+                                          x-text="focusCam?.stream_type"></span>
+                                    <span x-show="focusProxyForced || focusCam?.use_proxy"
+                                          class="font-mono text-[11px] px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40">
+                                        PROXY AKTIF
+                                    </span>
+                                    <span class="font-mono text-[11px] px-2 py-0.5 rounded bg-slate-950/80 text-slate-300 border border-slate-700"
+                                          x-text="'SRC: ' + (focusCam?.source_portal || '-')"></span>
+                                </div>
+                            </div>
+
+                            {{-- Focus Operator Action Bar --}}
+                            <div x-show="focusCam" class="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800">
+                                <div class="text-xs font-mono text-slate-600 dark:text-slate-300 space-y-0.5">
+                                    <div x-text="(focusCam?.region || '-') + ' — ' + (focusCam?.location || '-')"></div>
+                                    <div class="text-[11px] text-cyan-600 dark:text-cyan-400"
+                                         x-text="focusCam?.latitude ? ('GPS: ' + focusCam.latitude + ', ' + focusCam.longitude) : 'GPS: Belum tersedia'"></div>
+                                </div>
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    <button type="button" @click.prevent="captureFocusSnapshot()"
+                                            class="px-2.5 py-1.5 rounded-lg border border-cyan-500/40 text-cyan-700 dark:text-hudcyan hover:bg-cyan-500/10 text-xs font-mono transition-colors">
+                                        Snapshot PNG
+                                    </button>
+                                    <button type="button" @click.prevent="togglePinCamera(focusCam)"
+                                            class="px-2.5 py-1.5 rounded-lg border text-xs font-mono transition-colors"
+                                            :class="focusCam?.is_pinned ? 'border-amber-400 bg-amber-500/15 text-amber-400' : 'border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-amber-400'">
+                                        <span x-text="focusCam?.is_pinned ? 'Terpin ★' : 'Sematkan ☆'"></span>
+                                    </button>
+                                    <button type="button" @click.prevent="toggleFocusProxy()"
+                                            class="px-2.5 py-1.5 rounded-lg border text-xs font-mono transition-colors"
+                                            :class="(focusProxyForced || focusCam?.use_proxy) ? 'border-amber-500/60 bg-amber-500/15 text-amber-300' : 'border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-cyan-500'">
+                                        <span x-text="(focusProxyForced || focusCam?.use_proxy) ? 'Proxy: ON' : 'Paksa Proxy'"></span>
+                                    </button>
+                                    <button type="button" @click.prevent="toggleCameraStatus(focusCam)"
+                                            class="px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-mono text-slate-600 dark:text-slate-300 hover:border-cyan-500 transition-colors">
+                                        <span x-text="focusCam?.status === 'Online' ? 'Set Offline' : 'Set Online'"></span>
+                                    </button>
+                                    <button type="button"
+                                            x-show="focusCam?.latitude && focusCam?.longitude"
+                                            @click.prevent="focusOnRadarMap(focusCam)"
+                                            class="px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-mono text-slate-600 dark:text-slate-300 hover:border-cyan-500 transition-colors">
+                                        Lihat di Peta
+                                    </button>
+                                    <button type="button" @click.prevent="toggleVideoWall()"
+                                            class="px-2.5 py-1.5 rounded-lg bg-cyan-500/15 border border-cyan-500/40 text-cyan-700 dark:text-hudcyan text-xs font-mono hover:bg-cyan-500/25 transition-colors">
+                                        Fullscreen
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        {{-- Right Operator Panel: Quick-Switch List + Inline Incident Log (~32% width) --}}
+                        <div class="xl:col-span-4 space-y-3">
+                            {{-- Quick-Switch Watchlist --}}
+                            <div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 p-3 space-y-2.5">
+                                <div class="flex items-center justify-between">
+                                    <span class="font-mono text-[11px] font-bold uppercase tracking-wider text-cyan-600 dark:text-hudcyan">// Pindah Kamera Cepat</span>
+                                    <span class="font-mono text-[10px] text-slate-400" x-text="focusSwitchList().length + ' kamera'"></span>
+                                </div>
+                                <input type="text"
+                                       x-model="focusSearch"
+                                       placeholder="Cari cepat di daftar fokus..."
+                                       class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950/80 px-2.5 py-1.5 text-xs focus:border-cyan-500 focus:outline-none">
+                                <div class="max-h-60 overflow-y-auto space-y-1.5 pr-1">
+                                    <template x-for="item in focusSwitchList()" :key="item.id">
+                                        <button type="button"
+                                                @click.prevent="openFocus(item)"
+                                                class="w-full text-left px-2.5 py-2 rounded-lg border transition-colors flex items-center justify-between gap-2"
+                                                :class="focusCam && focusCam.id === item.id
+                                                    ? 'border-cyan-400 bg-cyan-500/15'
+                                                    : 'border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 hover:border-cyan-500/40'">
+                                            <div class="min-w-0">
+                                                <div class="flex items-center gap-1.5">
+                                                    <span class="w-1.5 h-1.5 rounded-full shrink-0"
+                                                          :class="item.status === 'Online' ? 'bg-emerald-500' : 'bg-rose-500'"></span>
+                                                    <span class="font-mono text-[10px] text-cyan-600 dark:text-cyan-400" x-text="item.camera_code"></span>
+                                                    <span class="font-mono text-[9px] px-1 rounded bg-slate-200 dark:bg-slate-800 text-slate-500 dark:text-slate-400" x-text="item.stream_type"></span>
+                                                </div>
+                                                <p class="text-xs font-medium text-slate-900 dark:text-white truncate mt-0.5" x-text="item.name"></p>
+                                            </div>
+                                            <span class="font-mono text-[10px] text-slate-400 shrink-0" x-text="item.source_portal"></span>
+                                        </button>
+                                    </template>
+                                </div>
+                            </div>
+
+                            {{-- Inline Incident Log --}}
+                            <div x-show="focusCam" class="rounded-xl border border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 p-3 space-y-2.5">
+                                <div class="flex items-center justify-between">
+                                    <span class="font-mono text-[11px] font-bold uppercase tracking-wider text-amber-500">// Log Insiden Langsung</span>
+                                    <span class="font-mono text-[10px] text-slate-400" x-text="focusIncidentLogs.length + ' catatan'"></span>
+                                </div>
+                                <form @submit.prevent="submitFocusIncident()" class="space-y-2">
+                                    <select x-model="focusIncidentForm.severity"
+                                            class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs font-mono">
+                                        <option value="info">INFO — Pantauan Normal</option>
+                                        <option value="warning">WARNING — Kepadatan / Gangguan</option>
+                                        <option value="critical">CRITICAL — Insiden Darurat / Mati</option>
+                                    </select>
+                                    <textarea x-model="focusIncidentForm.note"
+                                              rows="2"
+                                              required
+                                              placeholder="Catat kejadian langsung saat memantau kamera ini..."
+                                              class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs focus:border-cyan-500 focus:outline-none"></textarea>
+                                    <button type="submit"
+                                            :disabled="focusIncidentSaving"
+                                            class="w-full py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-xs disabled:opacity-50 transition-colors">
+                                        <span x-text="focusIncidentSaving ? 'Menyimpan...' : 'Simpan Catatan Insiden'"></span>
+                                    </button>
+                                </form>
+                                <div class="max-h-40 overflow-y-auto space-y-1.5 pr-1">
+                                    <template x-if="focusIncidentLogs.length === 0">
+                                        <p class="text-[11px] font-mono text-slate-400 text-center py-2">Belum ada log insiden.</p>
+                                    </template>
+                                    <template x-for="log in focusIncidentLogs" :key="log.id">
+                                        <div class="p-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 text-[11px]">
+                                            <div class="flex items-center justify-between font-mono text-[10px]">
+                                                <span class="uppercase font-bold"
+                                                      :class="log.severity === 'critical' ? 'text-rose-500' : (log.severity === 'warning' ? 'text-amber-500' : 'text-cyan-400')"
+                                                      x-text="log.severity"></span>
+                                                <span class="text-slate-400" x-text="log.captured_at"></span>
+                                            </div>
+                                            <p class="mt-0.5 text-slate-700 dark:text-slate-200" x-text="log.note"></p>
+                                        </div>
+                                    </template>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            {{-- VIEW MODE 2: VIDEO MONITORING GRID --}}
+            <section x-show="viewMode === 'grid'" :class="commandMode ? 'flex-1 min-h-0 flex flex-col' : ''">
+                <div x-show="loading && cameras.length === 0" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <template x-for="i in 4" :key="i">
+                        <div class="hud-glass border border-slate-300/60 dark:border-slate-800 rounded-xl h-72 animate-pulse"></div>
+                    </template>
+                </div>
+
+                <div x-show="!loading && cameras.length === 0" x-cloak
+                     class="hud-glass hud-bracket border border-slate-300/80 dark:border-cyan-500/25 rounded-xl p-10 text-center">
+                    <svg class="w-12 h-12 mx-auto text-cyan-500/60 mb-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                    </svg>
+                    <h2 class="text-base font-semibold text-slate-800 dark:text-white">Tidak Ada Kamera Sesuai Filter</h2>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-md mx-auto">
+                        Ubah filter di atas atau klik <strong>Reset Sektor</strong> untuk kembali melihat seluruh kamera.
+                    </p>
+                </div>
+
+                <div x-show="cameras.length > 0"
+                     class="grid"
+                     :class="commandMode
+                         ? commandGridClass()
+                         : {
+                             'gap-4 grid-cols-1': gridMode === '1x1',
+                             'gap-4 grid-cols-1 md:grid-cols-2': gridMode === '2x2',
+                             'gap-4 grid-cols-1 md:grid-cols-2 xl:grid-cols-3': gridMode === '3x3',
+                             'gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-4': gridMode === '4x4',
+                             'gap-2.5 grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-5': gridMode === '5x5'
+                         }">
+                    @include('components.camera-card')
+                </div>
+
+                {{-- Pagination --}}
+                <div x-show="!commandMode && meta.last_page > 1" x-cloak class="mt-5 flex flex-col sm:flex-row items-center justify-between gap-3 hud-glass border border-slate-300/80 dark:border-cyan-500/25 rounded-xl px-4 py-3">
+                    <span class="font-mono text-xs text-slate-500 dark:text-slate-400">
+                        Halaman <span class="text-cyan-500 font-bold" x-text="meta.current_page"></span> dari <span x-text="meta.last_page"></span> (<span x-text="meta.total"></span> kamera)
+                    </span>
+
+                    <div class="flex flex-wrap items-center justify-center gap-1.5">
+                        <button type="button"
+                                :disabled="meta.current_page <= 1"
+                                @click.prevent="goToPage(1)"
+                                title="Halaman Pertama"
+                                class="px-2 py-1 rounded border border-slate-300 dark:border-slate-700 text-xs font-mono disabled:opacity-40 hover:border-cyan-500 transition-colors">
+                            &laquo;
+                        </button>
+                        <button type="button"
+                                :disabled="meta.current_page <= 1"
+                                @click.prevent="goToPage(meta.current_page - 1)"
+                                class="px-2.5 py-1 rounded border border-slate-300 dark:border-slate-700 text-xs font-mono disabled:opacity-40 hover:border-cyan-500 transition-colors">
+                            Prev
+                        </button>
+
+                        <template x-for="(p, idx) in paginationNumbers()" :key="idx">
+                            <span>
+                                <span x-show="p === '...'" class="px-1.5 font-mono text-xs text-slate-500">...</span>
+                                <button type="button"
+                                        x-show="p !== '...'"
+                                        @click.prevent="goToPage(p)"
+                                        class="min-w-[30px] px-2 py-1 rounded border text-xs font-mono transition-all"
+                                        :class="meta.current_page === p
+                                            ? 'bg-cyan-600 border-cyan-500 text-white dark:bg-cyan-500 dark:text-slate-950 font-bold shadow'
+                                            : 'border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-cyan-500'"
+                                        x-text="p"></button>
+                            </span>
+                        </template>
+
+                        <button type="button"
+                                :disabled="meta.current_page >= meta.last_page"
+                                @click.prevent="goToPage(meta.current_page + 1)"
+                                class="px-2.5 py-1 rounded border border-slate-300 dark:border-slate-700 text-xs font-mono disabled:opacity-40 hover:border-cyan-500 transition-colors">
+                            Next
+                        </button>
+                        <button type="button"
+                                :disabled="meta.current_page >= meta.last_page"
+                                @click.prevent="goToPage(meta.last_page)"
+                                title="Halaman Terakhir"
+                                class="px-2 py-1 rounded border border-slate-300 dark:border-slate-700 text-xs font-mono disabled:opacity-40 hover:border-cyan-500 transition-colors">
+                            &raquo;
+                        </button>
+
+                        <form @submit.prevent="jumpToInputPage()" class="inline-flex items-center gap-1 ml-1 pl-2 border-l border-slate-300 dark:border-slate-700">
+                            <input type="number"
+                                   min="1"
+                                   :max="meta.last_page"
+                                   x-model.number="jumpPage"
+                                   placeholder="Hal"
+                                   class="w-14 rounded border border-slate-300 dark:border-slate-700 bg-white/80 dark:bg-slate-900/80 px-2 py-1 text-xs font-mono text-center focus:border-cyan-500 focus:outline-none">
+                            <button type="submit"
+                                    class="px-2 py-1 rounded bg-cyan-600 hover:bg-cyan-500 dark:bg-cyan-500 dark:text-slate-950 text-white text-xs font-mono font-semibold">
+                                Go
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    {{-- MODAL: UNIVERSAL INPUT / EDIT KAMERA --}}
+    <div x-show="formModalOpen" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm">
+        <div @click.outside="formModalOpen = false"
+             class="w-full max-w-xl hud-glass hud-bracket border border-cyan-500/40 rounded-xl p-5 sm:p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between mb-4">
+                <div>
+                    <h2 class="text-base font-bold text-slate-900 dark:text-white" x-text="editingId ? 'Edit Kamera ' + form.camera_code : 'Tambah Kamera Universal'"></h2>
+                    <p class="text-xs font-mono text-cyan-600 dark:text-hudcyan" x-text="'KODE: ' + (editingId ? form.camera_code : nextCode)"></p>
+                </div>
+                <button type="button" @click="formModalOpen = false" class="p-1.5 text-slate-400 hover:text-rose-500">
+                    <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+
+            <form @submit.prevent="submitCameraForm()" class="space-y-3.5">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-mono uppercase text-slate-500 dark:text-slate-400 mb-1">Nama Titik Kamera *</label>
+                        <input type="text" x-model="form.name" required maxlength="150" placeholder="Simpang Bundaran HI"
+                               class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white/80 dark:bg-slate-900/80 px-3 py-2 text-xs">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-mono uppercase text-slate-500 dark:text-slate-400 mb-1">Kategori *</label>
+                        <select x-model="form.category" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white/80 dark:bg-slate-900/80 px-3 py-2 text-xs">
+                            <option value="Publik">CCTV Publik</option>
+                            <option value="Kantor">CCTV Kantor</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                        <label class="block text-xs font-mono uppercase text-slate-500 dark:text-slate-400 mb-1">Wilayah (Region)</label>
+                        <input type="text" x-model="form.region" placeholder="DKI Jakarta / Kantor"
+                               class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white/80 dark:bg-slate-900/80 px-3 py-2 text-xs">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-mono uppercase text-slate-500 dark:text-slate-400 mb-1">Sumber Portal</label>
+                        <input type="text" x-model="form.source_portal" placeholder="Manual / jakcctv"
+                               class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white/80 dark:bg-slate-900/80 px-3 py-2 text-xs">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-mono uppercase text-slate-500 dark:text-slate-400 mb-1">Tipe Stream</label>
+                        <select x-model="form.stream_type" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white/80 dark:bg-slate-900/80 px-3 py-2 text-xs font-mono">
+                            <option value="Auto">Auto-Detect</option>
+                            <option value="HLS">HLS (.m3u8)</option>
+                            <option value="Embed">Embed (Iframe)</option>
+                            <option value="MJPEG">MJPEG / Snapshot</option>
+                            <option value="WebRTC">WebRTC</option>
+                            <option value="MP4">MP4 / WebM</option>
+                            <option value="RTSP_BRIDGE">RTSP Bridge (go2rtc)</option>
+                            <option value="Custom">Custom</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-mono uppercase text-slate-500 dark:text-slate-400 mb-1">
+                        URL Stream / Kode &lt;iframe&gt; / RTSP *
+                    </label>
+                    <textarea x-model="form.stream_url" required rows="2"
+                              placeholder="https://.../playlist.m3u8 atau <iframe src='...'> atau rtsp://admin:pass@192.168.1.10:554/..."
+                              class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white/80 dark:bg-slate-900/80 px-3 py-2 text-xs font-mono"></textarea>
+                </div>
+
+                {{-- RTSP go2rtc Helper --}}
+                <div x-show="form.stream_url.toLowerCase().startsWith('rtsp://')" x-cloak
+                     class="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs space-y-1.5">
+                    <p class="font-mono font-semibold text-amber-600 dark:text-amber-300">RTSP_BRIDGE TERDETEKSI (go2rtc.yaml)</p>
+                    <p class="text-slate-600 dark:text-slate-300">Tambahkan baris berikut di <code class="font-mono">go2rtc.yaml</code> agar kamera kantor diputar via <span x-text="go2rtcBaseUrl"></span>:</p>
+                    <pre class="font-mono text-[11px] bg-slate-950 text-cyan-300 p-2 rounded overflow-x-auto" x-text="'streams:\n  ' + (editingId ? form.camera_code : nextCode).toLowerCase() + ':\n    - ' + form.stream_url"></pre>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div class="sm:col-span-1">
+                        <label class="block text-xs font-mono uppercase text-slate-500 dark:text-slate-400 mb-1">Lokasi Lengkap *</label>
+                        <input type="text" x-model="form.location" required maxlength="200" placeholder="Jl. MH Thamrin"
+                               class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white/80 dark:bg-slate-900/80 px-3 py-2 text-xs">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-mono uppercase text-slate-500 dark:text-slate-400 mb-1">Latitude (Opsional)</label>
+                        <input type="number" step="any" x-model="form.latitude" placeholder="-6.1950"
+                               class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white/80 dark:bg-slate-900/80 px-3 py-2 text-xs font-mono">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-mono uppercase text-slate-500 dark:text-slate-400 mb-1">Longitude (Opsional)</label>
+                        <input type="number" step="any" x-model="form.longitude" placeholder="106.8230"
+                               class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white/80 dark:bg-slate-900/80 px-3 py-2 text-xs font-mono">
+                    </div>
+                </div>
+
+                <label class="inline-flex items-center gap-2 text-xs cursor-pointer pt-1">
+                    <input type="checkbox" x-model="form.use_proxy" class="rounded border-slate-300 dark:border-slate-700 text-cyan-500">
+                    <span>Lewatkan Proxy Server Laravel (CORS / Mixed Content)</span>
+                </label>
+
+                <div class="pt-3 flex items-center justify-end gap-2 border-t border-slate-200 dark:border-slate-800">
+                    <button type="button" @click="formModalOpen = false"
+                            class="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-xs">
+                        Batal
+                    </button>
+                    <button type="submit" :disabled="saving"
+                            class="px-4 py-2 rounded-lg bg-cyan-600 hover:bg-cyan-500 dark:bg-cyan-500 dark:text-slate-950 text-white font-semibold text-xs disabled:opacity-50">
+                        <span x-text="saving ? 'Menyimpan...' : (editingId ? 'Simpan Perubahan' : 'Simpan Kamera')"></span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    {{-- MODAL: IMPORT CEPAT JSON / BULK URL --}}
+    <div x-show="bulkModalOpen" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm">
+        <div @click.outside="bulkModalOpen = false"
+             class="w-full max-w-xl hud-glass hud-bracket border border-cyan-500/40 rounded-xl p-5 sm:p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between mb-4">
+                <h2 class="text-base font-bold text-slate-900 dark:text-white">Import Cepat JSON / Bulk URL</h2>
+                <button type="button" @click="bulkModalOpen = false" class="p-1.5 text-slate-400 hover:text-rose-500">
+                    <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+
+            <form @submit.prevent="submitBulkImport()" class="space-y-3.5">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                        <label class="block text-xs font-mono uppercase text-slate-500 mb-1">Kategori</label>
+                        <select x-model="bulk.category" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white/80 dark:bg-slate-900/80 px-3 py-2 text-xs">
+                            <option value="Publik">CCTV Publik</option>
+                            <option value="Kantor">CCTV Kantor</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-mono uppercase text-slate-500 mb-1">Portal Asal</label>
+                        <input type="text" x-model="bulk.source_portal" required placeholder="jakcctv / rtrw.site"
+                               class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white/80 dark:bg-slate-900/80 px-3 py-2 text-xs">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-mono uppercase text-slate-500 mb-1">Wilayah Default</label>
+                        <input type="text" x-model="bulk.region" placeholder="DKI Jakarta"
+                               class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white/80 dark:bg-slate-900/80 px-3 py-2 text-xs">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-mono uppercase text-slate-500 mb-1">Payload JSON Array, M3U, atau Baris (Nama | URL | Wilayah)</label>
+                    <textarea x-model="bulk.payload" required rows="7"
+                              placeholder='[{"name":"Simpang Harmoni","stream_url":"https://.../playlist.m3u8","region":"DKI Jakarta"}]'
+                              class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white/80 dark:bg-slate-900/80 px-3 py-2 text-xs font-mono"></textarea>
+                </div>
+
+                <label class="inline-flex items-center gap-2 text-xs cursor-pointer">
+                    <input type="checkbox" x-model="bulk.use_proxy" class="rounded border-slate-300 dark:border-slate-700 text-cyan-500">
+                    <span>Aktifkan Proxy Server Laravel untuk semua item</span>
+                </label>
+
+                <div class="pt-3 flex justify-end gap-2 border-t border-slate-200 dark:border-slate-800">
+                    <button type="button" @click="bulkModalOpen = false" class="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-xs">Batal</button>
+                    <button type="submit" :disabled="bulkSaving"
+                            class="px-4 py-2 rounded-lg bg-cyan-600 hover:bg-cyan-500 dark:bg-cyan-500 dark:text-slate-950 text-white font-semibold text-xs disabled:opacity-50">
+                        <span x-text="bulkSaving ? 'Mengimpor...' : 'Jalankan Import & Deduplikasi'"></span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    {{-- MODAL: LOG DEDUPLIKASI & STATUS PORTAL --}}
+    <div x-show="dedupModalOpen" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm">
+        <div @click.outside="dedupModalOpen = false"
+             class="w-full max-w-2xl hud-glass hud-bracket border border-cyan-500/40 rounded-xl p-5 sm:p-6 shadow-2xl max-h-[90vh] overflow-y-auto space-y-4">
+            <div class="flex items-center justify-between">
+                <div>
+                    <h2 class="text-base font-bold text-slate-900 dark:text-white">Log Deduplikasi & Status Portal</h2>
+                    <p class="font-mono text-xs text-slate-500" x-text="'Sync Terakhir: ' + (syncSummary.synced_at_human || 'Belum pernah')"></p>
+                </div>
+                <button type="button" @click="dedupModalOpen = false" class="p-1.5 text-slate-400 hover:text-rose-500">
+                    <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+
+            <div class="rounded-lg border border-cyan-500/30 bg-cyan-500/10 px-3.5 py-2.5 text-xs font-mono text-cyan-700 dark:text-hudcyan"
+                 x-text="syncSummary.message"></div>
+
+            <div class="space-y-2">
+                <h3 class="text-xs font-mono uppercase text-slate-500">Status Adapter Portal</h3>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <template x-for="p in (syncSummary.portals || [])" :key="p.portal">
+                        <div class="rounded-lg border border-slate-300 dark:border-slate-800 p-2.5 text-xs">
+                            <div class="flex items-center justify-between font-mono font-semibold">
+                                <span x-text="p.portal"></span>
+                                <span class="text-cyan-600 dark:text-hudcyan" x-text="'+' + p.created + ' baru / ' + p.merged + ' dup'"></span>
+                            </div>
+                            <p x-show="p.error" class="mt-1 text-[11px] text-amber-600 dark:text-amber-400" x-text="p.error"></p>
+                        </div>
+                    </template>
+                </div>
+            </div>
+
+            <div class="space-y-2">
+                <h3 class="text-xs font-mono uppercase text-slate-500">Riwayat Penggabungan Duplikat (Anti-Double)</h3>
+                <div x-show="(syncSummary.dedup_logs || []).length === 0" class="text-xs text-slate-500 italic">
+                    Belum ada kamera duplikat yang disaring pada sesi sync terakhir.
+                </div>
+                <div class="space-y-1.5 max-h-56 overflow-y-auto">
+                    <template x-for="(log, idx) in (syncSummary.dedup_logs || [])" :key="idx">
+                        <div class="rounded border border-slate-200 dark:border-slate-800 px-3 py-2 text-xs flex items-center justify-between gap-2">
+                            <div>
+                                <span class="font-mono font-semibold text-cyan-600 dark:text-hudcyan" x-text="log.camera_code"></span>
+                                <span class="mx-1 text-slate-400">-</span>
+                                <span x-text="log.camera_name"></span>
+                                <p class="text-[11px] text-slate-500 font-mono" x-text="'Digabung dari ' + log.merged_portal + ' (' + log.reason + ')'"></p>
+                            </div>
+                            <span class="font-mono text-[10px] text-slate-400" x-text="log.timestamp"></span>
+                        </div>
+                    </template>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {{-- MODAL: LOG INSIDEN OPERATOR --}}
+    <div x-show="incidentTarget !== null" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm">
+        <div @click.outside="incidentTarget = null"
+             class="w-full max-w-lg hud-glass hud-bracket border border-amber-500/40 rounded-xl p-5 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between">
+                <div>
+                    <h2 class="text-base font-bold text-slate-900 dark:text-white">Log Insiden Kamera</h2>
+                    <p class="font-mono text-xs text-amber-400" x-text="(incidentTarget?.camera_code || '') + ' — ' + (incidentTarget?.name || '')"></p>
+                </div>
+                <button type="button" @click="incidentTarget = null" class="p-1.5 text-slate-400 hover:text-rose-500">
+                    <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+
+            <form @submit.prevent="submitIncident()" class="space-y-3">
+                <div class="grid grid-cols-3 gap-2">
+                    <template x-for="sev in ['info', 'warning', 'critical']" :key="sev">
+                        <button type="button" @click="incidentForm.severity = sev"
+                                class="py-1.5 rounded-lg border font-mono text-xs uppercase transition-all"
+                                :class="incidentForm.severity === sev
+                                    ? (sev === 'critical' ? 'bg-rose-500/20 border-rose-500 text-rose-400 font-bold' : (sev === 'warning' ? 'bg-amber-500/20 border-amber-500 text-amber-400 font-bold' : 'bg-cyan-500/20 border-cyan-500 text-cyan-400 font-bold'))
+                                    : 'border-slate-300 dark:border-slate-700 text-slate-500'"
+                                x-text="sev"></button>
+                    </template>
+                </div>
+                <textarea x-model="incidentForm.note" required rows="3" placeholder="Catat kejadian (misal: kepadatan lalu lintas, lampu padam, genangan air...)"
+                          class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white/80 dark:bg-slate-900/80 px-3 py-2 text-xs"></textarea>
+                <div class="flex justify-end">
+                    <button type="submit" :disabled="incidentSaving"
+                            class="px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-xs disabled:opacity-50">
+                        <span x-text="incidentSaving ? 'Menyimpan...' : 'Simpan Catatan Insiden'"></span>
+                    </button>
+                </div>
+            </form>
+
+            <div class="space-y-2 border-t border-slate-200 dark:border-slate-800 pt-3">
+                <h3 class="text-xs font-mono uppercase text-slate-500">Riwayat Catatan</h3>
+                <div x-show="incidentLogs.length === 0" class="text-xs text-slate-500 italic">Belum ada catatan insiden.</div>
+                <div class="space-y-2 max-h-48 overflow-y-auto">
+                    <template x-for="inc in incidentLogs" :key="inc.id">
+                        <div class="rounded-lg border border-slate-200 dark:border-slate-800 p-2.5 text-xs">
+                            <div class="flex items-center justify-between font-mono text-[10px] mb-1">
+                                <span class="uppercase font-bold"
+                                      :class="inc.severity === 'critical' ? 'text-rose-400' : (inc.severity === 'warning' ? 'text-amber-400' : 'text-cyan-400')"
+                                      x-text="inc.severity"></span>
+                                <span class="text-slate-400" x-text="inc.operator + ' • ' + inc.captured_at"></span>
+                            </div>
+                            <p class="text-slate-700 dark:text-slate-200" x-text="inc.note"></p>
+                        </div>
+                    </template>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {{-- CUSTOM CONFIRM DELETE MODAL --}}
+    <div x-show="deleteTarget !== null" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm">
+        <div class="w-full max-w-sm hud-glass hud-bracket border border-rose-500/40 rounded-xl p-5 shadow-2xl space-y-4">
+            <h3 class="text-sm font-bold text-slate-900 dark:text-white">Konfirmasi Hapus Kamera</h3>
+            <p class="text-xs text-slate-600 dark:text-slate-300">
+                Yakin ingin menghapus kamera <span class="font-mono font-semibold text-rose-500" x-text="deleteTarget?.camera_code"></span> (<span x-text="deleteTarget?.name"></span>)?
+            </p>
+            <div class="flex justify-end gap-2">
+                <button type="button" @click="deleteTarget = null" class="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs">Batal</button>
+                <button type="button" @click.prevent="confirmDelete()" :disabled="deleting"
+                        class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold disabled:opacity-50">
+                    <span x-text="deleting ? 'Menghapus...' : 'Ya, Hapus'"></span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    {{-- CUSTOM TOAST NOTIFICATION --}}
+    <div x-show="toast.visible" x-cloak
+         x-transition
+         class="fixed bottom-4 right-4 z-50 max-w-sm hud-glass hud-bracket border rounded-xl px-4 py-3 shadow-2xl flex items-start gap-2.5"
+         :class="toast.type === 'error' ? 'border-rose-500/50 text-rose-600 dark:text-rose-300' : 'border-cyan-500/50 text-slate-800 dark:text-cyan-200'">
+        <span class="w-2 h-2 mt-1.5 rounded-full shrink-0" :class="toast.type === 'error' ? 'bg-rose-500' : 'bg-cyan-400'"></span>
+        <p class="text-xs font-mono leading-relaxed" x-text="toast.message"></p>
+    </div>
+</div>
+
+<script>
+function commandCenter(config) {
+    return {
+        baseUrl: (config.baseUrl || '').replace(/\/$/, ''),
+        theme: localStorage.getItem('cctv_theme') || config.initialTheme || 'dark',
+        gridMode: localStorage.getItem('cctv_grid') || config.initialGrid || '4x4',
+        customPerPage: ['8', '12', '16'].includes(localStorage.getItem('cctv_per_page')) ? localStorage.getItem('cctv_per_page') : '16',
+        railExpanded: localStorage.getItem('cctv_rail') !== 'false',
+        ecoMode: localStorage.getItem('cctv_eco') === 'true',
+        commandMode: false,
+        enteredFullscreenForCommand: false,
+        viewMode: 'grid',
+        patrolEnabled: false,
+        patrolInterval: [30, 60].includes(Number(localStorage.getItem('cctv_patrol_sec'))) ? Number(localStorage.getItem('cctv_patrol_sec')) : 30,
+        patrolCountdown: 30,
+        patrolTimer: null,
+        streamRefreshMinutes: [0, 1, 3, 5].includes(Number(localStorage.getItem('cctv_stream_refresh_min'))) ? Number(localStorage.getItem('cctv_stream_refresh_min')) : 3,
+        streamRefreshTimer: null,
+        nextCode: config.nextCode,
+        go2rtcBaseUrl: config.go2rtcBaseUrl,
+        liveClock: '',
+        mobileDrawerOpen: false,
+        loading: false,
+        syncing: false,
+        saving: false,
+        bulkSaving: false,
+        deleting: false,
+        healthChecking: false,
+        incidentSaving: false,
+        cameras: [],
+        queryCache: {},
+        filters: {
+            category: 'Semua',
+            source_portal: 'ALL',
+            country: 'ALL',
+            region: 'ALL',
+            status: 'ALL',
+            q: '',
+        },
+        meta: { current_page: 1, last_page: 1, total: 0 },
+        jumpPage: '',
+        kpi: { total_unique: 0, online: 0, offline: 0, pinned: 0, with_gps: 0, dedup_filtered: 0, backup_streams: 0 },
+        syncSummary: config.initialSync || {},
+        formModalOpen: false,
+        bulkModalOpen: false,
+        dedupModalOpen: false,
+        editingId: null,
+        deleteTarget: null,
+        focusCam: null,
+        focusHls: null,
+        focusProxyForced: false,
+        focusMjpegTick: Date.now(),
+        focusMjpegTimer: null,
+        focusSearch: '',
+        focusIncidentLogs: [],
+        focusIncidentForm: { severity: 'info', note: '' },
+        focusIncidentSaving: false,
+        incidentTarget: null,
+        incidentLogs: [],
+        incidentForm: { severity: 'info', note: '' },
+        leafletMap: null,
+        leafletLayer: null,
+        leafletTile: null,
+        mapPointsById: {},
+        mapPointsCount: 0,
+        toast: { visible: false, message: '', type: 'info' },
+        form: {
+            camera_code: '', name: '', category: 'Publik', region: '', source_portal: '',
+            stream_type: 'Auto', stream_url: '', location: '', latitude: '', longitude: '', use_proxy: false,
+        },
+        bulk: { category: 'Publik', source_portal: 'jakcctv', region: 'DKI Jakarta', payload: '', use_proxy: false },
+
+        init() {
+            this.updateClock();
+            setInterval(() => this.updateClock(), 1000);
+            this.$watch('theme', val => {
+                document.documentElement.classList.toggle('dark', val === 'dark');
+                localStorage.setItem('cctv_theme', val);
+                this.updateMapTileLayer();
+            });
+            document.documentElement.classList.toggle('dark', this.theme === 'dark');
+            window.__cctvOpenSpotlight = (id) => {
+                const cam = this.mapPointsById[id] || this.cameras.find(c => c.id === id);
+                if (cam) this.openFocus(cam);
+            };
+            window.__cctvEcoMode = () => this.ecoMode;
+            window.__cctvNotify = (msg, type = 'info') => this.showToast(msg, type);
+            const urlMode = new URLSearchParams(window.location.search).get('mode');
+            if (urlMode === 'command') {
+                this.commandMode = true;
+                this.viewMode = 'grid';
+            }
+            this.startStreamRefreshTimer();
+            this.fetchCameras(1);
+        },
+
+        updateClock() {
+            const now = new Date();
+            this.liveClock = now.toLocaleString('id-ID', {
+                day: '2-digit', month: 'short', year: 'numeric',
+                hour: '2-digit', minute: '2-digit', second: '2-digit'
+            }) + ' WIB';
+        },
+
+        csrfToken() {
+            return document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+        },
+
+        showToast(message, type = 'info') {
+            this.toast = { visible: true, message, type };
+            setTimeout(() => { this.toast.visible = false; }, 5000);
+        },
+
+        toggleRail() {
+            this.railExpanded = !this.railExpanded;
+            localStorage.setItem('cctv_rail', String(this.railExpanded));
+            if (this.leafletMap) setTimeout(() => this.leafletMap.invalidateSize(), 250);
+        },
+
+        toggleEcoMode() {
+            this.ecoMode = !this.ecoMode;
+            localStorage.setItem('cctv_eco', String(this.ecoMode));
+            window.dispatchEvent(new CustomEvent('cctv-eco-changed', { detail: this.ecoMode }));
+            this.showToast(this.ecoMode ? 'Mode Hemat Bandwidth AKTIF (Klik untuk putar)' : 'Mode Hemat Bandwidth NONAKTIF');
+        },
+
+        toggleVideoWall() {
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen?.().catch(() => {});
+            } else {
+                document.exitFullscreen?.().catch(() => {});
+            }
+        },
+
+        enterCommandMode() {
+            this.cleanupFocusPlayer();
+            this.viewMode = 'grid';
+            this.commandMode = true;
+            this.syncCommandUrl(true);
+            if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+                this.enteredFullscreenForCommand = true;
+                document.documentElement.requestFullscreen().catch(() => {
+                    this.enteredFullscreenForCommand = false;
+                });
+            }
+        },
+
+        exitCommandMode() {
+            this.commandMode = false;
+            this.syncCommandUrl(false);
+            if (document.fullscreenElement && this.enteredFullscreenForCommand) {
+                this.enteredFullscreenForCommand = false;
+                document.exitFullscreen?.().catch(() => {});
+            }
+        },
+
+        handleFullscreenChange() {
+            if (!document.fullscreenElement && this.enteredFullscreenForCommand) {
+                this.enteredFullscreenForCommand = false;
+                if (this.commandMode) {
+                    this.commandMode = false;
+                    this.syncCommandUrl(false);
+                }
+            }
+        },
+
+        syncCommandUrl(active) {
+            try {
+                const url = new URL(window.location.href);
+                if (active) url.searchParams.set('mode', 'command');
+                else url.searchParams.delete('mode');
+                window.history.replaceState({}, '', url.toString());
+            } catch (_) {}
+        },
+
+        commandGridClass() {
+            const n = this.cameras.length;
+            if (n <= 1) return 'gap-2 grid-cols-1 grid-rows-1 flex-1 min-h-0';
+            if (n === 2) return 'gap-2 grid-cols-1 md:grid-cols-2 grid-rows-2 md:grid-rows-1 flex-1 min-h-0';
+            if (n === 3) return 'gap-2 grid-cols-1 md:grid-cols-3 grid-rows-3 md:grid-rows-1 flex-1 min-h-0';
+            if (n === 4) return 'gap-2 grid-cols-1 sm:grid-cols-2 grid-rows-4 sm:grid-rows-2 flex-1 min-h-0';
+            if (n <= 6) return 'gap-2 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 lg:grid-rows-2 flex-1 min-h-0';
+            if (n <= 9) return 'gap-2 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 lg:grid-rows-3 flex-1 min-h-0';
+            if (n <= 12) return 'gap-2 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 lg:grid-rows-3 flex-1 min-h-0';
+            return 'gap-2 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 lg:grid-rows-4 flex-1 min-h-0';
+        },
+
+        setPatrolInterval(seconds) {
+            this.patrolInterval = seconds === 60 ? 60 : 30;
+            localStorage.setItem('cctv_patrol_sec', String(this.patrolInterval));
+            if (this.patrolEnabled) {
+                this.patrolCountdown = this.patrolInterval;
+                this.showToast('Interval Auto-Patrol diubah ke ' + this.patrolInterval + ' detik');
+            }
+        },
+
+        setStreamRefresh(minutes) {
+            this.streamRefreshMinutes = [0, 1, 3, 5].includes(Number(minutes)) ? Number(minutes) : 3;
+            localStorage.setItem('cctv_stream_refresh_min', String(this.streamRefreshMinutes));
+            this.startStreamRefreshTimer();
+            this.showToast(this.streamRefreshMinutes > 0
+                ? ('Auto-Refresh Stream aktif tiap ' + this.streamRefreshMinutes + ' menit')
+                : 'Auto-Refresh Stream dimatikan');
+        },
+
+        cycleStreamRefresh() {
+            const order = [3, 5, 1, 0];
+            const idx = order.indexOf(this.streamRefreshMinutes);
+            this.setStreamRefresh(order[(idx + 1) % order.length]);
+        },
+
+        startStreamRefreshTimer() {
+            if (this.streamRefreshTimer) {
+                clearInterval(this.streamRefreshTimer);
+                this.streamRefreshTimer = null;
+            }
+            if (this.streamRefreshMinutes > 0) {
+                this.streamRefreshTimer = setInterval(() => {
+                    this.refreshAllStreams(true);
+                }, this.streamRefreshMinutes * 60 * 1000);
+            }
+        },
+
+        refreshAllStreams(silent = false) {
+            window.dispatchEvent(new CustomEvent('cctv-refresh-streams'));
+            if (!silent) this.showToast('Menyegarkan seluruh stream CCTV...');
+        },
+
+        togglePatrol() {
+            this.patrolEnabled = !this.patrolEnabled;
+            if (this.patrolTimer) { clearInterval(this.patrolTimer); this.patrolTimer = null; }
+            if (this.patrolEnabled) {
+                this.patrolCountdown = this.patrolInterval;
+                this.showToast('Auto-Patrol aktif: halaman berganti otomatis tiap ' + this.patrolInterval + ' detik');
+                this.patrolTimer = setInterval(() => {
+                    this.patrolCountdown--;
+                    if (this.patrolCountdown <= 0) {
+                        this.patrolCountdown = this.patrolInterval;
+                        const nextPage = this.meta.current_page < this.meta.last_page ? this.meta.current_page + 1 : 1;
+                        this.fetchCameras(nextPage);
+                    }
+                }, 1000);
+            } else {
+                this.showToast('Auto-Patrol dihentikan');
+            }
+        },
+
+        switchMode(mode) {
+            if (mode !== 'focus') {
+                this.cleanupFocusPlayer();
+            }
+            this.viewMode = mode;
+            if (mode === 'map') {
+                this.$nextTick(() => this.loadRadarMap());
+            }
+        },
+
+        onFilterChanged() {
+            if (this.viewMode === 'map') {
+                this.loadRadarMap();
+            }
+            this.fetchCameras(1);
+        },
+
+        perPageForGrid() {
+            if (['8', '12', '16'].includes(String(this.customPerPage))) {
+                return String(this.customPerPage);
+            }
+            const defaults = { '1x1': '8', '2x2': '8', '3x3': '12', '4x4': '16', '5x5': '16' };
+            return defaults[this.gridMode] || '16';
+        },
+
+        setPerPage(val) {
+            this.customPerPage = val;
+            localStorage.setItem('cctv_per_page', val);
+            this.fetchCameras(1);
+        },
+
+        goToPage(page) {
+            const target = Math.max(1, Math.min(Number(page) || 1, this.meta.last_page || 1));
+            this.fetchCameras(target);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        },
+
+        jumpToInputPage() {
+            if (!this.jumpPage) return;
+            this.goToPage(this.jumpPage);
+            this.jumpPage = '';
+        },
+
+        paginationNumbers() {
+            const current = this.meta.current_page || 1;
+            const last = this.meta.last_page || 1;
+            if (last <= 7) {
+                return Array.from({ length: last }, (_, i) => i + 1);
+            }
+            const pages = [1];
+            if (current > 3) pages.push('...');
+            const start = Math.max(2, current - 1);
+            const end = Math.min(last - 1, current + 1);
+            for (let i = start; i <= end; i++) pages.push(i);
+            if (current < last - 2) pages.push('...');
+            pages.push(last);
+            return pages;
+        },
+
+        cacheKey(page) {
+            return JSON.stringify({ ...this.filters, grid: this.gridMode, perPage: this.perPageForGrid(), page });
+        },
+
+        setCategory(tab) {
+            this.filters.category = tab;
+            this.onFilterChanged();
+        },
+
+        quickSector(sec) {
+            this.filters.category = 'Semua';
+            this.filters.country = 'ALL';
+            this.filters.region = sec;
+            this.onFilterChanged();
+        },
+
+        forceRefresh() {
+            this.queryCache = {};
+            this.fetchCameras(this.meta.current_page || 1);
+            if (this.viewMode === 'map') this.loadRadarMap();
+        },
+
+        async fetchCameras(page = 1) {
+            const key = this.cacheKey(page);
+            if (this.queryCache[key]) {
+                const cached = this.queryCache[key];
+                this.cameras = cached.data;
+                this.meta = cached.meta;
+                this.kpi = cached.kpi;
+                return;
+            }
+
+            this.loading = true;
+            try {
+                const params = new URLSearchParams({
+                    category: this.filters.category,
+                    source_portal: this.filters.source_portal,
+                    country: this.filters.country,
+                    region: this.filters.region,
+                    status: this.filters.status,
+                    q: this.filters.q,
+                    page: String(page),
+                    per_page: this.perPageForGrid(),
+                });
+                const res = await fetch(`${this.baseUrl}/api/cameras?` + params.toString(), {
+                    headers: { 'Accept': 'application/json' },
+                });
+                if (!res.ok) throw new Error('Gagal memuat daftar kamera');
+                const json = await res.json();
+                this.queryCache[key] = json;
+                this.cameras = json.data;
+                this.meta = json.meta;
+                this.kpi = json.kpi;
+                if (json.meta?.next_code) this.nextCode = json.meta.next_code;
+            } catch (e) {
+                this.showToast(e.message || 'Gagal memuat data kamera', 'error');
+            } finally {
+                this.loading = false;
+            }
+        },
+
+        updateMapTileLayer() {
+            if (!this.leafletMap || !window.L) return;
+            if (this.leafletTile) this.leafletMap.removeLayer(this.leafletTile);
+            const tileUrl = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+            this.leafletTile = L.tileLayer(tileUrl, { attribution: '&copy; OpenStreetMap contributors', maxZoom: 19 });
+            this.leafletTile.addTo(this.leafletMap);
+        },
+
+        async loadRadarMap() {
+            if (!window.L) return;
+            if (!this.leafletMap) {
+                this.leafletMap = L.map('tactical-map', { zoomControl: true }).setView([-6.2, 106.82], 11);
+                this.updateMapTileLayer();
+                this.leafletLayer = L.markerClusterGroup({ chunkedLoading: true });
+                this.leafletMap.addLayer(this.leafletLayer);
+            }
+            setTimeout(() => this.leafletMap.invalidateSize(), 150);
+
+            try {
+                const params = new URLSearchParams({
+                    category: this.filters.category,
+                    source_portal: this.filters.source_portal,
+                    country: this.filters.country,
+                    region: this.filters.region,
+                    status: this.filters.status,
+                    q: this.filters.q,
+                });
+                const res = await fetch(`${this.baseUrl}/api/cameras/map-points?` + params.toString(), {
+                    headers: { 'Accept': 'application/json' },
+                });
+                if (!res.ok) throw new Error('Gagal memuat titik GPS radar');
+                const json = await res.json();
+                const pts = json.points || [];
+                this.mapPointsCount = pts.length;
+                this.mapPointsById = {};
+                this.leafletLayer.clearLayers();
+
+                const bounds = [];
+                for (const p of pts) {
+                    this.mapPointsById[p.id] = p;
+                    const color = p.status === 'Offline' ? '#EF4444' : (p.is_pinned ? '#F59E0B' : '#00F0FF');
+                    const marker = L.circleMarker([p.latitude, p.longitude], {
+                        radius: 7,
+                        color,
+                        fillColor: color,
+                        fillOpacity: 0.8,
+                        weight: 2,
+                    });
+                    const safeName = String(p.name || '').replace(/[<>&"']/g, '');
+                    const safeLoc = String(p.region || p.location || '').replace(/[<>&"']/g, '');
+                    marker.bindPopup(
+                        '<div style="min-width:200px">' +
+                        '<div style="font-family:monospace;font-size:11px;color:#00F0FF">' + p.camera_code + ' • ' + p.status + '</div>' +
+                        '<div style="font-weight:700;font-size:13px;margin:3px 0">' + safeName + '</div>' +
+                        '<div style="font-size:11px;opacity:0.8;margin-bottom:8px">' + safeLoc + '</div>' +
+                        '<button type="button" onclick="window.__cctvOpenSpotlight(' + p.id + ')" ' +
+                        'style="width:100%;padding:6px 10px;border-radius:6px;background:#00F0FF;color:#05080F;font-weight:700;font-size:11px;border:none;cursor:pointer;">' +
+                        'BUKA LIVE FEED</button></div>'
+                    );
+                    this.leafletLayer.addLayer(marker);
+                    bounds.push([p.latitude, p.longitude]);
+                }
+                if (bounds.length > 0) {
+                    this.leafletMap.fitBounds(bounds, { padding: [30, 30], maxZoom: 15 });
+                }
+            } catch (e) {
+                this.showToast(e.message, 'error');
+            }
+        },
+
+        cleanupFocusPlayer() {
+            if (this.focusHls) { this.focusHls.destroy(); this.focusHls = null; }
+            if (this.focusMjpegTimer) { clearInterval(this.focusMjpegTimer); this.focusMjpegTimer = null; }
+        },
+
+        focusPlaybackUrl() {
+            if (!this.focusCam) return '';
+            const raw = this.focusCam.resolved_stream_url || this.focusCam.stream_url;
+            return resolvePlaybackUrl(raw, this.focusCam.proxy_url, this.focusProxyForced || Boolean(this.focusCam.use_proxy));
+        },
+
+        focusMjpegUrl() {
+            const base = this.focusPlaybackUrl();
+            if (!base) return '';
+            const sep = base.includes('?') ? '&' : '?';
+            return base + sep + '_focus=' + this.focusMjpegTick;
+        },
+
+        openFocus(cam) {
+            if (!cam) {
+                this.showToast('Belum ada kamera yang tersedia untuk Mode Fokus.', 'error');
+                return;
+            }
+            this.cleanupFocusPlayer();
+            this.focusCam = cam;
+            this.focusProxyForced = Boolean(cam.use_proxy);
+            this.focusIncidentLogs = [];
+            this.focusIncidentForm = { severity: 'info', note: '' };
+            this.viewMode = 'focus';
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+
+            this.mountFocusPlayer();
+            this.fetchCameraIncidents(cam.id).then(logs => {
+                if (this.focusCam && this.focusCam.id === cam.id) {
+                    this.focusIncidentLogs = logs;
+                }
+            });
+        },
+
+        mountFocusPlayer() {
+            const cam = this.focusCam;
+            if (!cam || cam.status === 'Offline') return;
+
+            this.cleanupFocusPlayer();
+            if (cam.stream_type === 'MJPEG') {
+                this.focusMjpegTick = Date.now();
+                this.focusMjpegTimer = setInterval(() => {
+                    if (this.viewMode === 'focus') this.focusMjpegTick = Date.now();
+                }, 2500);
+                return;
+            }
+
+            this.$nextTick(() => {
+                const video = document.getElementById('focus-video');
+                if (!video) return;
+                const raw = cam.resolved_stream_url || cam.stream_url;
+                const url = this.focusPlaybackUrl();
+                if (cam.stream_type === 'HLS' || cam.stream_type === 'RTSP_BRIDGE') {
+                    this.focusHls = createHlsPlayer(video, url, true, () => {
+                        if (!this.focusProxyForced && cam.proxy_url) {
+                            this.focusProxyForced = true;
+                            this.mountFocusPlayer();
+                        }
+                    });
+                } else if (cam.stream_type === 'MP4') {
+                    video.src = url;
+                }
+            });
+        },
+
+        toggleFocusProxy() {
+            if (!this.focusCam) return;
+            this.focusProxyForced = !this.focusProxyForced;
+            this.mountFocusPlayer();
+            this.showToast(this.focusProxyForced ? 'Proxy Server diaktifkan pada layar fokus.' : 'Proxy Server dimatikan pada layar fokus.');
+        },
+
+        closeFocus() {
+            this.cleanupFocusPlayer();
+            this.viewMode = 'grid';
+        },
+
+        focusSwitchList() {
+            const seen = new Set();
+            const merged = [];
+            for (const c of this.cameras) {
+                if (!seen.has(c.id)) { seen.add(c.id); merged.push(c); }
+            }
+            if (this.focusCam && !seen.has(this.focusCam.id)) {
+                merged.unshift(this.focusCam);
+            }
+            const q = (this.focusSearch || '').trim().toLowerCase();
+            if (!q) return merged;
+            return merged.filter(c =>
+                (c.name || '').toLowerCase().includes(q)
+                || (c.camera_code || '').toLowerCase().includes(q)
+                || (c.location || '').toLowerCase().includes(q)
+                || (c.region || '').toLowerCase().includes(q)
+            );
+        },
+
+        stepFocus(delta) {
+            const list = this.focusSwitchList();
+            if (list.length === 0) return;
+            const currentIdx = this.focusCam ? list.findIndex(c => c.id === this.focusCam.id) : -1;
+            const nextIdx = currentIdx < 0
+                ? 0
+                : (currentIdx + delta + list.length) % list.length;
+            this.openFocus(list[nextIdx]);
+        },
+
+        focusOnRadarMap(cam) {
+            if (!cam || !cam.latitude || !cam.longitude) return;
+            this.switchMode('map');
+            setTimeout(() => {
+                if (this.leafletMap) {
+                    this.leafletMap.setView([cam.latitude, cam.longitude], 17);
+                }
+            }, 350);
+        },
+
+        captureFocusSnapshot() {
+            if (!this.focusCam) return;
+            const media = document.getElementById('focus-video') || document.getElementById('focus-img');
+            captureMediaSnapshot(media, this.focusCam);
+        },
+
+        handleGlobalKeydown(event) {
+            const tag = (event.target?.tagName || '').toLowerCase();
+            if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+            if (this.commandMode && event.key === 'Escape') {
+                event.preventDefault();
+                this.exitCommandMode();
+                return;
+            }
+            if (this.viewMode !== 'focus') return;
+            if (event.key === 'ArrowRight') {
+                event.preventDefault();
+                this.stepFocus(1);
+            } else if (event.key === 'ArrowLeft') {
+                event.preventDefault();
+                this.stepFocus(-1);
+            } else if (event.key === 'Escape') {
+                event.preventDefault();
+                this.closeFocus();
+            }
+        },
+
+        async toggleTheme() {
+            const next = this.theme === 'dark' ? 'light' : 'dark';
+            this.theme = next;
+            await this.persistPreferences({ active_theme: next });
+        },
+
+        async setGrid(mode) {
+            this.gridMode = mode;
+            localStorage.setItem('cctv_grid', mode);
+            await this.persistPreferences({ default_grid: mode });
+            this.fetchCameras(1);
+        },
+
+        async persistPreferences(payload) {
+            try {
+                await fetch(`${this.baseUrl}/preferences`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': this.csrfToken() },
+                    body: JSON.stringify(payload),
+                });
+            } catch (_) {}
+        },
+
+        openCreateModal() {
+            this.editingId = null;
+            this.form = {
+                camera_code: this.nextCode, name: '', category: 'Publik', region: '', source_portal: '',
+                stream_type: 'Auto', stream_url: '', location: '', latitude: '', longitude: '', use_proxy: false,
+            };
+            this.formModalOpen = true;
+        },
+
+        openEditModal(cam) {
+            this.editingId = cam.id;
+            this.form = {
+                camera_code: cam.camera_code, name: cam.name, category: cam.category, region: cam.region || '',
+                source_portal: cam.source_portal || '', stream_type: cam.stream_type || 'Auto', stream_url: cam.stream_url,
+                location: cam.location, latitude: cam.latitude ?? '', longitude: cam.longitude ?? '', use_proxy: Boolean(cam.use_proxy),
+            };
+            this.formModalOpen = true;
+        },
+
+        async submitCameraForm() {
+            this.saving = true;
+            try {
+                const url = this.editingId ? `${this.baseUrl}/api/cameras/${this.editingId}` : `${this.baseUrl}/api/cameras`;
+                const method = this.editingId ? 'PUT' : 'POST';
+                const payload = {
+                    name: String(this.form.name).trim(),
+                    category: String(this.form.category),
+                    region: String(this.form.region).trim() || null,
+                    source_portal: String(this.form.source_portal).trim() || null,
+                    stream_type: String(this.form.stream_type),
+                    stream_url: String(this.form.stream_url).trim(),
+                    location: String(this.form.location).trim(),
+                    latitude: this.form.latitude !== '' ? Number(this.form.latitude) : null,
+                    longitude: this.form.longitude !== '' ? Number(this.form.longitude) : null,
+                    use_proxy: Boolean(this.form.use_proxy),
+                };
+
+                const res = await fetch(url, {
+                    method,
+                    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': this.csrfToken() },
+                    body: JSON.stringify(payload),
+                });
+                const json = await res.json();
+                if (!res.ok) throw new Error(json.message || 'Gagal menyimpan kamera');
+
+                this.formModalOpen = false;
+                this.queryCache = {};
+                this.showToast(json.message || 'Kamera tersimpan');
+                await this.fetchCameras(1);
+            } catch (e) {
+                this.showToast(e.message, 'error');
+            } finally {
+                this.saving = false;
+            }
+        },
+
+        async togglePinCamera(cam) {
+            const prev = cam.is_pinned;
+            cam.is_pinned = !prev;
+            try {
+                const res = await fetch(`${this.baseUrl}/api/cameras/${cam.id}/pin`, {
+                    method: 'PATCH',
+                    headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': this.csrfToken() },
+                });
+                const json = await res.json();
+                if (!res.ok) throw new Error(json.message || 'Gagal mengubah favorit');
+                this.queryCache = {};
+                this.kpi.pinned += cam.is_pinned ? 1 : -1;
+                this.showToast(json.message);
+            } catch (e) {
+                cam.is_pinned = prev;
+                this.showToast(e.message, 'error');
+            }
+        },
+
+        async toggleCameraStatus(cam) {
+            const nextStatus = cam.status === 'Online' ? 'Offline' : 'Online';
+            const prevStatus = cam.status;
+            cam.status = nextStatus;
+
+            try {
+                const res = await fetch(`${this.baseUrl}/api/cameras/${cam.id}/status`, {
+                    method: 'PATCH',
+                    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': this.csrfToken() },
+                    body: JSON.stringify({ status: nextStatus }),
+                });
+                if (!res.ok) throw new Error('Gagal mengubah status kamera');
+                this.queryCache = {};
+                this.kpi.online += nextStatus === 'Online' ? 1 : -1;
+                this.kpi.offline += nextStatus === 'Offline' ? 1 : -1;
+            } catch (e) {
+                cam.status = prevStatus;
+                this.showToast(e.message, 'error');
+            }
+        },
+
+        async fetchCameraIncidents(cameraId) {
+            try {
+                const res = await fetch(`${this.baseUrl}/api/cameras/${cameraId}/incidents`, {
+                    headers: { 'Accept': 'application/json' },
+                });
+                if (res.ok) {
+                    const json = await res.json();
+                    return json.incidents || [];
+                }
+            } catch (_) {}
+            return [];
+        },
+
+        async postCameraIncident(cam, formPayload) {
+            const res = await fetch(`${this.baseUrl}/api/cameras/${cam.id}/incidents`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': this.csrfToken() },
+                body: JSON.stringify(formPayload),
+            });
+            const json = await res.json();
+            if (!res.ok) throw new Error(json.message || 'Gagal menyimpan catatan insiden');
+            cam.incidents_count = json.incidents_count;
+            this.queryCache = {};
+            this.showToast(json.message);
+            return json.incident;
+        },
+
+        async openIncidentModal(cam) {
+            this.incidentTarget = cam;
+            this.incidentLogs = [];
+            this.incidentForm = { severity: 'info', note: '' };
+            this.incidentLogs = await this.fetchCameraIncidents(cam.id);
+        },
+
+        async submitIncident() {
+            if (!this.incidentTarget) return;
+            this.incidentSaving = true;
+            try {
+                const created = await this.postCameraIncident(this.incidentTarget, this.incidentForm);
+                this.incidentLogs.unshift(created);
+                this.incidentForm.note = '';
+            } catch (e) {
+                this.showToast(e.message, 'error');
+            } finally {
+                this.incidentSaving = false;
+            }
+        },
+
+        async submitFocusIncident() {
+            if (!this.focusCam) return;
+            this.focusIncidentSaving = true;
+            try {
+                const created = await this.postCameraIncident(this.focusCam, this.focusIncidentForm);
+                this.focusIncidentLogs.unshift(created);
+                this.focusIncidentForm.note = '';
+            } catch (e) {
+                this.showToast(e.message, 'error');
+            } finally {
+                this.focusIncidentSaving = false;
+            }
+        },
+
+        async runHealthCheck() {
+            this.healthChecking = true;
+            try {
+                const res = await fetch(`${this.baseUrl}/api/cameras/health-check`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': this.csrfToken() },
+                    body: JSON.stringify(this.filters),
+                });
+                const json = await res.json();
+                if (!res.ok) throw new Error(json.message || 'Cek kesehatan gagal');
+                this.queryCache = {};
+                this.showToast(json.message);
+                await this.fetchCameras(this.meta.current_page || 1);
+            } catch (e) {
+                this.showToast(e.message, 'error');
+            } finally {
+                this.healthChecking = false;
+            }
+        },
+
+        askDeleteCamera(cam) {
+            this.deleteTarget = cam;
+        },
+
+        async confirmDelete() {
+            if (!this.deleteTarget) return;
+            this.deleting = true;
+            try {
+                const res = await fetch(`${this.baseUrl}/api/cameras/${this.deleteTarget.id}`, {
+                    method: 'DELETE',
+                    headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': this.csrfToken() },
+                });
+                const json = await res.json();
+                if (!res.ok) throw new Error(json.message || 'Gagal menghapus kamera');
+
+                this.cameras = this.cameras.filter(c => c.id !== this.deleteTarget.id);
+                this.deleteTarget = null;
+                this.queryCache = {};
+                this.showToast(json.message);
+                await this.fetchCameras(this.meta.current_page || 1);
+            } catch (e) {
+                this.showToast(e.message, 'error');
+            } finally {
+                this.deleting = false;
+            }
+        },
+
+        async syncSources() {
+            this.syncing = true;
+            try {
+                const res = await fetch(`${this.baseUrl}/api/sync/sources`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': this.csrfToken() },
+                    body: JSON.stringify({ async: false }),
+                });
+                const json = await res.json();
+                if (!res.ok) throw new Error(json.message || 'Sinkronisasi gagal');
+
+                this.syncSummary = json;
+                this.queryCache = {};
+                this.showToast(json.message);
+                await this.fetchCameras(1);
+            } catch (e) {
+                this.showToast(e.message, 'error');
+            } finally {
+                this.syncing = false;
+            }
+        },
+
+        async submitBulkImport() {
+            this.bulkSaving = true;
+            try {
+                const res = await fetch(`${this.baseUrl}/api/sync/bulk-import`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': this.csrfToken() },
+                    body: JSON.stringify(this.bulk),
+                });
+                const json = await res.json();
+                if (!res.ok) throw new Error(json.message || 'Import gagal');
+
+                this.syncSummary = json;
+                this.bulkModalOpen = false;
+                this.bulk.payload = '';
+                this.queryCache = {};
+                this.showToast(json.message);
+                await this.fetchCameras(1);
+            } catch (e) {
+                this.showToast(e.message, 'error');
+            } finally {
+                this.bulkSaving = false;
+            }
+        },
+    };
+}
+
+function resolvePlaybackUrl(rawUrl, proxyUrl, useProxy) {
+    if (!rawUrl) return '';
+    if (useProxy && proxyUrl) {
+        return proxyUrl + '?url=' + encodeURIComponent(rawUrl);
+    }
+    return rawUrl;
+}
+
+function createHlsPlayer(video, url, lowLatency, onFatalError) {
+    if (!video || !url) return null;
+    if (window.Hls && Hls.isSupported()) {
+        const hls = new Hls({
+            enableWorker: true,
+            lowLatencyMode: Boolean(lowLatency),
+            capLevelToPlayerSize: true,
+            liveSyncDurationCount: 3,
+            liveMaxLatencyDurationCount: 6,
+            manifestLoadingMaxRetry: 3,
+            fragLoadingMaxRetry: 3,
+            maxBufferLength: lowLatency ? 6 : 4,
+            maxMaxBufferLength: lowLatency ? 12 : 8,
+            backBufferLength: 4,
+        });
+        hls.loadSource(url);
+        hls.attachMedia(video);
+        if (typeof onFatalError === 'function') {
+            hls.on(Hls.Events.ERROR, (_, data) => {
+                if (data.fatal) onFatalError(data);
+            });
+        }
+        return hls;
+    }
+    if (video.canPlayType('application/vnd.apple.mpegurl')) {
+        video.src = url;
+    }
+    return null;
+}
+
+function captureMediaSnapshot(media, cam) {
+    if (!media || !cam) {
+        window.__cctvNotify?.('Snapshot PNG langsung hanya mendukung stream Video/HLS/MJPEG (bukan Iframe eksternal).', 'error');
+        return;
+    }
+    const width = media.videoWidth || media.naturalWidth || 1280;
+    const height = media.videoHeight || media.naturalHeight || 720;
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+
+    try {
+        ctx.drawImage(media, 0, 0, width, height);
+        ctx.fillStyle = 'rgba(5, 8, 15, 0.78)';
+        ctx.fillRect(0, height - 42, width, 42);
+        ctx.fillStyle = '#00F0FF';
+        ctx.font = 'bold 16px monospace';
+        const stamp = new Date().toLocaleString('id-ID') + ' WIB';
+        ctx.fillText(cam.camera_code + ' // ' + cam.name + ' // ' + stamp, 16, height - 16);
+
+        const link = document.createElement('a');
+        link.download = cam.camera_code + '_snapshot.png';
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+        window.__cctvNotify?.('Snapshot ' + cam.camera_code + ' berhasil diunduh.');
+    } catch (_) {
+        window.__cctvNotify?.('Browser memblokir capture lintas-origin. Aktifkan Proxy Server pada kamera ini untuk Snapshot.', 'error');
+    }
+}
+
+function cameraPlayer(cam) {
+    return {
+        cam,
+        hls: null,
+        mjpegTimer: null,
+        observer: null,
+        inViewport: true,
+        ecoPaused: window.__cctvEcoMode ? window.__cctvEcoMode() : false,
+        mjpegTick: Date.now(),
+        sourceIndex: 0,
+        usingProxy: Boolean(cam.use_proxy),
+        errorMessage: '',
+        streamState: cam.status === 'Offline' ? 'error' : 'loading',
+        reconnectAttempts: 0,
+        reconnectTimer: null,
+        stallTimer: null,
+        watchdogTimer: null,
+        lastVideoTime: -1,
+        freezeStrikes: 0,
+        refreshNonce: 0,
+
+        streamBadgeLabel() {
+            if (this.cam.status === 'Offline' || this.streamState === 'error') return '⚠ GANGGUAN';
+            if (this.streamState === 'reconnecting') return '⟳ RECONNECT';
+            if (this.streamState === 'live') return '● LIVE';
+            return '⟳ LOADING';
+        },
+
+        streamBadgeClass() {
+            if (this.cam.status === 'Offline' || this.streamState === 'error') {
+                return 'text-rose-300 border-rose-500/50 bg-rose-950/80';
+            }
+            if (this.streamState === 'reconnecting') {
+                return 'text-amber-300 border-amber-500/50 bg-amber-950/80';
+            }
+            if (this.streamState === 'live') {
+                return 'text-emerald-300 border-emerald-500/50 bg-emerald-950/80';
+            }
+            return 'text-cyan-300 border-cyan-500/40 bg-slate-950/85';
+        },
+
+        markLive() {
+            this.reconnectAttempts = 0;
+            this.errorMessage = '';
+            this.streamState = 'live';
+            if (this.stallTimer) { clearTimeout(this.stallTimer); this.stallTimer = null; }
+        },
+
+        markBuffering() {
+            if (this.cam.status === 'Offline' || this.ecoPaused) return;
+            if (this.streamState !== 'reconnecting' && this.streamState !== 'error') {
+                this.streamState = 'loading';
+            }
+            if (this.stallTimer) clearTimeout(this.stallTimer);
+            this.stallTimer = setTimeout(() => {
+                if (this.inViewport && !this.ecoPaused && this.cam.status !== 'Offline' && this.streamState !== 'live') {
+                    this.scheduleReconnect('Stream freeze > 12 detik');
+                }
+            }, 12000);
+        },
+
+        onVideoStalled() {
+            this.markBuffering();
+        },
+
+        get allSources() {
+            const list = [{
+                source_portal: this.cam.source_portal,
+                stream_type: this.cam.stream_type,
+                stream_url: this.cam.resolved_stream_url || this.cam.stream_url,
+            }];
+            for (const b of (this.cam.backup_urls || [])) {
+                if (b && b.stream_url) list.push(b);
+            }
+            return list;
+        },
+
+        get totalSources() { return this.allSources.length; },
+        get currentSource() { return this.allSources[this.sourceIndex] || this.allSources[0]; },
+        get activeType() { return this.currentSource?.stream_type || 'Embed'; },
+        get activePortalName() { return this.currentSource?.source_portal || this.cam.source_portal; },
+
+        get activePlaybackUrl() {
+            return resolvePlaybackUrl(this.currentSource?.stream_url || '', this.cam.proxy_url, this.usingProxy);
+        },
+
+        get mjpegSrc() {
+            const base = this.activePlaybackUrl;
+            const sep = base.includes('?') ? '&' : '?';
+            return `${base}${sep}_ts=${this.mjpegTick}`;
+        },
+
+        get iframePlaybackUrl() {
+            const base = this.activePlaybackUrl;
+            if (!base || !this.refreshNonce) return base;
+            const sep = base.includes('?') ? '&' : '?';
+            return `${base}${sep}_ref=${this.refreshNonce}`;
+        },
+
+        forceReloadStream() {
+            if (this.cam.status === 'Offline' || this.ecoPaused) return;
+            this.reconnectAttempts = 0;
+            this.freezeStrikes = 0;
+            this.lastVideoTime = -1;
+            this.refreshNonce = Date.now();
+            this.mjpegTick = Date.now();
+            this.streamState = 'reconnecting';
+            if (this.activeType === 'HLS' || this.activeType === 'RTSP_BRIDGE' || this.activeType === 'MP4') {
+                this.initPlayer();
+            } else {
+                setTimeout(() => {
+                    if (this.streamState === 'reconnecting') this.streamState = 'live';
+                }, 1200);
+            }
+        },
+
+        manualPlay() {
+            this.ecoPaused = false;
+            this.initPlayer();
+        },
+
+        initPlayer() {
+            this.setupObservers();
+            this.cleanup();
+            if (this.cam.status === 'Offline' || this.ecoPaused) {
+                this.streamState = this.cam.status === 'Offline' ? 'error' : 'loading';
+                return;
+            }
+            if (this.streamState !== 'reconnecting') {
+                this.streamState = 'loading';
+            }
+
+            this.$nextTick(() => {
+                if (this.activeType === 'HLS' || this.activeType === 'RTSP_BRIDGE') {
+                    this.mountHls();
+                } else if (this.activeType === 'MP4') {
+                    const video = this.$refs.videoEl;
+                    if (video) video.src = this.activePlaybackUrl;
+                } else if (this.activeType === 'MJPEG') {
+                    this.mjpegTimer = setInterval(() => {
+                        if (this.inViewport) this.mjpegTick = Date.now();
+                    }, 3500);
+                }
+            });
+        },
+
+        setupObservers() {
+            if (this._observersReady) return;
+            this._observersReady = true;
+
+            this._ecoHandler = (e) => {
+                this.ecoPaused = Boolean(e.detail);
+                if (!this.ecoPaused) this.initPlayer();
+                else this.cleanup();
+            };
+            window.addEventListener('cctv-eco-changed', this._ecoHandler);
+
+            this._onlineHandler = () => {
+                if (this.cam.status !== 'Offline' && !this.ecoPaused && (this.streamState === 'error' || this.streamState === 'reconnecting')) {
+                    this.reconnectAttempts = 0;
+                    this.streamState = 'reconnecting';
+                    this.initPlayer();
+                }
+            };
+            window.addEventListener('online', this._onlineHandler);
+
+            this._refreshHandler = () => this.forceReloadStream();
+            window.addEventListener('cctv-refresh-streams', this._refreshHandler);
+
+            if ('IntersectionObserver' in window && this.$refs.viewportEl) {
+                this.observer = new IntersectionObserver((entries) => {
+                    for (const entry of entries) {
+                        this.inViewport = entry.isIntersecting;
+                        const video = this.$refs.videoEl;
+                        if (this.hls) {
+                            if (entry.isIntersecting && !this.ecoPaused) this.hls.startLoad();
+                            else if (!entry.isIntersecting) this.hls.stopLoad();
+                        }
+                        if (video) {
+                            if (entry.isIntersecting && !this.ecoPaused) video.play().catch(() => {});
+                            else if (!entry.isIntersecting) video.pause();
+                        }
+                    }
+                }, { threshold: 0.1 });
+                this.observer.observe(this.$refs.viewportEl);
+            }
+        },
+
+        mountHls() {
+            const video = this.$refs.videoEl;
+            if (!video) return;
+            this.hls = createHlsPlayer(video, this.activePlaybackUrl, false, (data) => {
+                if (window.Hls && data?.type === Hls.ErrorTypes.MEDIA_ERROR && this.hls && this.reconnectAttempts === 0) {
+                    this.reconnectAttempts++;
+                    this.streamState = 'reconnecting';
+                    this.hls.recoverMediaError();
+                    return;
+                }
+                this.handleStreamError('HLS error: ' + (data?.details || 'fatal'));
+            });
+            this.markBuffering();
+            this.startWatchdog();
+        },
+
+        startWatchdog() {
+            if (this.watchdogTimer) clearInterval(this.watchdogTimer);
+            this.lastVideoTime = -1;
+            this.freezeStrikes = 0;
+            this.watchdogTimer = setInterval(() => {
+                const video = this.$refs.videoEl;
+                if (!video || !this.inViewport || this.ecoPaused || this.cam.status === 'Offline') return;
+                if (video.paused && this.streamState === 'live') {
+                    video.play().catch(() => {});
+                }
+                const cur = Number(video.currentTime || 0);
+                if (cur > this.lastVideoTime + 0.05) {
+                    this.lastVideoTime = cur;
+                    this.freezeStrikes = 0;
+                    return;
+                }
+                this.freezeStrikes++;
+                if (this.freezeStrikes === 1 && this.hls && this.hls.liveSyncPosition) {
+                    try {
+                        video.currentTime = this.hls.liveSyncPosition;
+                        video.play().catch(() => {});
+                    } catch (_) {}
+                } else if (this.freezeStrikes >= 2) {
+                    this.freezeStrikes = 0;
+                    this.streamState = 'reconnecting';
+                    this.initPlayer();
+                }
+            }, 8000);
+        },
+
+        captureSnapshot() {
+            const media = this.$refs.videoEl || this.$refs.imgEl;
+            captureMediaSnapshot(media, this.cam);
+        },
+
+        handleStreamError(reason) {
+            if (!this.usingProxy && (this.activeType === 'HLS' || this.activeType === 'MJPEG')) {
+                this.usingProxy = true;
+                this.streamState = 'reconnecting';
+                this.initPlayer();
+                return;
+            }
+            if (this.sourceIndex + 1 < this.totalSources) {
+                this.sourceIndex++;
+                this.usingProxy = Boolean(this.cam.use_proxy);
+                this.streamState = 'reconnecting';
+                this.initPlayer();
+                return;
+            }
+            this.scheduleReconnect(reason);
+        },
+
+        scheduleReconnect(reason) {
+            if (this.cam.status === 'Offline' || this.ecoPaused) return;
+            const delays = [3000, 6000, 12000, 18000, 25000];
+            const waitMs = this.reconnectAttempts >= 5 ? 45000 : (delays[this.reconnectAttempts] || 20000);
+            this.reconnectAttempts++;
+            this.streamState = this.reconnectAttempts > 5 ? 'error' : 'reconnecting';
+            this.errorMessage = reason;
+
+            if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
+            this.reconnectTimer = setTimeout(() => {
+                if (this.cam.status !== 'Offline' && !this.ecoPaused) {
+                    this.initPlayer();
+                }
+            }, waitMs);
+        },
+
+        switchBackupSource() {
+            if (this.totalSources <= 1) return;
+            this.sourceIndex = (this.sourceIndex + 1) % this.totalSources;
+            this.usingProxy = Boolean(this.cam.use_proxy);
+            this.initPlayer();
+        },
+
+        cleanup() {
+            if (this.hls) { this.hls.destroy(); this.hls = null; }
+            if (this.mjpegTimer) { clearInterval(this.mjpegTimer); this.mjpegTimer = null; }
+            if (this.reconnectTimer) { clearTimeout(this.reconnectTimer); this.reconnectTimer = null; }
+            if (this.stallTimer) { clearTimeout(this.stallTimer); this.stallTimer = null; }
+            if (this.watchdogTimer) { clearInterval(this.watchdogTimer); this.watchdogTimer = null; }
+        },
+
+        destroy() {
+            this.cleanup();
+            if (this.observer) { this.observer.disconnect(); this.observer = null; }
+            if (this._ecoHandler) {
+                window.removeEventListener('cctv-eco-changed', this._ecoHandler);
+                this._ecoHandler = null;
+            }
+            if (this._onlineHandler) {
+                window.removeEventListener('online', this._onlineHandler);
+                this._onlineHandler = null;
+            }
+            if (this._refreshHandler) {
+                window.removeEventListener('cctv-refresh-streams', this._refreshHandler);
+                this._refreshHandler = null;
+            }
+        },
+    };
+}
+</script>
+@endsection

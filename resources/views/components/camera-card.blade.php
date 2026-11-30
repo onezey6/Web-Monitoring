@@ -1,0 +1,251 @@
+<template x-for="(cam, camIdx) in cameras" :key="cam.id">
+    <article
+        x-data="cameraPlayer(cam)"
+        x-init="initPlayer()"
+        class="hud-card hud-bracket hud-glow border rounded-xl overflow-hidden flex flex-col shadow-lg transition-all duration-200"
+        :class="[
+            commandMode ? 'h-full min-h-0' : '',
+            (commandMode && (cameras.length === 5 || cameras.length === 8 || cameras.length === 11) && camIdx === 0) ? 'lg:col-span-2' : '',
+            commandMode
+                ? (streamState === 'error'
+                    ? 'border-rose-500/70 shadow-[0_0_16px_rgba(244,63,94,0.22)]'
+                    : (streamState === 'reconnecting'
+                        ? 'border-amber-400/70 shadow-[0_0_16px_rgba(245,158,11,0.2)]'
+                        : 'border-cyan-400/45 hover:border-cyan-300 shadow-[0_0_18px_rgba(6,182,212,0.14)]'))
+                : (cam.is_pinned ? 'border-amber-400/60 dark:border-amber-400/50' : 'border-slate-300/80 dark:border-cyan-500/30 hover:border-cyan-400')
+        ]"
+        x-on:destroy="destroy()">
+
+        {{-- Card Header: Code + Category + Pin + Status (hidden in Command Center mode) --}}
+        <div x-show="!commandMode"
+             class="border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-2"
+             :class="(gridMode === '4x4' || gridMode === '5x5') ? 'px-2.5 py-1.5' : 'px-3.5 py-2.5'">
+            <div class="flex items-center gap-1.5 min-w-0">
+                <span class="font-mono font-semibold px-1.5 py-0.5 rounded bg-cyan-500/10 text-cyan-700 dark:text-hudcyan border border-cyan-500/30 shrink-0"
+                      :class="(gridMode === '4x4' || gridMode === '5x5') ? 'text-[10px]' : 'text-[11px] px-2'"
+                      x-text="cam.camera_code"></span>
+                <span x-show="gridMode !== '5x5'"
+                      class="font-mono text-[10px] uppercase px-1.5 py-0.5 rounded bg-slate-200/80 dark:bg-slate-800 text-slate-600 dark:text-slate-300 shrink-0"
+                      x-text="cam.category"></span>
+            </div>
+
+            <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button"
+                        @click.prevent="togglePinCamera(cam)"
+                        :title="cam.is_pinned ? 'Lepas dari Favorit' : 'Sematkan ke Favorit'"
+                        class="p-1 rounded transition-colors"
+                        :class="cam.is_pinned ? 'text-amber-400 bg-amber-500/15' : 'text-slate-400 hover:text-amber-400'">
+                    <svg class="w-3.5 h-3.5" :fill="cam.is_pinned ? 'currentColor' : 'none'" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" />
+                    </svg>
+                </button>
+                <span class="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold px-2 py-0.5 rounded-full"
+                      :class="cam.status === 'Online'
+                          ? 'bg-emerald-500/15 text-emerald-700 dark:text-hudemerald border border-emerald-500/30'
+                          : 'bg-rose-500/15 text-rose-700 dark:text-hudcrimson border border-rose-500/30'">
+                    <span class="w-1.5 h-1.5 rounded-full"
+                          :class="cam.status === 'Online' ? 'bg-emerald-500 animate-pulse' : 'bg-rose-500'"></span>
+                    <span x-text="cam.status"></span>
+                </span>
+            </div>
+        </div>
+
+        {{-- Video Viewport --}}
+        <div x-ref="viewportEl"
+             class="relative bg-slate-950 overflow-hidden group"
+             :class="commandMode ? 'flex-1 w-full h-full min-h-0' : 'aspect-video'">
+            {{-- Offline / TV Static Overlay --}}
+            <div x-show="cam.status === 'Offline'"
+                 class="absolute inset-0 z-20 tv-static bg-slate-950/90 flex flex-col items-center justify-center p-4 text-center">
+                <svg class="w-8 h-8 text-hudcrimson mb-2" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M18.364 5.636a9 9 0 010 12.728m0 0l-2.829-2.829m2.829 2.829L21 21M15.536 8.464a5 5 0 010 7.072m0 0l-2.829-2.829m-4.243 2.829a4.978 4.978 0 01-1.414-2.83m-1.414 5.658a9 9 0 01-2.167-9.238m7.824 2.167a1 1 0 111.414 1.414m-1.414-1.414L3 3m8.293 8.293l1.414 1.414" />
+                </svg>
+                <p class="font-mono text-xs text-hudcrimson font-semibold tracking-wider">NO SIGNAL // STREAM OFFLINE</p>
+                <p class="font-mono text-[10px] text-slate-400 mt-1" x-text="errorMessage || 'Menunggu koneksi ulang atau jalur cadangan'"></p>
+            </div>
+
+            {{-- Bandwidth Saver / Click-to-Play Overlay --}}
+            <div x-show="cam.status !== 'Offline' && ecoPaused"
+                 x-cloak
+                 class="absolute inset-0 z-20 bg-slate-950/85 flex flex-col items-center justify-center p-4 text-center">
+                <button type="button"
+                        @click.prevent="manualPlay()"
+                        class="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-cyan-500/20 border border-cyan-400/60 text-cyan-300 hover:bg-cyan-500/30 font-mono text-xs transition-all">
+                    <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M8 5v14l11-7z" />
+                    </svg>
+                    <span>PUTAR STREAM (MODE HEMAT)</span>
+                </button>
+                <span class="mt-2 font-mono text-[10px] text-slate-400" x-text="activeType + ' // ' + activePortalName"></span>
+            </div>
+
+            {{-- HLS / HTML5 Video Player --}}
+            <template x-if="(activeType === 'HLS' || activeType === 'RTSP_BRIDGE' || activeType === 'MP4') && !ecoPaused">
+                <video x-ref="videoEl"
+                       crossorigin="anonymous"
+                       class="w-full h-full object-cover"
+                       :controls="!commandMode"
+                       muted
+                       autoplay
+                       playsinline
+                       @playing="markLive()"
+                       @waiting="markBuffering()"
+                       @stalled="onVideoStalled()"
+                       x-on:error="handleStreamError('Video error')"></video>
+            </template>
+
+            {{-- MJPEG / Snapshot Auto-Refresh Viewer --}}
+            <template x-if="activeType === 'MJPEG' && !ecoPaused">
+                <img x-ref="imgEl"
+                     :src="mjpegSrc"
+                     crossorigin="anonymous"
+                     @load="markLive()"
+                     x-on:error="handleStreamError('MJPEG frame gagal dimuat')"
+                     alt="CCTV Feed"
+                     class="w-full h-full object-cover">
+            </template>
+
+            {{-- Clean Iframe Embed / WebRTC Player --}}
+            <template x-if="(activeType === 'Embed' || activeType === 'WebRTC' || activeType === 'Custom') && !ecoPaused">
+                <iframe :src="iframePlaybackUrl"
+                        @load="markLive()"
+                        class="w-full h-full border-0"
+                        allow="autoplay; fullscreen; picture-in-picture"
+                        loading="lazy"
+                        referrerpolicy="no-referrer"></iframe>
+            </template>
+
+            {{-- Telemetry HUD & Real-time Stream Status Badge --}}
+            <div class="pointer-events-none absolute top-2 left-2 z-10 flex items-center gap-1.5">
+                <span class="inline-flex items-center gap-1.5 font-mono text-[10px] font-semibold px-2 py-0.5 rounded-md bg-slate-950/85 backdrop-blur-sm border shadow"
+                      :class="streamBadgeClass()">
+                    <span x-show="streamState === 'live'" class="relative flex h-1.5 w-1.5">
+                        <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                        <span class="relative inline-flex rounded-full h-1.5 w-1.5 bg-emerald-400"></span>
+                    </span>
+                    <span x-text="streamBadgeLabel()"></span>
+                </span>
+                <span x-show="!commandMode"
+                      class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-slate-950/75 text-cyan-300 border border-cyan-500/30"
+                      x-text="activeType"></span>
+                <span x-show="!commandMode && usingProxy"
+                      class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40">
+                    PROXY
+                </span>
+                <span x-show="!commandMode && sourceIndex > 0"
+                      class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40"
+                      x-text="'BACKUP #' + sourceIndex"></span>
+            </div>
+
+            {{-- Quick Command Center Focus Trigger (hidden in Command Center mode) --}}
+            <button type="button"
+                    x-show="!commandMode"
+                    @click.prevent="openFocus(cam)"
+                    title="Fokus Command Center (Workstation)"
+                    class="absolute top-2 right-2 z-10 inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-950/80 border border-cyan-500/40 text-cyan-300 hover:bg-cyan-500/25 hover:border-cyan-400 font-mono text-[10px] opacity-85 group-hover:opacity-100 transition-all">
+                <svg class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                </svg>
+                <span>FOKUS</span>
+            </button>
+
+            {{-- Command Center Minimal Location Bar --}}
+            <div x-show="commandMode" x-cloak
+                 class="pointer-events-none absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-slate-950/95 via-slate-950/70 to-transparent px-3 pt-6 pb-2 flex items-end justify-between gap-2">
+                <div class="min-w-0">
+                    <p class="font-sans text-xs sm:text-sm font-semibold text-white truncate drop-shadow" x-text="cam.name || cam.location"></p>
+                    <p class="font-mono text-[10px] text-cyan-300/85 truncate" x-text="(cam.region ? cam.region + ' · ' : '') + activePortalName"></p>
+                </div>
+                <span class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-200 border border-cyan-400/35 shrink-0"
+                      x-text="cam.camera_code"></span>
+            </div>
+        </div>
+
+        {{-- Card Body: Metadata + Actions (hidden in Command Center mode) --}}
+        <div x-show="!commandMode"
+             class="flex-1 flex flex-col justify-between"
+             :class="(gridMode === '4x4' || gridMode === '5x5') ? 'p-2.5 gap-2' : 'p-3.5 gap-3'">
+            <div>
+                <h3 class="font-semibold text-slate-900 dark:text-white leading-snug"
+                    :class="gridMode === '5x5' ? 'text-xs' : 'text-sm'"
+                    x-text="cam.name"></h3>
+                <div class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-slate-500 dark:text-slate-400"
+                     :class="(gridMode === '4x4' || gridMode === '5x5') ? 'text-[11px]' : 'text-xs'">
+                    <span class="inline-flex items-center gap-1">
+                        <svg class="w-3.5 h-3.5 text-cyan-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+                        </svg>
+                        <span x-text="cam.region ? (cam.region + ' — ' + cam.location) : cam.location"></span>
+                    </span>
+                    <span class="font-mono text-[11px] text-slate-400" x-text="'SRC: ' + activePortalName"></span>
+                </div>
+            </div>
+
+            {{-- Card Actions --}}
+            <div class="pt-2.5 border-t border-slate-200/80 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+                <div class="flex flex-wrap items-center gap-1.5">
+                    <button type="button"
+                            x-show="totalSources > 1"
+                            @click="switchBackupSource()"
+                            class="text-[11px] font-mono px-2 py-1 rounded border border-cyan-500/40 text-cyan-700 dark:text-hudcyan hover:bg-cyan-500/10 transition-colors">
+                        Ganti (<span x-text="(sourceIndex + 1) + '/' + totalSources"></span>)
+                    </button>
+                    <button type="button"
+                            @click="captureSnapshot()"
+                            title="Tangkap Snapshot PNG"
+                            class="text-[11px] font-mono px-2 py-1 rounded border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-cyan-500 hover:text-cyan-400 transition-colors">
+                        Snapshot
+                    </button>
+                    <button type="button"
+                            @click="openIncidentModal(cam)"
+                            title="Catat Insiden / Log"
+                            class="text-[11px] font-mono px-2 py-1 rounded border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-amber-500 hover:text-amber-400 transition-colors">
+                        Insiden <span x-show="cam.incidents_count > 0" class="text-amber-400" x-text="'(' + cam.incidents_count + ')'"></span>
+                    </button>
+                    <button type="button"
+                            @click="toggleCameraStatus(cam)"
+                            class="text-[11px] font-mono px-2 py-1 rounded border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-cyan-500 transition-colors">
+                        <span x-text="cam.status === 'Online' ? 'Set Offline' : 'Set Online'"></span>
+                    </button>
+                </div>
+
+                <div class="flex items-center gap-1">
+                    <button type="button"
+                            @click="forceReloadStream()"
+                            title="Segarkan Stream Kamera Ini"
+                            class="p-1.5 rounded-lg text-slate-500 hover:text-emerald-400 hover:bg-emerald-500/10 transition-colors">
+                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                        </svg>
+                    </button>
+                    <button type="button"
+                            @click="openFocus(cam)"
+                            title="Fokus Command Center"
+                            class="p-1.5 rounded-lg text-slate-500 hover:text-cyan-400 hover:bg-cyan-500/10 transition-colors">
+                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" />
+                        </svg>
+                    </button>
+                    <button type="button"
+                            @click="openEditModal(cam)"
+                            title="Edit Kamera"
+                            class="p-1.5 rounded-lg text-slate-500 hover:text-cyan-500 hover:bg-cyan-500/10 transition-colors">
+                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                        </svg>
+                    </button>
+                    <button type="button"
+                            @click="askDeleteCamera(cam)"
+                            title="Hapus Kamera"
+                            class="p-1.5 rounded-lg text-slate-500 hover:text-rose-500 hover:bg-rose-500/10 transition-colors">
+                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                        </svg>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </article>
+</template>

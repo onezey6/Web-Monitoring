@@ -1,0 +1,94 @@
+# PRD — CCTV Command Center
+
+---
+## ZONA ATAS: SPESIFIKASI KEBUTUHAN PRODUK (BLUEPRINT AWAL)
+
+### 1. Nama Projek & Problem Statement
+- **Nama Aplikasi:** CCTV Command Center
+- **Masalah yang Diselesaikan:** Memantau berbagai titik CCTV Publik (dari 5 portal berbeda) dan CCTV Pribadi Kantor (RTSP/WebRTC/MJPEG) dalam satu pusat kendali terpadu (*single dashboard*) tanpa tampilan halaman portal eksternal yang penuh iklan/sidebar, bebas duplikasi kamera antar-portal, aman di balik login Admin, serta mendukung failover sumber cadangan dan stream proxy.
+
+### 2. Peran Pengguna
+- **Admin (Single Role / Eksklusif):**
+  - Wajib login untuk mengakses seluruh halaman, daftar kamera, sinkronisasi, proxy stream, dan API JSON.
+  - Tidak ada registrasi publik (`/register` dinonaktifkan).
+  - Akun Admin awal dibuat melalui `AdminSeeder` dengan kredensial dari `.env`.
+
+### 3. Arsitektur & Lingkungan Kerja
+- **Backend:** Laravel 11/12 (PHP 8.2+, terdeteksi PHP 8.5.12 di `C:\xampp\php\php.exe`), Eloquent ORM, `Http::` client, Queue/Job (`SyncCctvSourcesJob`), `FormRequest`, `DB::transaction()`.
+- **Database:** MySQL (XAMPP) atau SQLite — menggunakan migration non-destruktif & idempoten.
+- **Frontend:** Laravel Blade + Tailwind CSS + Alpine.js + HLS.js (`.m3u8`) + Universal Player (Iframe clean player, MJPEG auto-refresh, HTML5 `<video>`, WebRTC).
+- **Struktur Modular:**
+  - `app/Http/Controllers/`: `AuthController`, `CameraController`, `SyncController`, `StreamProxyController`
+  - `app/Http/Requests/`: `LoginRequest`, `StoreCameraRequest`, `UpdateCameraRequest`, `BulkImportCameraRequest`
+  - `app/Services/`: `CameraCodeService`, `CameraDeduplicationService`, `StreamProxyService`, `CctvSourceSyncService`
+  - `app/Services/CctvAdapters/`: `CctvAdapterInterface`, `RtrwSiteAdapter`, `JakCctvAdapter`, `MatanyaBatamAdapter`, `CctvNusantaraAdapter`, `TrafikLiveAdapter`, `GenericAdapter`
+  - `app/Jobs/`: `SyncCctvSourcesJob`
+  - `app/Console/Commands/`: `SyncCctvSourcesCommand` (`php artisan cctv:sync-sources`)
+  - `config/cctv.php` & `go2rtc.yaml` (contoh konfigurasi bridge RTSP kantor)
+
+### 4. Alur Kerja Aplikasi
+1. **Autentikasi:** Pengguna membuka aplikasi -> diarahkan ke `/login` (Cyber Tactical HUD, lencana `SYSTEM LOCKED // AUTH REQUIRED`, toggle password, toggle Dark/Light Mode, rate limit 5 percobaan/menit, Bcrypt, CSRF).
+2. **Dashboard Monitoring:** Setelah login, Admin melihat Bento Grid KPI 4 kolom sejajar (Total Kamera Unik, Online, Offline, Duplikat Tersaring), filter tab (`Semua`, `CCTV Publik`, `CCTV Kantor`), filter Portal/Wilayah, Search Bar AJAX + pagination/lazy loading, dan pengalih Grid (`1x1`, `2x2`, `3x3`).
+3. **Pemutaran Video & Auto-Failover:**
+   - Auto-detect player berdasarkan tipe (`HLS` -> HLS.js, `MJPEG` -> auto-refresh image, `RTSP_BRIDGE` -> mapping ke `GO2RTC_BASE_URL`, `MP4` -> HTML5 video, `Embed`/`WebRTC` -> clean `<iframe>`).
+   - Jika stream utama gagal (error/CORS/Mixed Content), otomatis mencoba proxy (`/proxy/stream/{camera}`) atau berpindah ke `backup_urls` berikutnya (**Auto-Failover**), serta menyediakan tombol "Ganti Sumber Cadangan".
+4. **Input Universal & Bulk Import:**
+   - Modal Tambah/Edit Kamera menerima semua format valid (HLS, MP4/WebM, MJPEG, WebRTC, URL Embed, raw `<iframe>` yang otomatis diekstrak `src`-nya secara aman, dan `rtsp://`), hanya memblokir payload XSS (`javascript:`, `data:text/html`).
+   - Modal Import Cepat JSON / Bulk URL untuk input massal apabila portal sumber membatasi akses/Cloudflare.
+5. **Sinkronisasi & Deduplikasi 3 Lapis:**
+   - Dijalankan via `php artisan cctv:sync-sources` atau tombol "Sinkronkan Sumber CCTV" (AJAX + Queue).
+   - Setiap kamera baru/sinkronisasi melewati `CameraDeduplicationService` (Normalisasi URL -> Fuzzy Match nama >= 85% di region sama -> Jarak GPS Haversine < 50m). Jika duplikat, URL digabung ke `backup_urls` kamera eksisting.
+
+### 5. Desain Basis Data
+- **Tabel `cameras`:**
+  - `id` (BigIncrements)
+  - `camera_code` (String, Unique, format `CAM-YYYYMM-XXX`)
+  - `fingerprint` (String, Unique/Indexed)
+  - `name` (String, max 150)
+  - `normalized_name` (String, Indexed)
+  - `category` (Enum: `Publik`, `Kantor`)
+  - `region` (String, Nullable)
+  - `source_portal` (String)
+  - `stream_type` (String: `HLS`, `Embed`, `MJPEG`, `WebRTC`, `MP4`, `RTSP_BRIDGE`, `Custom`)
+  - `stream_url` (Text)
+  - `backup_urls` (JSON, Nullable — array `{source_portal, stream_type, stream_url}`)
+  - `use_proxy` (Boolean, default `false`)
+  - `latitude` (Decimal 10,7, Nullable)
+  - `longitude` (Decimal 10,7, Nullable)
+  - `location` (String, max 200)
+  - `status` (Enum: `Online`, `Offline`, default `Online`)
+  - `last_checked_at` (Timestamp, Nullable)
+  - `timestamps`
+- **Tabel `user_preferences`:**
+  - `id`, `user_id` (ForeignId `cascadeOnDelete`), `active_theme` (`dark`/`light`, default `dark`), `default_grid` (`1x1`/`2x2`/`3x3`, default `2x2`), `timestamps`
+
+### 6. Aturan Validasi & Logika Khusus
+- **`CameraCodeService`:** `CAM-YYYYMM-XXX` menggunakan `MAX + 1` pada bulan berjalan di dalam `DB::transaction()` + `lockForUpdate()`.
+- **`StreamProxyService`:** Wajib `auth`, validasi bahwa URL target berasal dari tabel `cameras` (`stream_url` atau `backup_urls`) untuk mencegah SSRF ke jaringan internal sembarangan, meneruskan playlist `.m3u8` (rewriting segment URL agar juga melewati proxy jika relatif/lintas origin) & segmen `.ts` dengan header CORS bersih.
+- **Anti-XSS Input:** Ekstraksi aman atribut `src` dari tag `<iframe>`, tolak skema `javascript:` dan `data:text/html`.
+- **UI Anti-Freeze & Caching:** Client-side caching di Alpine.js, Optimistic UI, `preventDefault()` + failure handler pada seluruh form/tombol, tanpa `alert()`/`confirm()`.
+
+### 7. Rencana Antarmuka (Cyber Tactical HUD + Dual Theme)
+- Tipografi: `Space Grotesk` & `JetBrains Mono`.
+- Dark Mode (default): `#05080F` grid obsidian, frosted glass, aksen Cyan `#00F0FF`, Emerald `#10B981`, Crimson `#EF4444`, braket sudut HUD, efek TV Static saat offline.
+- Light Mode: `#F1F5F9` / `#FFFFFF` kontras tajam, persist ke `user_preferences` & `localStorage`.
+- Mobile-First: Navbar ringkas + overflow drawer di mobile, Bento Grid KPI 4 kolom sejajar, ikon SVG inline minimalis (tanpa emoji berlebihan).
+
+### 8. Kriteria Pengujian
+- Login rate limiting (5x/menit), blokir akses tanpa login ke semua rute & API, tidak ada rute `/register`.
+- Penomoran `CAM-YYYYMM-XXX` berurutan tanpa tabrakan.
+- Deduplikasi 3 lapis menggabungkan kamera duplikat ke `backup_urls` dan menampilkan log ringkasan.
+- Universal input menerima HLS, MJPEG, MP4, WebRTC, `<iframe>` mentah, dan `rtsp://`.
+- Proxy `/proxy/stream/{camera}` menolak URL luar DB dan meneruskan stream dengan aman.
+
+---
+## ZONA BAWAH: MASTER CONTEXT & LOGIKA SISTEM TERKINI (LIVING CONTEXT)
+- **Status Arsitektur:** Terimplementasi & Terverifikasi (Laravel 13.44 / PHP 8.5.12 + Blade + Tailwind CSS + Alpine.js + HLS.js + Leaflet MarkerCluster).
+- **Skema Aktif:** `cameras` (dengan `is_pinned`), `camera_incidents`, `user_preferences`, `users`.
+- **Aturan Deduplikasi Aktif:** Secara default (`CCTV_MERGE_DISTINCT_URLS=false`), **Layer 1** menyaring URL identik maupun cermin channel lintas-format/lintas-portal (`/embed.html` vs `/index.m3u8`, `go2rtc ?src=`, `baliprov ?id=`, mirror `.stream` Jogja) via `extractCanonicalChannelKey()` agar tidak muncul kartu double (`php artisan cctv:clean-mirrors` mempertahankan stream terbaik `HLS > MP4 > Embed` serta memperbaiki nama generik `Index`/`Playlist`); sedangkan sudut kamera berbeda langsung tampil sebagai kartu mandiri di dashboard (`php artisan cctv:split-backups`).
+- **Fitur Command Center:** Left Command Rail (collapsible), Grid Video Wall padat (`1x1`, `2x2`, `3x3`, `4x4`, `5x5`) + pemilih **Tampil/Hal** (`6`–`32` kamera), **Fokus Ops Workstation** (layar fokus besar + navigasi `Prev`/`Next` & keyboard `←`/`→`/`Esc`, Snapshot PNG, Pin Favorit, Paksa Proxy, Set Status, Fullscreen, daftar Pindah Kamera Cepat, serta Log Insiden langsung di samping video), Peta Radar GPS Interaktif (OpenStreetMap + Dark Mode filter), Auto-Patrol 30 detik, Cek Kesehatan Stream (`cctv:check-health`), serta Mode Hemat Bandwidth (`IntersectionObserver` + Click-to-Play).
+- **Pengujian:** `tests/Feature/CctvCommandCenterTest.php` (10/10 tests PASSED).
+- **Log Pembaruan:**
+  - Grid default `4x4` (`xl:grid-cols-4`, **16 Kamera / Hal** dengan opsi `8`, `12`, `16`) dan rute `/cctv` selesai diterapkan.
+  - **Mode Command Center** (`/cctv?mode=command` & tombol header `Command Center`) dengan layout **Adaptive Grid** (`1×1` s.d. `4×4` otomatis sesuai jumlah kamera aktif tanpa slot kosong), **Top Command Telemetry Bar** (tidak menutupi video), full-width workspace (`max-w-[1800px]` di mode normal, `h-screen` penuh di mode command), border status dinamis + badge live berdenyut (`● LIVE`, `⟳ LOADING`, `⚠ GANGGUAN`, `⟳ RECONNECT`), **Auto-Patrol 30s/60s**, dan **Auto-Heal / Auto-Reconnect HLS** selesai diterapkan.
+  - Verifikasi: `artisan view:cache` sukses & PHPUnit `11/11 tests PASSED (89 assertions)`.

@@ -1,0 +1,441 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Camera;
+use App\Models\User;
+use App\Services\CameraCodeService;
+use App\Services\CameraDeduplicationService;
+use App\Services\StreamProxyService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
+use InvalidArgumentException;
+use RuntimeException;
+use Tests\TestCase;
+
+class CctvCommandCenterTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_unauthenticated_access_is_blocked_and_register_is_disabled(): void
+    {
+        $this->get('/')->assertRedirect('/login');
+        $this->getJson('/api/cameras')->assertUnauthorized();
+        $this->postJson('/api/sync/sources')->assertUnauthorized();
+        $this->get('/proxy/stream/1')->assertRedirect('/login');
+        $this->get('/register')->assertNotFound();
+    }
+
+    public function test_admin_can_login_and_rate_limiter_blocks_after_five_failed_attempts(): void
+    {
+        $admin = User::factory()->create([
+            'email' => 'admin@cctv-command.local',
+            'password' => Hash::make('SecretPass123!'),
+        ]);
+
+        for ($i = 0; $i < 5; $i++) {
+            $this->post('/login', [
+                'email' => 'admin@cctv-command.local',
+                'password' => 'wrong-password',
+            ])->assertSessionHasErrors('email');
+        }
+
+        // 6th attempt is rate-limited
+        $response = $this->post('/login', [
+            'email' => 'admin@cctv-command.local',
+            'password' => 'SecretPass123!',
+        ]);
+        $response->assertSessionHasErrors('email');
+        $this->assertGuest();
+
+        // Different IP / fresh user can login
+        $this->actingAs($admin)->get('/')->assertOk()->assertSee('CCTV Command Center');
+    }
+
+    public function test_camera_code_service_uses_max_plus_one_not_count(): void
+    {
+        $codeService = app(CameraCodeService::class);
+        $dedupService = app(CameraDeduplicationService::class);
+        $ym = now()->format('Ym');
+
+        $c1 = $dedupService->storeOrMerge([
+            'name' => 'Kamera Satu',
+            'category' => 'Publik',
+            'region' => 'Jakarta',
+            'source_portal' => 'jakcctv',
+            'stream_url' => 'https://example.com/cam1.m3u8',
+            'location' => 'Jakarta Pusat',
+        ])['camera'];
+
+        $c2 = $dedupService->storeOrMerge([
+            'name' => 'Kamera Dua',
+            'category' => 'Publik',
+            'region' => 'Batam',
+            'source_portal' => 'matanya.batam',
+            'stream_url' => 'https://example.com/cam2.m3u8',
+            'location' => 'Batam Center',
+        ])['camera'];
+
+        $this->assertSame("CAM-{$ym}-001", $c1->camera_code);
+        $this->assertSame("CAM-{$ym}-002", $c2->camera_code);
+
+        // Delete #1; next code must still be 003 (MAX + 1), NOT 002 (count + 1)
+        $c1->delete();
+        $this->assertSame("CAM-{$ym}-003", $codeService->generateNextCode());
+    }
+
+    public function test_three_layer_deduplication_merges_into_backup_urls(): void
+    {
+        config(['cctv.deduplication.merge_distinct_urls' => true]);
+        $dedupService = app(CameraDeduplicationService::class);
+
+        $first = $dedupService->storeOrMerge([
+            'name' => 'CCTV Simpang Bundaran HI',
+            'category' => 'Publik',
+            'region' => 'Jakarta',
+            'source_portal' => 'jakcctv',
+            'stream_url' => 'https://cdn.jakcctv.id/hi/playlist.m3u8?token=abc123',
+            'latitude' => -6.1950000,
+            'longitude' => 106.8230000,
+            'location' => 'Bundaran HI',
+        ]);
+        $this->assertSame('created', $first['action']);
+
+        // Layer 1: Same URL with different ephemeral token & scheme
+        $dup1 = $dedupService->storeOrMerge([
+            'name' => 'Kamera Beda Nama',
+            'category' => 'Publik',
+            'region' => 'Jakarta',
+            'source_portal' => 'rtrw.site',
+            'stream_url' => 'http://cdn.jakcctv.id/hi/playlist.m3u8?token=xyz999',
+            'location' => 'Thamrin',
+        ]);
+        $this->assertSame('merged', $dup1['action']);
+
+        // Layer 2: Fuzzy name match in same region
+        $dup2 = $dedupService->storeOrMerge([
+            'name' => 'Kamera Jl Bundaran HI DKI Jakarta',
+            'category' => 'Publik',
+            'region' => 'Jakarta',
+            'source_portal' => 'trafik.live',
+            'stream_url' => 'https://stream.trafik.live/bundaran-hi.m3u8',
+            'location' => 'Bundaran HI',
+        ]);
+        $this->assertSame('merged', $dup2['action']);
+
+        // Layer 3: GPS within 50m
+        $dup3 = $dedupService->storeOrMerge([
+            'name' => 'Titik Pantau Monas Selatan',
+            'category' => 'Publik',
+            'region' => 'Jakarta',
+            'source_portal' => 'cctvnusantara',
+            'stream_url' => 'https://nusantara.id/hi-alt.m3u8',
+            'latitude' => -6.1950500,
+            'longitude' => 106.8230500,
+            'location' => 'Thamrin',
+        ]);
+        $this->assertSame('merged', $dup3['action']);
+
+        $this->assertSame(1, Camera::count());
+        $cam = Camera::first();
+        $this->assertCount(2, $cam->backup_urls);
+    }
+
+    public function test_universal_stream_input_extracts_iframe_detects_rtsp_and_blocks_xss(): void
+    {
+        $dedupService = app(CameraDeduplicationService::class);
+
+        $iframe = $dedupService->parseUniversalStreamInput('<iframe src="https://player.example.com/embed/12" width="600"></iframe>');
+        $this->assertSame('https://player.example.com/embed/12', $iframe['stream_url']);
+        $this->assertSame('Embed', $iframe['stream_type']);
+
+        $rtsp = $dedupService->parseUniversalStreamInput('rtsp://admin:pass@192.168.1.50:554/stream1');
+        $this->assertSame('RTSP_BRIDGE', $rtsp['stream_type']);
+
+        $this->expectException(InvalidArgumentException::class);
+        $dedupService->parseUniversalStreamInput('javascript:alert(1)');
+    }
+
+    public function test_stream_proxy_blocks_ssrf_to_unregistered_hosts(): void
+    {
+        $dedupService = app(CameraDeduplicationService::class);
+        $proxyService = app(StreamProxyService::class);
+
+        $cam = $dedupService->storeOrMerge([
+            'name' => 'Proxy Test Cam',
+            'category' => 'Publik',
+            'region' => 'Jakarta',
+            'source_portal' => 'jakcctv',
+            'stream_url' => 'https://allowed-cctv.example.com/live/cam1.m3u8',
+            'location' => 'Jakarta',
+        ])['camera'];
+
+        $this->assertTrue($proxyService->isAllowedForCamera($cam, 'https://allowed-cctv.example.com/live/seg01.ts'));
+        $this->assertFalse($proxyService->isAllowedForCamera($cam, 'http://169.254.169.254/latest/meta-data/'));
+
+        $this->expectException(RuntimeException::class);
+        $proxyService->proxy($cam, 'http://127.0.0.1:3306/');
+    }
+
+    public function test_command_center_pin_map_points_and_incidents_work_behind_auth(): void
+    {
+        $admin = User::factory()->create();
+        $dedupService = app(CameraDeduplicationService::class);
+
+        $cam = $dedupService->storeOrMerge([
+            'name' => 'Monas Radar Cam',
+            'category' => 'Publik',
+            'region' => 'Sekitar Monas',
+            'source_portal' => 'cctvnusantara',
+            'stream_url' => 'https://example.com/monas.m3u8',
+            'latitude' => -6.175392,
+            'longitude' => 106.827153,
+            'location' => 'Monas Jakarta Pusat',
+        ])['camera'];
+
+        $this->actingAs($admin)
+            ->patchJson("/api/cameras/{$cam->id}/pin")
+            ->assertOk()
+            ->assertJsonPath('camera.is_pinned', true);
+
+        $this->actingAs($admin)
+            ->getJson('/api/cameras?category=Favorit')
+            ->assertOk()
+            ->assertJsonCount(1, 'data');
+
+        $this->actingAs($admin)
+            ->getJson('/api/cameras/map-points?category=Sekitar%20Monas')
+            ->assertOk()
+            ->assertJsonCount(1, 'points')
+            ->assertJsonPath('points.0.camera_code', $cam->camera_code);
+
+        $this->actingAs($admin)
+            ->postJson("/api/cameras/{$cam->id}/incidents", [
+                'severity' => 'warning',
+                'note' => 'Kepadatan arus lalu lintas terpantau meningkat.',
+            ])
+            ->assertCreated()
+            ->assertJsonPath('incidents_count', 1);
+
+        $this->actingAs($admin)
+            ->getJson("/api/cameras/{$cam->id}/incidents")
+            ->assertOk()
+            ->assertJsonCount(1, 'incidents');
+    }
+
+    public function test_distinct_streams_appear_as_standalone_cards_and_split_backups_unmerges_existing(): void
+    {
+        $dedupService = app(CameraDeduplicationService::class);
+
+        $parent = $dedupService->storeOrMerge([
+            'name' => 'Simpang Sultan Agung',
+            'category' => 'Publik',
+            'region' => 'DKI Jakarta',
+            'source_portal' => 'jakcctv',
+            'stream_url' => 'https://example.com/cam-main.m3u8',
+            'latitude' => -6.2088,
+            'longitude' => 106.8456,
+            'location' => 'Jakarta Selatan',
+        ]);
+        $this->assertSame('created', $parent['action']);
+
+        // Identical URL (Layer 1) still deduplicates even when merge_distinct_urls is false
+        $identical = $dedupService->storeOrMerge([
+            'name' => 'Simpang Sultan Agung',
+            'category' => 'Publik',
+            'region' => 'DKI Jakarta',
+            'source_portal' => 'rtrw.site',
+            'stream_url' => 'http://example.com/cam-main.m3u8?token=abc',
+            'location' => 'Jakarta Selatan',
+        ]);
+        $this->assertSame('merged', $identical['action']);
+
+        // Distinct URL at exact same spot creates a standalone dashboard card
+        $distinct = $dedupService->storeOrMerge([
+            'name' => 'Simpang Sultan Agung',
+            'category' => 'Publik',
+            'region' => 'DKI Jakarta',
+            'source_portal' => 'rtrw.site',
+            'stream_url' => 'https://cdn.example.com/Sudirman_Selatan.stream/playlist.m3u8',
+            'latitude' => -6.2088,
+            'longitude' => 106.8456,
+            'location' => 'Jakarta Selatan',
+        ]);
+        $this->assertSame('created', $distinct['action']);
+        $this->assertSame(2, Camera::count());
+
+        // Legacy backup_urls are unmerged into standalone cards cleanly
+        $parent['camera']->update([
+            'backup_urls' => [
+                [
+                    'source_portal' => 'jakcctv',
+                    'stream_type' => 'Embed',
+                    'stream_url' => 'https://embed.example.com/cam/99',
+                ],
+                [
+                    'source_portal' => 'rtrw.site',
+                    'stream_type' => 'HLS',
+                    'stream_url' => 'https://example.com/cam-main.m3u8', // exact duplicate URL skipped
+                ],
+            ],
+        ]);
+
+        $this->artisan('cctv:split-backups')->assertSuccessful();
+
+        $this->assertSame(3, Camera::count());
+        $this->assertSame([], $parent['camera']->fresh()->backup_urls);
+    }
+
+    public function test_clean_mirrors_removes_cross_format_duplicates_and_fixes_generic_names(): void
+    {
+        $dedupService = app(CameraDeduplicationService::class);
+
+        $embedCam = $dedupService->storeOrMerge([
+            'name' => '501941 JKP SATPOLPP JL MH THAMRIN C02 CCTV 02',
+            'category' => 'Publik',
+            'region' => 'DKI Jakarta',
+            'source_portal' => 'jakcctv',
+            'stream_type' => 'Embed',
+            'stream_url' => 'https://dki-jkt.balitower.co.id:7028/501941_JKP_SATPOLPP_JL.-MH.-THAMRIN-C02_CCTV-02/embed.html',
+            'latitude' => -6.1944,
+            'longitude' => 106.8229,
+            'location' => 'Bundaran HI',
+        ])['camera'];
+
+        // Attempting to sync the HLS mirror now is automatically caught as same channel
+        $autoBlocked = $dedupService->storeOrMerge([
+            'name' => 'Index',
+            'category' => 'Publik',
+            'region' => 'DKI Jakarta',
+            'source_portal' => 'rtrw.site',
+            'stream_type' => 'HLS',
+            'stream_url' => 'https://dki-jkt.balitower.co.id:7028/501941_JKP_SATPOLPP_JL.-MH.-THAMRIN-C02_CCTV-02/index.m3u8',
+            'location' => 'Bundaran HI',
+        ]);
+        $this->assertSame('merged', $autoBlocked['action']);
+
+        // Simulate legacy mirror rows already existing in DB + generic name row
+        $hlsMirror = Camera::create([
+            'camera_code' => 'CAM-202611-9001',
+            'fingerprint' => hash('sha256', 'mirror-hls'),
+            'name' => 'Index',
+            'normalized_name' => 'index',
+            'category' => 'Publik',
+            'region' => 'DKI Jakarta',
+            'source_portal' => 'rtrw.site',
+            'stream_type' => 'HLS',
+            'stream_url' => 'https://dki-jkt.balitower.co.id:7028/501941_JKP_SATPOLPP_JL.-MH.-THAMRIN-C02_CCTV-02/index.m3u8',
+            'backup_urls' => [],
+            'location' => 'Bundaran HI',
+            'status' => 'Online',
+        ]);
+        $standaloneGeneric = Camera::create([
+            'camera_code' => 'CAM-202611-9002',
+            'fingerprint' => hash('sha256', 'generic-jogja'),
+            'name' => 'Playlist',
+            'normalized_name' => 'playlist',
+            'category' => 'Publik',
+            'region' => 'DIY',
+            'source_portal' => 'rtrw.site',
+            'stream_type' => 'HLS',
+            'stream_url' => 'https://cctvjss.jogjakota.go.id/atcs/ATCS_Simpang_Terban_View_Utara.stream/playlist.m3u8',
+            'backup_urls' => [],
+            'location' => 'Yogyakarta',
+            'status' => 'Online',
+        ]);
+
+        $this->artisan('cctv:clean-mirrors')->assertSuccessful();
+
+        $this->assertSame(2, Camera::count());
+        $this->assertNull(Camera::find($embedCam->id));
+
+        $winner = $hlsMirror->fresh();
+        $this->assertNotNull($winner);
+        $this->assertSame('HLS', $winner->stream_type);
+        $this->assertSame('501941 JKP SATPOLPP JL MH THAMRIN C02 CCTV 02', $winner->name);
+        $this->assertSame(-6.1944, $winner->latitude);
+
+        $this->assertSame('ATCS Simpang Terban View Utara', $standaloneGeneric->fresh()->name);
+    }
+
+    public function test_dense_grid_preferences_and_higher_per_page_pagination_work(): void
+    {
+        $admin = User::factory()->create();
+
+        $this->actingAs($admin)
+            ->postJson('/preferences', ['default_grid' => '4x4'])
+            ->assertOk()
+            ->assertJsonPath('preference.default_grid', '4x4');
+
+        $this->actingAs($admin)
+            ->postJson('/preferences', ['default_grid' => '5x5'])
+            ->assertOk()
+            ->assertJsonPath('preference.default_grid', '5x5');
+
+        $this->actingAs($admin)
+            ->postJson('/preferences', ['default_grid' => '9x9'])
+            ->assertUnprocessable();
+
+        $this->actingAs($admin)
+            ->getJson('/api/cameras?per_page=25')
+            ->assertOk()
+            ->assertJsonPath('meta.per_page', 25);
+    }
+
+    public function test_cctv_route_command_mode_and_16_per_page_pagination_work(): void
+    {
+        $this->get('/cctv')->assertRedirect('/login');
+
+        $admin = User::factory()->create();
+
+        $this->actingAs($admin)
+            ->get('/cctv')
+            ->assertOk()
+            ->assertSee('Command Center')
+            ->assertSee('16 Kamera / Hal');
+
+        $this->actingAs($admin)
+            ->get('/cctv?mode=command')
+            ->assertOk()
+            ->assertSee('COMMAND CENTER')
+            ->assertSee('Keluar (Esc)');
+
+        // Default preference is 4x4
+        $this->assertDatabaseHas('user_preferences', [
+            'user_id' => $admin->id,
+            'default_grid' => '4x4',
+        ]);
+
+        // Pagination 16 per page preserves active filter
+        for ($i = 1; $i <= 18; $i++) {
+            Camera::create([
+                'camera_code' => sprintf('CAM-202611-%04d', 8000 + $i),
+                'fingerprint' => hash('sha256', "test-16-{$i}"),
+                'name' => "Kamera Monas {$i}",
+                'normalized_name' => "kamera monas {$i}",
+                'category' => 'Publik',
+                'region' => 'DKI Jakarta',
+                'source_portal' => 'jakcctv',
+                'stream_type' => 'HLS',
+                'stream_url' => "https://example.com/monas-{$i}.m3u8",
+                'backup_urls' => [],
+                'location' => 'Monas',
+                'status' => 'Online',
+            ]);
+        }
+
+        $this->actingAs($admin)
+            ->getJson('/api/cameras?per_page=16&page=1&region=DKI%20Jakarta')
+            ->assertOk()
+            ->assertJsonPath('meta.per_page', 16)
+            ->assertJsonPath('meta.current_page', 1)
+            ->assertJsonPath('meta.last_page', 2)
+            ->assertJsonCount(16, 'data');
+
+        $this->actingAs($admin)
+            ->getJson('/api/cameras?per_page=16&page=2&region=DKI%20Jakarta')
+            ->assertOk()
+            ->assertJsonPath('meta.current_page', 2)
+            ->assertJsonCount(2, 'data');
+    }
+}
