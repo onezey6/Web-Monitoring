@@ -8,6 +8,7 @@ use App\Services\CctvAdapters\GenericAdapter;
 use App\Services\CctvAdapters\JakCctvAdapter;
 use App\Services\CctvAdapters\MalangKotaAdapter;
 use App\Services\CctvAdapters\MatanyaBatamAdapter;
+use App\Services\CctvAdapters\PelindungBandungAdapter;
 use App\Services\CctvAdapters\RtrwSiteAdapter;
 use App\Services\CctvAdapters\TrafikLiveAdapter;
 use Illuminate\Support\Facades\Cache;
@@ -29,7 +30,8 @@ class CctvSourceSyncService
         MatanyaBatamAdapter $matanyaBatamAdapter,
         CctvNusantaraAdapter $cctvNusantaraAdapter,
         TrafikLiveAdapter $trafikLiveAdapter,
-        MalangKotaAdapter $malangKotaAdapter
+        MalangKotaAdapter $malangKotaAdapter,
+        PelindungBandungAdapter $pelindungBandungAdapter
     ) {
         $this->adapters = [
             $rtrwSiteAdapter,
@@ -38,6 +40,7 @@ class CctvSourceSyncService
             $cctvNusantaraAdapter,
             $trafikLiveAdapter,
             $malangKotaAdapter,
+            $pelindungBandungAdapter,
         ];
     }
 

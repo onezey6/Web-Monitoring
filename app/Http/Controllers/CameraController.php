@@ -14,6 +14,7 @@ use App\Services\CctvSourceSyncService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\View\View;
 
 class CameraController extends Controller
@@ -79,17 +80,30 @@ class CameraController extends Controller
 
         $items = $paginator->getCollection()->map(fn (Camera $cam): array => $this->serializeCamera($cam));
 
-        $totalUnique = Camera::count();
-        $totalOnline = Camera::where('status', 'Online')->count();
-        $totalOffline = Camera::where('status', 'Offline')->count();
-        $totalPinned = Camera::where('is_pinned', true)->count();
-        $totalWithGps = Camera::whereNotNull('latitude')->whereNotNull('longitude')->count();
-        $totalMergedBackups = (int) Camera::query()
-            ->whereNotNull('backup_urls')
-            ->get(['backup_urls'])
-            ->sum(fn (Camera $c): int => count($c->backup_urls ?? []));
+        $kpi = Cache::remember('cctv:kpi_summary', 30, function (): array {
+            $totalUnique = Camera::count();
+            $totalOnline = Camera::where('status', 'Online')->count();
+            $totalOffline = Camera::where('status', 'Offline')->count();
+            $totalPinned = Camera::where('is_pinned', true)->count();
+            $totalWithGps = Camera::whereNotNull('latitude')->whereNotNull('longitude')->count();
+            $totalMergedBackups = (int) Camera::query()
+                ->whereNotNull('backup_urls')
+                ->where('backup_urls', '!=', '[]')
+                ->get(['backup_urls'])
+                ->sum(fn (Camera $c): int => count($c->backup_urls ?? []));
 
-        $lastSync = $this->syncService->getLastSummary();
+            $lastSync = $this->syncService->getLastSummary();
+
+            return [
+                'total_unique' => $totalUnique,
+                'online' => $totalOnline,
+                'offline' => $totalOffline,
+                'pinned' => $totalPinned,
+                'with_gps' => $totalWithGps,
+                'dedup_filtered' => $totalMergedBackups + (int) ($lastSync['merged'] ?? 0),
+                'backup_streams' => $totalMergedBackups,
+            ];
+        });
 
         return response()->json([
             'data' => $items,
@@ -100,15 +114,7 @@ class CameraController extends Controller
                 'total' => $paginator->total(),
                 'next_code' => $this->cameraCodeService->previewNextCode(),
             ],
-            'kpi' => [
-                'total_unique' => $totalUnique,
-                'online' => $totalOnline,
-                'offline' => $totalOffline,
-                'pinned' => $totalPinned,
-                'with_gps' => $totalWithGps,
-                'dedup_filtered' => $totalMergedBackups + (int) ($lastSync['merged'] ?? 0),
-                'backup_streams' => $totalMergedBackups,
-            ],
+            'kpi' => $kpi,
         ]);
     }
 
@@ -150,6 +156,7 @@ class CameraController extends Controller
         }
 
         $result = $this->deduplicationService->storeOrMerge($data);
+        Cache::forget('cctv:kpi_summary');
 
         return response()->json([
             'action' => $result['action'],
@@ -193,6 +200,7 @@ class CameraController extends Controller
     {
         $code = $camera->camera_code;
         $camera->delete();
+        Cache::forget('cctv:kpi_summary');
 
         return response()->json([
             'message' => "Kamera {$code} berhasil dihapus.",
@@ -210,6 +218,7 @@ class CameraController extends Controller
             'status' => $validated['status'],
             'last_checked_at' => now(),
         ]);
+        Cache::forget('cctv:kpi_summary');
 
         return response()->json([
             'message' => "Status {$camera->camera_code} diubah ke {$validated['status']}.",
@@ -220,6 +229,7 @@ class CameraController extends Controller
     public function togglePin(Camera $camera): JsonResponse
     {
         $camera->update(['is_pinned' => ! $camera->is_pinned]);
+        Cache::forget('cctv:kpi_summary');
 
         return response()->json([
             'message' => $camera->is_pinned

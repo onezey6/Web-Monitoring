@@ -46,6 +46,11 @@ return [
                 'base_url' => 'https://cctv.malangkota.go.id/sebaran-cctv',
                 'region' => 'Kota Malang',
             ],
+            'pelindung.bandung' => [
+                'name' => 'Pelindung Kota Bandung',
+                'base_url' => 'https://pelindung.bandung.go.id/',
+                'region' => 'Kota Bandung',
+            ],
         ],
     ],
 
