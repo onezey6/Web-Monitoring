@@ -438,4 +438,21 @@ class CctvCommandCenterTest extends TestCase
             ->assertJsonPath('meta.current_page', 2)
             ->assertJsonCount(2, 'data');
     }
+
+    public function test_admin_can_login_with_username_zey(): void
+    {
+        $this->seed(\Database\Seeders\AdminSeeder::class);
+
+        $this->post('/login', [
+            'email' => 'zey',
+            'password' => 'wrong-pass',
+        ])->assertSessionHasErrors('email');
+        $this->assertGuest();
+
+        $this->post('/login', [
+            'email' => 'zey',
+            'password' => 'zey123',
+        ])->assertRedirect('/');
+        $this->assertAuthenticated();
+    }
 }

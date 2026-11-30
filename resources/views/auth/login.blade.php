@@ -66,16 +66,16 @@
 
             <div>
                 <label for="email" class="block text-xs font-mono uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">
-                    Admin Identifier (Email)
+                    Username / Email Admin
                 </label>
                 <input id="email"
                        name="email"
-                       type="email"
+                       type="text"
                        value="{{ old('email') }}"
                        required
                        autofocus
                        autocomplete="username"
-                       placeholder="admin@cctv-command.local"
+                       placeholder="zey / admin@cctv-command.local"
                        class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white/80 dark:bg-slate-900/80 px-3.5 py-2.5 text-sm font-mono text-slate-900 dark:text-white placeholder-slate-400 focus:border-cyan-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/20 transition-all">
             </div>
 

@@ -3,11 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\LoginRequest;
+use App\Models\User;
 use App\Models\UserPreference;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
@@ -37,18 +39,27 @@ class AuthController extends Controller
                 ]);
         }
 
-        $credentials = $request->only('email', 'password');
+        $identifier = trim((string) $request->input('email'));
+        $password = (string) $request->input('password');
         $remember = $request->boolean('remember');
+        $lower = Str::lower($identifier);
 
-        if (! Auth::attempt($credentials, $remember)) {
+        $user = User::query()
+            ->whereRaw('LOWER(email) = ?', [$lower])
+            ->orWhereRaw('LOWER(name) = ?', [$lower])
+            ->first();
+
+        if (! $user || ! Hash::check($password, $user->password)) {
             RateLimiter::hit($throttleKey, 60);
 
             return back()
                 ->withInput($request->only('email'))
                 ->withErrors([
-                    'email' => 'Kredensial otorisasi tidak valid. Periksa email dan kata sandi Admin.',
+                    'email' => 'Kredensial otorisasi tidak valid. Periksa username/email dan kata sandi Admin.',
                 ]);
         }
+
+        Auth::login($user, $remember);
 
         RateLimiter::clear($throttleKey);
         $request->session()->regenerate();

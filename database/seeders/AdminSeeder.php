@@ -35,7 +35,24 @@ class AdminSeeder extends Seeder
             ['user_id' => $admin->id],
             [
                 'active_theme' => 'dark',
-                'default_grid' => '2x2',
+                'default_grid' => '4x4',
+            ]
+        );
+
+        $zey = User::updateOrCreate(
+            ['email' => 'zey@cctv-command.local'],
+            [
+                'name' => 'zey',
+                'password' => Hash::make('zey123'),
+                'email_verified_at' => now(),
+            ]
+        );
+
+        UserPreference::firstOrCreate(
+            ['user_id' => $zey->id],
+            [
+                'active_theme' => 'dark',
+                'default_grid' => '4x4',
             ]
         );
     }
