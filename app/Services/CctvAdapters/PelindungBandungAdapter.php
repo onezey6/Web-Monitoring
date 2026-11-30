@@ -25,7 +25,7 @@ class PelindungBandungAdapter extends AbstractPortalAdapter
                 ->timeout(20)
                 ->withOptions([
                     'verify' => false,
-                    'curl' => [CURLOPT_IPRESOLVE => CURL_IPRESOLVE_V4],
+                    'force_ip_resolve' => 'v4',
                 ])
                 ->get('https://pelindung.bandung.go.id:8443/api/cek');
 
