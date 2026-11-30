@@ -63,10 +63,18 @@ class ExportCameraSnapshotCommand extends Command
             ->all();
 
         $json = json_encode([
-            'exported_at' => now()->toIso8601String(),
             'count' => count($cameras),
             'cameras' => $cameras,
         ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+
+        if (file_exists($fullPath)) {
+            $existingRaw = @gzdecode((string) file_get_contents($fullPath));
+            if ($existingRaw === $json) {
+                $this->info('Snapshot kamera sudah sama (tidak ada perubahan data).');
+
+                return self::SUCCESS;
+            }
+        }
 
         $compressed = gzencode((string) $json, 6);
         file_put_contents($fullPath, $compressed);

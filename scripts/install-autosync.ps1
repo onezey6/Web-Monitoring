@@ -33,7 +33,7 @@ Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $triggerRepe
 # Also install Git post-commit hook in kantor mode for instant push on manual commit
 if ($Mode -eq 'kantor') {
     $hookPath = Join-Path $repoRoot '.git\hooks\post-commit'
-    $hookContent = "#!/bin/sh`ngit push origin main >/dev/null 2>&1 &`n"
+    $hookContent = "#!/bin/sh`n[ -n `"`$AUTOSYNC_RUNNING`" ] && exit 0`ngit push origin main >/dev/null 2>&1 &`n"
     Set-Content -Path $hookPath -Value $hookContent -NoNewline -Encoding ASCII
 }
 

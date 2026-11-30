@@ -39,8 +39,10 @@ if ([string]::IsNullOrWhiteSpace($changes)) {
 }
 
 $stamp = Get-Date -Format 'yyyy-MM-dd HH:mm'
+$env:AUTOSYNC_RUNNING = '1'
 git add -A
 git commit -m "Auto-sync kantor ($stamp)" | Out-Null
+Remove-Item Env:AUTOSYNC_RUNNING -ErrorAction SilentlyContinue
 
 $remotes = git remote
 foreach ($r in $remotes) {
