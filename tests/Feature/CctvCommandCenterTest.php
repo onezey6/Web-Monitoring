@@ -455,4 +455,34 @@ class CctvCommandCenterTest extends TestCase
         ])->assertRedirect('/');
         $this->assertAuthenticated();
     }
+
+    public function test_camera_snapshot_export_and_import_are_idempotent(): void
+    {
+        Camera::create([
+            'camera_code' => 'CAM-202611-7777',
+            'fingerprint' => hash('sha256', 'snap-test-1'),
+            'name' => 'Kamera Snapshot Uji',
+            'normalized_name' => 'kamera snapshot uji',
+            'category' => 'Publik',
+            'region' => 'DKI Jakarta',
+            'source_portal' => 'jakcctv',
+            'stream_type' => 'HLS',
+            'stream_url' => 'https://example.com/snap.m3u8',
+            'backup_urls' => [],
+            'location' => 'Jakarta',
+            'status' => 'Online',
+        ]);
+
+        $tmpPath = 'storage/framework/testing/test_snapshot.json.gz';
+        $this->artisan('cctv:export-snapshot', ['--path' => $tmpPath])->assertSuccessful();
+
+        Camera::query()->delete();
+        $this->assertSame(0, Camera::count());
+
+        $this->artisan('cctv:import-snapshot', ['--path' => $tmpPath])->assertSuccessful();
+        $this->assertSame(1, Camera::count());
+        $this->assertSame('Kamera Snapshot Uji', Camera::first()->name);
+
+        @unlink(base_path($tmpPath));
+    }
 }
