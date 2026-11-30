@@ -17,72 +17,85 @@
      class="flex flex-col"
      :class="commandMode ? 'h-screen overflow-hidden' : 'min-h-screen'">
 
-    {{-- COMMAND CENTER TOP TELEMETRY BAR (ONLY VISIBLE IN COMMAND CENTER MODE) --}}
+    {{-- EXECUTIVE GAUGES COMMAND BAR (ONLY VISIBLE IN COMMAND CENTER MODE) --}}
     <div x-show="commandMode" x-cloak
-         class="shrink-0 mx-2 mt-2 px-3.5 py-2 rounded-xl hud-glass border border-cyan-500/40 shadow-[0_0_25px_rgba(6,182,212,0.18)] flex flex-wrap items-center justify-between gap-2 z-40">
-        <div class="flex flex-wrap items-center gap-2.5">
-            <span class="inline-flex items-center gap-2 font-mono text-xs font-bold text-cyan-300 tracking-widest">
-                <span class="relative flex h-2.5 w-2.5">
-                    <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                    <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-400"></span>
+         class="shrink-0 mx-2 mt-2 grid grid-cols-2 lg:grid-cols-4 gap-2 z-40">
+        {{-- Gauge 1: Total Jaringan & Active Wall --}}
+        <div class="rounded-xl hud-glass border border-cyan-400/35 px-3 py-2 shadow-[0_0_20px_rgba(6,182,212,0.14)]">
+            <div class="flex items-center justify-between gap-2 text-[10px] font-mono">
+                <span class="inline-flex items-center gap-1.5 font-bold text-cyan-300 tracking-wider">
+                    <span class="relative flex h-2 w-2">
+                        <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                        <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-400"></span>
+                    </span>
+                    COMMAND CENTER
                 </span>
-                COMMAND CENTER // LIVE WALL
-            </span>
-            <span class="font-mono text-[11px] px-2 py-0.5 rounded-md bg-cyan-500/15 text-cyan-200 border border-cyan-400/30"
-                  x-text="cameras.length + ' FEEDS'"></span>
-            <span class="hidden sm:inline-flex font-mono text-[11px] px-2 py-0.5 rounded-md bg-slate-800/80 text-slate-300 border border-slate-700"
-                  x-text="filters.region !== 'ALL' ? filters.region : (filters.category !== 'Semua' ? filters.category : 'SEMUA SEKTOR')"></span>
+                <span class="text-cyan-200 font-bold" x-text="cameras.length + ' / ' + (kpi.total_unique || 0) + ' CAM'"></span>
+            </div>
+            <div class="mt-1.5 h-1.5 rounded-full bg-slate-800/90 overflow-hidden">
+                <div class="h-full rounded-full bg-gradient-to-r from-cyan-400 to-blue-500 transition-all duration-500"
+                     :style="'width:' + Math.min(100, Math.max(18, Math.round((cameras.length / 16) * 100))) + '%'"></div>
+            </div>
         </div>
 
-        <div class="flex flex-wrap items-center gap-2">
-            {{-- Quick Page Nav in Command Mode --}}
-            <div x-show="meta.last_page > 1" class="inline-flex items-center rounded-lg border border-slate-700 bg-slate-900/80 overflow-hidden font-mono text-[11px]">
-                <button type="button" @click.prevent="goToPage(meta.current_page - 1)" :disabled="meta.current_page <= 1"
-                        class="px-2 py-1 text-slate-300 hover:bg-cyan-500/20 disabled:opacity-35 transition-colors">&lsaquo;</button>
-                <span class="px-2 py-1 text-cyan-300 border-x border-slate-700" x-text="meta.current_page + '/' + meta.last_page"></span>
-                <button type="button" @click.prevent="goToPage(meta.current_page + 1)" :disabled="meta.current_page >= meta.last_page"
-                        class="px-2 py-1 text-slate-300 hover:bg-cyan-500/20 disabled:opacity-35 transition-colors">&rsaquo;</button>
+        {{-- Gauge 2: Kesehatan Stream --}}
+        <div class="rounded-xl hud-glass border border-emerald-400/35 px-3 py-2 shadow-[0_0_20px_rgba(16,185,129,0.12)]">
+            <div class="flex items-center justify-between gap-2 text-[10px] font-mono">
+                <span class="text-slate-300 uppercase tracking-wider">STREAM SEHAT</span>
+                <span class="text-emerald-400 font-bold"
+                      x-text="(kpi.total_unique ? Math.round((kpi.online / kpi.total_unique) * 100) : 100) + '% ONLINE'"></span>
             </div>
+            <div class="mt-1.5 h-1.5 rounded-full bg-slate-800/90 overflow-hidden">
+                <div class="h-full rounded-full bg-gradient-to-r from-emerald-400 to-cyan-400 transition-all duration-500"
+                     :style="'width:' + (kpi.total_unique ? Math.round((kpi.online / kpi.total_unique) * 100) : 100) + '%'"></div>
+            </div>
+        </div>
 
-            {{-- Auto-Refresh Stream Toggle & Instant Refresh --}}
-            <button type="button"
-                    @click.prevent="cycleStreamRefresh()"
-                    title="Auto-Refresh Stream Berkala (Anti-Freeze)"
-                    class="inline-flex items-center gap-1.5 font-mono text-[11px] px-2.5 py-1 rounded-lg border transition-all"
-                    :class="streamRefreshMinutes > 0
-                        ? 'bg-cyan-500/20 text-cyan-200 border-cyan-400/50'
-                        : 'bg-slate-900/70 text-slate-400 border-slate-700 hover:border-cyan-500/50'">
-                <span x-text="streamRefreshMinutes > 0 ? ('AUTO-REFRESH ' + streamRefreshMinutes + 'm') : 'REFRESH OFF'"></span>
-            </button>
+        {{-- Gauge 3: Auto-Patrol & Auto-Refresh --}}
+        <div class="rounded-xl hud-glass border border-amber-400/35 px-3 py-2 shadow-[0_0_20px_rgba(245,158,11,0.12)]">
+            <div class="flex items-center justify-between gap-1.5 text-[10px] font-mono">
+                <button type="button" @click.prevent="togglePatrol()"
+                        class="inline-flex items-center gap-1 font-bold hover:underline"
+                        :class="patrolEnabled ? 'text-amber-300' : 'text-slate-300'">
+                    <span class="w-1.5 h-1.5 rounded-full" :class="patrolEnabled ? 'bg-amber-400 animate-pulse' : 'bg-slate-500'"></span>
+                    <span x-text="patrolEnabled ? ('PATROL ' + patrolCountdown + 's') : 'PATROL OFF'"></span>
+                </button>
+                <button type="button" @click.prevent="cycleStreamRefresh()"
+                        class="text-cyan-300 hover:text-cyan-200 font-semibold"
+                        x-text="streamRefreshMinutes > 0 ? ('REFRESH ' + streamRefreshMinutes + 'm') : 'REFRESH OFF'"></button>
+            </div>
+            <div class="mt-1.5 h-1.5 rounded-full bg-slate-800/90 overflow-hidden">
+                <div class="h-full rounded-full bg-gradient-to-r from-amber-400 to-orange-400 transition-all duration-500"
+                     :style="'width:' + (patrolEnabled ? Math.max(8, Math.round((patrolCountdown / patrolInterval) * 100)) : 100) + '%'"></div>
+            </div>
+        </div>
 
-            <button type="button"
-                    @click.prevent="refreshAllStreams()"
-                    title="Segarkan Semua Video Sekarang"
-                    class="inline-flex items-center gap-1 font-mono text-[11px] px-2 py-1 rounded-lg border border-cyan-500/40 bg-cyan-500/10 hover:bg-cyan-500/25 text-cyan-200 transition-colors">
-                <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-                </svg>
-                <span class="hidden md:inline">Segarkan</span>
-            </button>
-
-            {{-- Auto-Patrol Toggle --}}
-            <button type="button"
-                    @click.prevent="togglePatrol()"
-                    class="inline-flex items-center gap-1.5 font-mono text-[11px] px-2.5 py-1 rounded-lg border transition-all"
-                    :class="patrolEnabled
-                        ? 'bg-amber-500/20 text-amber-300 border-amber-400/50 shadow-[0_0_12px_rgba(245,158,11,0.25)]'
-                        : 'bg-slate-900/70 text-slate-300 border-slate-700 hover:border-cyan-500/50'">
-                <span class="w-1.5 h-1.5 rounded-full" :class="patrolEnabled ? 'bg-amber-400 animate-pulse' : 'bg-slate-500'"></span>
-                <span x-text="patrolEnabled ? ('PATROL ' + patrolCountdown + 's') : 'AUTO-PATROL'"></span>
-            </button>
-
-            <span class="font-mono text-xs text-slate-200 border-l border-slate-700 pl-2.5 hidden sm:inline" x-text="liveClock"></span>
-
-            <button type="button"
-                    @click.prevent="exitCommandMode()"
-                    class="px-2.5 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/35 border border-rose-500/50 text-rose-200 font-mono text-[11px] font-semibold transition-colors">
-                Keluar (Esc)
-            </button>
+        {{-- Gauge 4: Kontrol Wall + Navigasi Halaman + Keluar --}}
+        <div class="rounded-xl hud-glass border border-indigo-400/35 px-3 py-1.5 flex items-center justify-between gap-1.5 shadow-[0_0_20px_rgba(99,102,241,0.14)]">
+            <div class="min-w-0">
+                <p class="font-mono text-[10px] text-slate-400 truncate"
+                   x-text="filters.region !== 'ALL' ? filters.region : (filters.category !== 'Semua' ? filters.category : 'SEMUA SEKTOR')"></p>
+                <p class="font-mono text-[11px] font-bold text-white truncate" x-text="liveClock"></p>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+                <div x-show="meta.last_page > 1" class="inline-flex items-center rounded-md border border-slate-700 bg-slate-900/80 overflow-hidden font-mono text-[10px]">
+                    <button type="button" @click.prevent="goToPage(meta.current_page - 1)" :disabled="meta.current_page <= 1"
+                            class="px-1.5 py-1 text-slate-300 hover:bg-cyan-500/20 disabled:opacity-35">&lsaquo;</button>
+                    <span class="px-1.5 py-1 text-cyan-300 border-x border-slate-700" x-text="meta.current_page + '/' + meta.last_page"></span>
+                    <button type="button" @click.prevent="goToPage(meta.current_page + 1)" :disabled="meta.current_page >= meta.last_page"
+                            class="px-1.5 py-1 text-slate-300 hover:bg-cyan-500/20 disabled:opacity-35">&rsaquo;</button>
+                </div>
+                <button type="button" @click.prevent="refreshAllStreams()" title="Segarkan Semua Video"
+                        class="p-1.5 rounded-md border border-cyan-500/40 bg-cyan-500/10 hover:bg-cyan-500/25 text-cyan-200 transition-colors">
+                    <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                    </svg>
+                </button>
+                <button type="button" @click.prevent="exitCommandMode()"
+                        class="px-2 py-1 rounded-md bg-rose-500/20 hover:bg-rose-500/35 border border-rose-500/50 text-rose-200 font-mono text-[10px] font-semibold transition-colors">
+                    Keluar (Esc)
+                </button>
+            </div>
         </div>
     </div>
 
@@ -812,6 +825,23 @@
                              'gap-2.5 grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-5': gridMode === '5x5'
                          }">
                     @include('components.camera-card')
+                </div>
+
+                {{-- Command Center Bottom Quick Sector Switcher Bar (Opsi C) --}}
+                <div x-show="commandMode" x-cloak
+                     class="shrink-0 mt-2 rounded-xl hud-glass border border-cyan-500/30 px-3 py-1.5 flex items-center gap-1.5 overflow-x-auto">
+                    <span class="font-mono text-[10px] font-bold text-cyan-300 shrink-0 mr-1 tracking-wider">PINDAH SEKTOR:</span>
+                    <template x-for="sec in ['ALL', 'Sekitar Monas', 'Kota Bandung', 'DKI Jakarta', 'Kota Depok', 'Kota Malang', 'Batam', 'Surabaya', 'Bali']" :key="'cmd-' + sec">
+                        <button type="button"
+                                @click.prevent="quickSector(sec)"
+                                class="shrink-0 px-2.5 py-1 rounded-full font-mono text-[11px] transition-all border"
+                                :class="(sec === 'ALL' && filters.category === 'Semua' && filters.region === 'ALL')
+                                    || (sec === 'Sekitar Monas' && filters.category === 'Sekitar Monas')
+                                    || (filters.region === sec)
+                                    ? 'bg-cyan-500 text-slate-950 font-bold border-cyan-400 shadow-[0_0_12px_rgba(6,182,212,0.45)]'
+                                    : 'bg-slate-900/80 border-slate-700 text-slate-300 hover:border-cyan-400/60 hover:text-cyan-200'"
+                                x-text="sec === 'ALL' ? 'Semua' : sec"></button>
+                    </template>
                 </div>
 
                 {{-- Pagination --}}

@@ -2,16 +2,16 @@
     <article
         x-data="cameraPlayer(cam)"
         x-init="initPlayer()"
-        class="hud-card hud-bracket hud-glow border rounded-xl overflow-hidden flex flex-col shadow-lg transition-all duration-200"
+        class="hud-card hud-bracket hud-glow border overflow-hidden flex flex-col transition-all duration-200"
         :class="[
-            commandMode ? 'h-full min-h-0' : '',
+            commandMode ? 'h-full min-h-0 rounded-2xl ring-1 ring-inset ring-white/10' : 'rounded-xl shadow-lg',
             (commandMode && (cameras.length === 5 || cameras.length === 8 || cameras.length === 11) && camIdx === 0) ? 'lg:col-span-2' : '',
             commandMode
                 ? (streamState === 'error'
-                    ? 'border-rose-500/70 shadow-[0_0_16px_rgba(244,63,94,0.22)]'
+                    ? 'border-rose-500/75 shadow-[0_12px_28px_rgba(0,0,0,0.65),0_0_18px_rgba(244,63,94,0.25)]'
                     : (streamState === 'reconnecting'
-                        ? 'border-amber-400/70 shadow-[0_0_16px_rgba(245,158,11,0.2)]'
-                        : 'border-cyan-400/45 hover:border-cyan-300 shadow-[0_0_18px_rgba(6,182,212,0.14)]'))
+                        ? 'border-amber-400/75 shadow-[0_12px_28px_rgba(0,0,0,0.65),0_0_18px_rgba(245,158,11,0.22)]'
+                        : 'border-cyan-400/40 hover:border-cyan-300 shadow-[0_12px_28px_rgba(0,0,0,0.65),0_0_20px_rgba(6,182,212,0.16)]'))
                 : (cam.is_pinned ? 'border-amber-400/60 dark:border-amber-400/50' : 'border-slate-300/80 dark:border-cyan-500/30 hover:border-cyan-400')
         ]"
         x-on:destroy="destroy()">
@@ -137,12 +137,14 @@
                       x-text="'BACKUP #' + sourceIndex"></span>
             </div>
 
-            {{-- Quick Command Center Focus Trigger (hidden in Command Center mode) --}}
+            {{-- Quick Command Center Focus Trigger --}}
             <button type="button"
-                    x-show="!commandMode"
                     @click.prevent="openFocus(cam)"
                     title="Fokus Command Center (Workstation)"
-                    class="absolute top-2 right-2 z-10 inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-950/80 border border-cyan-500/40 text-cyan-300 hover:bg-cyan-500/25 hover:border-cyan-400 font-mono text-[10px] opacity-85 group-hover:opacity-100 transition-all">
+                    class="absolute top-2 right-2 z-10 inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-mono text-[10px] transition-all"
+                    :class="commandMode
+                        ? 'bg-cyan-500 text-slate-950 font-bold opacity-0 group-hover:opacity-100 shadow-lg'
+                        : 'bg-slate-950/80 border border-cyan-500/40 text-cyan-300 hover:bg-cyan-500/25 hover:border-cyan-400 opacity-85 group-hover:opacity-100'">
                 <svg class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
                     <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
