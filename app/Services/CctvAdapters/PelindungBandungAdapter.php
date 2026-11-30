@@ -20,7 +20,14 @@ class PelindungBandungAdapter extends AbstractPortalAdapter
     public function fetchFeeds(): array
     {
         try {
-            $response = $this->httpClient(15)->get('https://pelindung.bandung.go.id:8443/api/cek');
+            $response = $this->httpClient()
+                ->connectTimeout(10)
+                ->timeout(20)
+                ->withOptions([
+                    'verify' => false,
+                    'curl' => [CURLOPT_IPRESOLVE => CURL_IPRESOLVE_V4],
+                ])
+                ->get('https://pelindung.bandung.go.id:8443/api/cek');
 
             if (! $response->successful()) {
                 return [
