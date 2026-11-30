@@ -313,6 +313,12 @@ class CameraController extends Controller
                     ->orWhere('name', 'like', '%Monas%')
                     ->orWhere('location', 'like', '%Monas%');
             });
+        } elseif ($category === 'Thamrin') {
+            $query->where(function ($sub): void {
+                $sub->where('region', 'Thamrin')
+                    ->orWhere('name', 'like', '%Thamrin%')
+                    ->orWhere('location', 'like', '%Thamrin%');
+            });
         }
 
         $portal = $request->string('source_portal')->toString();

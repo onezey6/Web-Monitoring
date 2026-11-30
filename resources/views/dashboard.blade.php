@@ -335,6 +335,19 @@
                 <span x-show="railExpanded" class="truncate">Sekitar Monas</span>
             </button>
 
+            <button type="button" @click.prevent="viewMode = 'grid'; setCategory('Thamrin')"
+                    title="Sektor Cepat Thamrin"
+                    class="flex items-center gap-3 px-2.5 py-2.5 rounded-lg text-xs font-mono transition-all"
+                    :class="viewMode === 'grid' && filters.category === 'Thamrin'
+                        ? 'bg-cyan-500/15 text-cyan-700 dark:text-hudcyan border border-cyan-500/40'
+                        : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200/60 dark:hover:bg-slate-800/60'">
+                <svg class="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+                </svg>
+                <span x-show="railExpanded" class="truncate">Thamrin</span>
+            </button>
+
             <div class="border-t border-slate-200 dark:border-slate-800 my-2"></div>
 
             <div class="space-y-1.5">
@@ -452,14 +465,14 @@
                     <div class="flex flex-wrap items-center gap-2">
                         {{-- Category Tabs --}}
                         <div class="inline-flex flex-wrap rounded-lg bg-slate-200/80 dark:bg-slate-900/90 p-1 gap-0.5">
-                            <template x-for="tab in ['Semua', 'Publik', 'Kantor', 'Favorit', 'Sekitar Monas']" :key="tab">
+                            <template x-for="tab in ['Semua', 'Publik', 'Kantor', 'Favorit', 'Sekitar Monas', 'Thamrin']" :key="tab">
                                 <button type="button"
                                         @click.prevent="setCategory(tab)"
                                         class="px-2.5 py-1.5 rounded-md text-xs font-semibold transition-all"
                                         :class="filters.category === tab
                                             ? 'bg-cyan-600 text-white dark:bg-cyan-500 dark:text-slate-950 shadow'
                                             : 'text-slate-600 dark:text-slate-300 hover:text-cyan-500'">
-                                    <span x-text="tab === 'Semua' || tab === 'Favorit' || tab === 'Sekitar Monas' ? tab : 'CCTV ' + tab"></span>
+                                    <span x-text="['Semua', 'Favorit', 'Sekitar Monas', 'Thamrin'].includes(tab) ? tab : 'CCTV ' + tab"></span>
                                 </button>
                             </template>
                         </div>
@@ -575,11 +588,11 @@
                 {{-- Quick-Jump Tactical Sector Pills --}}
                 <div class="pt-2 border-t border-slate-200/70 dark:border-slate-800/80 flex items-center gap-1.5 overflow-x-auto pb-0.5">
                     <span class="font-mono text-[10px] uppercase tracking-wider text-slate-400 shrink-0 mr-1">SEKTOR CEPAT:</span>
-                    <template x-for="sec in ['ALL', 'Sekitar Monas', 'DKI Jakarta', 'Kota Depok', 'Kota Malang', 'Batam', 'Surabaya', 'Bali']" :key="sec">
+                    <template x-for="sec in ['ALL', 'Sekitar Monas', 'Thamrin', 'Kota Bandung', 'DKI Jakarta', 'Kota Depok', 'Kota Malang', 'Batam', 'Surabaya', 'Bali']" :key="sec">
                         <button type="button"
                                 @click.prevent="quickSector(sec)"
                                 class="shrink-0 px-2.5 py-1 rounded-full font-mono text-[11px] border transition-all"
-                                :class="(filters.region === sec && filters.category === 'Semua')
+                                :class="((sec === 'Thamrin' || sec === 'Sekitar Monas') ? filters.category === sec : (filters.region === sec && filters.category === 'Semua'))
                                     ? 'bg-cyan-500/20 border-cyan-400 text-cyan-700 dark:text-hudcyan font-semibold'
                                     : 'border-slate-300/70 dark:border-slate-700/80 text-slate-600 dark:text-slate-400 hover:border-cyan-500/60 hover:text-cyan-400'"
                                 x-text="sec === 'ALL' ? 'Reset Sektor' : sec"></button>
@@ -831,12 +844,12 @@
                 <div x-show="commandMode" x-cloak
                      class="shrink-0 mt-2 rounded-xl hud-glass border border-cyan-500/30 px-3 py-1.5 flex items-center gap-1.5 overflow-x-auto">
                     <span class="font-mono text-[10px] font-bold text-cyan-300 shrink-0 mr-1 tracking-wider">PINDAH SEKTOR:</span>
-                    <template x-for="sec in ['ALL', 'Sekitar Monas', 'Kota Bandung', 'DKI Jakarta', 'Kota Depok', 'Kota Malang', 'Batam', 'Surabaya', 'Bali']" :key="'cmd-' + sec">
+                    <template x-for="sec in ['ALL', 'Sekitar Monas', 'Thamrin', 'Kota Bandung', 'DKI Jakarta', 'Kota Depok', 'Kota Malang', 'Batam', 'Surabaya', 'Bali']" :key="'cmd-' + sec">
                         <button type="button"
                                 @click.prevent="quickSector(sec)"
                                 class="shrink-0 px-2.5 py-1 rounded-full font-mono text-[11px] transition-all border"
                                 :class="(sec === 'ALL' && filters.category === 'Semua' && filters.region === 'ALL')
-                                    || (sec === 'Sekitar Monas' && filters.category === 'Sekitar Monas')
+                                    || ((sec === 'Sekitar Monas' || sec === 'Thamrin') && filters.category === sec)
                                     || (filters.region === sec)
                                     ? 'bg-cyan-500 text-slate-950 font-bold border-cyan-400 shadow-[0_0_12px_rgba(6,182,212,0.45)]'
                                     : 'bg-slate-900/80 border-slate-700 text-slate-300 hover:border-cyan-400/60 hover:text-cyan-200'"
@@ -1536,9 +1549,14 @@ function commandCenter(config) {
         },
 
         quickSector(sec) {
-            this.filters.category = 'Semua';
             this.filters.country = 'ALL';
-            this.filters.region = sec;
+            if (sec === 'Thamrin' || sec === 'Sekitar Monas') {
+                this.filters.category = sec;
+                this.filters.region = 'ALL';
+            } else {
+                this.filters.category = 'Semua';
+                this.filters.region = sec;
+            }
             this.onFilterChanged();
         },
 

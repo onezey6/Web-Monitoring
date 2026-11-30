@@ -485,4 +485,45 @@ class CctvCommandCenterTest extends TestCase
 
         @unlink(base_path($tmpPath));
     }
+
+    public function test_thamrin_quick_sector_filter_matches_name_or_location(): void
+    {
+        $admin = User::factory()->create();
+
+        Camera::create([
+            'camera_code' => 'CAM-202611-7788',
+            'fingerprint' => hash('sha256', 'thamrin-1'),
+            'name' => 'JKP SATPOLPP JL MH THAMRIN C02',
+            'normalized_name' => 'jkp satpolpp jl mh thamrin c02',
+            'category' => 'Publik',
+            'region' => 'DKI Jakarta',
+            'source_portal' => 'jakcctv',
+            'stream_type' => 'HLS',
+            'stream_url' => 'https://example.com/thamrin.m3u8',
+            'backup_urls' => [],
+            'location' => 'Jl. MH Thamrin',
+            'status' => 'Online',
+        ]);
+
+        Camera::create([
+            'camera_code' => 'CAM-202611-7789',
+            'fingerprint' => hash('sha256', 'bandung-1'),
+            'name' => 'CCTV Braga 01',
+            'normalized_name' => 'cctv braga 01',
+            'category' => 'Publik',
+            'region' => 'Kota Bandung',
+            'source_portal' => 'pelindung.bandung',
+            'stream_type' => 'HLS',
+            'stream_url' => 'https://example.com/braga.m3u8',
+            'backup_urls' => [],
+            'location' => 'Kota Bandung',
+            'status' => 'Online',
+        ]);
+
+        $this->actingAs($admin)
+            ->getJson('/api/cameras?category=Thamrin')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.camera_code', 'CAM-202611-7788');
+    }
 }
