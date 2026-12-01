@@ -35,9 +35,9 @@ class StreamProxyService
             ]);
         }
 
-        $timeout = max((int) config('cctv.proxy.timeout', 15), 20);
+        $timeout = min(max((int) config('cctv.proxy.timeout', 10), 6), 12);
 
-        $upstream = Http::connectTimeout(6)
+        $upstream = Http::connectTimeout(3)
             ->timeout($timeout)
             ->withHeaders(self::upstreamHeadersFor($targetUrl))
             ->withOptions(['stream' => true, 'verify' => false])
