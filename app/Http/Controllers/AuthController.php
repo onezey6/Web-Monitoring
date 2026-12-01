@@ -33,18 +33,21 @@ class AuthController extends Controller
         ]);
     }
 
-    public function login(LoginRequest $request): RedirectResponse
+    public function login(LoginRequest $request): RedirectResponse|JsonResponse
     {
         $throttleKey = Str::transliterate(Str::lower($request->input('email')).'|'.$request->ip());
 
         if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
             $seconds = RateLimiter::availableIn($throttleKey);
+            $msg = "Terlalu banyak percobaan login. Akses dikunci selama {$seconds} detik.";
+
+            if ($request->expectsJson()) {
+                return response()->json(['ok' => false, 'message' => $msg], 429);
+            }
 
             return back()
                 ->withInput($request->only('email'))
-                ->withErrors([
-                    'email' => "Terlalu banyak percobaan login. Akses dikunci selama {$seconds} detik.",
-                ]);
+                ->withErrors(['email' => $msg]);
         }
 
         $identifier = trim((string) $request->input('email'));
@@ -59,12 +62,15 @@ class AuthController extends Controller
 
         if (! $user || ! Hash::check($password, $user->password)) {
             RateLimiter::hit($throttleKey, 60);
+            $msg = 'Kredensial otorisasi tidak valid. Periksa username/email dan kata sandi Admin.';
+
+            if ($request->expectsJson()) {
+                return response()->json(['ok' => false, 'message' => $msg], 422);
+            }
 
             return back()
                 ->withInput($request->only('email'))
-                ->withErrors([
-                    'email' => 'Kredensial otorisasi tidak valid. Periksa username/email dan kata sandi Admin.',
-                ]);
+                ->withErrors(['email' => $msg]);
         }
 
         Auth::login($user, $remember);
@@ -72,7 +78,12 @@ class AuthController extends Controller
         RateLimiter::clear($throttleKey);
         $request->session()->regenerate();
 
-        return redirect()->intended(route('dashboard'));
+        $targetUrl = redirect()->intended(route('dashboard'))->getTargetUrl();
+        if ($request->expectsJson()) {
+            return response()->json(['ok' => true, 'redirect' => $targetUrl]);
+        }
+
+        return redirect()->to($targetUrl);
     }
 
     public function logout(Request $request): RedirectResponse

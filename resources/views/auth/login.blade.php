@@ -28,6 +28,27 @@
     .dual-eyes-blink .dual-lid-l-top, .dual-eyes-blink .dual-lid-r-top { transform: translateY(42px); }
     .dual-eyes-blink .dual-lid-l-bot, .dual-eyes-blink .dual-lid-r-bot { transform: translateY(-42px); }
 
+    @keyframes loginShake {
+        15%, 85% { transform: translateX(-6px); }
+        30%, 70% { transform: translateX(7px); }
+        45%, 60% { transform: translateX(-8px); }
+    }
+    .login-denied-shake {
+        animation: loginShake 0.45s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+        border-color: rgba(244, 63, 94, 0.85) !important;
+        box-shadow: 0 0 36px rgba(244, 63, 94, 0.3) !important;
+    }
+    .mosaic-tile { transition: all 0.24s cubic-bezier(0.22, 1, 0.36, 1); }
+    .mosaic-tile-lit {
+        border-color: rgba(16, 185, 129, 0.85) !important;
+        background: radial-gradient(circle at 50% 45%, rgba(16, 185, 129, 0.32), rgba(6, 182, 212, 0.14) 60%, rgba(2, 6, 23, 0.94)) !important;
+        box-shadow: inset 0 0 26px rgba(16, 185, 129, 0.3), 0 0 18px rgba(16, 185, 129, 0.22);
+    }
+    .mosaic-tile-denied {
+        border-color: rgba(244, 63, 94, 0.85) !important;
+        background: rgba(244, 63, 94, 0.22) !important;
+    }
+
     @media (prefers-reduced-motion: reduce) {
         .dual-ring-cw-l, .dual-ring-ccw-l, .dual-ring-cw-r, .dual-ring-ccw-r,
         .dual-orbit-cw, .dual-orbit-ccw, .dual-sonar {
@@ -45,6 +66,11 @@
          userFocused: false,
          blinking: false,
          bgMode: 'mesh',
+         loginGranted: false,
+         loginDenied: false,
+         ajaxError: '',
+         mosaicActive: false,
+         mosaicStates: Array(16).fill('standby'),
          leftX: 0,
          leftY: 0,
          rightX: 0,
@@ -222,8 +248,102 @@
              };
 
              this.rafId = requestAnimationFrame(render);
+         },
+         async submitLogin(event) {
+             if (this.submitting || this.loginGranted) return;
+             const form = event.target;
+             this.submitting = true;
+             this.loginDenied = false;
+             this.ajaxError = '';
+
+             try {
+                 const res = await fetch(form.action, {
+                     method: 'POST',
+                     headers: {
+                         'Accept': 'application/json',
+                         'X-Requested-With': 'XMLHttpRequest',
+                     },
+                     body: new FormData(form),
+                     credentials: 'same-origin',
+                 });
+
+                 const data = await res.json().catch(() => ({}));
+                 if (res.ok && data.ok) {
+                     this.loginGranted = true;
+                     this.mosaicActive = true;
+                     this.mosaicStates = Array(16).fill('standby');
+                     const targetUrl = data.redirect || '/';
+                     for (let i = 0; i < 16; i++) {
+                         setTimeout(() => {
+                             this.mosaicStates[i] = 'lit';
+                         }, i * 42);
+                     }
+                     setTimeout(() => {
+                         window.location.href = targetUrl;
+                     }, 16 * 42 + 280);
+                     return;
+                 }
+
+                 const errMsg = data.message
+                     || (data.errors && data.errors.email && data.errors.email[0])
+                     || 'Kredensial otorisasi tidak valid. Periksa username/email dan kata sandi Admin.';
+                 this.ajaxError = errMsg;
+                 this.loginDenied = true;
+                 this.mosaicActive = true;
+                 this.mosaicStates = Array(16).fill('denied');
+                 setTimeout(() => {
+                     this.mosaicActive = false;
+                     this.mosaicStates = Array(16).fill('standby');
+                     this.loginDenied = false;
+                 }, 650);
+             } catch (_) {
+                 form.submit();
+             } finally {
+                 if (!this.loginGranted) {
+                     this.submitting = false;
+                 }
+             }
          }
      }">
+
+    {{-- OPSI 6: 16-Screen CCTV Mosaic Wall Activation Overlay --}}
+    <div x-show="mosaicActive" x-cloak
+         x-transition:enter="transition ease-out duration-200"
+         x-transition:enter-start="opacity-0"
+         x-transition:enter-end="opacity-100"
+         x-transition:leave="transition ease-in duration-200"
+         x-transition:leave-start="opacity-100"
+         x-transition:leave-end="opacity-0"
+         class="fixed inset-0 z-40 grid grid-cols-2 sm:grid-cols-4 grid-rows-4 gap-1.5 p-1.5 bg-[#02050c]/95 pointer-events-none select-none">
+        <template x-for="(state, idx) in mosaicStates" :key="idx">
+            <div class="mosaic-tile rounded-lg border flex flex-col justify-between p-2.5 font-mono text-[10px]"
+                 :class="state === 'lit'
+                     ? 'mosaic-tile-lit text-emerald-300'
+                     : (state === 'denied'
+                         ? 'mosaic-tile-denied text-rose-300'
+                         : 'border-cyan-500/20 bg-slate-900/60 text-slate-500')">
+                <div class="flex items-center justify-between">
+                    <span x-text="'CAM-' + String(idx + 1).padStart(2, '0')"></span>
+                    <span class="w-1.5 h-1.5 rounded-full"
+                          :class="state === 'lit' ? 'bg-emerald-400 animate-ping' : (state === 'denied' ? 'bg-rose-500' : 'bg-slate-700')"></span>
+                </div>
+                <div class="tracking-wider font-semibold"
+                     x-text="state === 'lit' ? '● ONLINE // FEED ACTIVE' : (state === 'denied' ? '✕ ACCESS LOCKED' : 'STANDBY')"></div>
+            </div>
+        </template>
+    </div>
+
+    {{-- Center HUD Status Banner When 16-Channel Wall Activates --}}
+    <div x-show="loginGranted" x-cloak
+         x-transition:enter="transition ease-out duration-300"
+         x-transition:enter-start="opacity-0 scale-90"
+         x-transition:enter-end="opacity-100 scale-100"
+         class="fixed inset-0 z-50 flex items-center justify-center pointer-events-none">
+        <div class="px-6 py-4 rounded-2xl bg-slate-950/90 border border-emerald-400/60 shadow-[0_0_45px_rgba(16,185,129,0.45)] text-center font-mono">
+            <div class="text-xs text-emerald-400 font-bold tracking-[0.22em] animate-pulse">● ACCESS GRANTED</div>
+            <div class="text-lg sm:text-xl font-extrabold text-white mt-1">MENGAKTIFKAN 16-CH CCTV WALL...</div>
+        </div>
+    </div>
 
     {{-- ANIMATED BACKGROUND LAYER 1: JARINGAN NODE RADAR + SONAR --}}
     <div class="fixed inset-0 pointer-events-none transition-opacity duration-1000 z-0"
@@ -272,7 +392,8 @@
     </div>
 
     {{-- Split-Screen Dual Sentinel Eye Login Card --}}
-    <div class="relative z-10 w-full max-w-4xl hud-bracket border border-slate-300/90 dark:border-cyan-400/35 bg-white/80 dark:bg-slate-950/75 backdrop-blur-xl rounded-2xl shadow-[0_24px_64px_rgba(0,0,0,0.45)] overflow-hidden grid grid-cols-1 lg:grid-cols-12">
+    <div class="relative z-10 w-full max-w-4xl hud-bracket border border-slate-300/90 dark:border-cyan-400/35 bg-white/80 dark:bg-slate-950/75 backdrop-blur-xl rounded-2xl shadow-[0_24px_64px_rgba(0,0,0,0.45)] overflow-hidden grid grid-cols-1 lg:grid-cols-12 transition-all duration-500"
+         :class="[loginGranted ? 'opacity-0 scale-95 blur-sm pointer-events-none' : 'opacity-100 scale-100', loginDenied ? 'login-denied-shake' : '']">
 
         {{-- Left Column: Interactive Dual Sentinel Cyber Eyes --}}
         <div class="lg:col-span-6 p-6 sm:p-8 flex flex-col justify-between relative overflow-hidden border-b lg:border-b-0 lg:border-r border-slate-200 dark:border-cyan-500/20 bg-slate-100/75 dark:bg-[#050B18]/75">
@@ -401,7 +522,11 @@
                 </div>
             @endif
 
-            <form method="POST" action="{{ route('login.attempt') }}" @submit="submitting = true" class="space-y-4">
+            <div x-show="ajaxError" x-cloak
+                 class="mb-5 rounded-lg border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-xs text-rose-700 dark:text-rose-300 font-mono"
+                 x-text="ajaxError"></div>
+
+            <form method="POST" action="{{ route('login.attempt') }}" @submit.prevent="submitLogin($event)" class="space-y-4">
                 @csrf
 
                 <div>
