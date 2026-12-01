@@ -3,105 +3,260 @@
 @section('title', 'SYSTEM LOCKED // CCTV Command Center')
 
 @section('content')
-<div class="min-h-screen flex flex-col items-center justify-center px-4 py-8 relative overflow-hidden"
+<style>
+    @keyframes dualRingCW { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    @keyframes dualRingCCW { from { transform: rotate(360deg); } to { transform: rotate(0deg); } }
+    @keyframes dualSonarPing {
+        0% { transform: scale(0.35); opacity: 0.55; }
+        100% { transform: scale(2.1); opacity: 0; }
+    }
+    .dual-ring-cw-l { transform-origin: 78px 75px; animation: dualRingCW 11s linear infinite; }
+    .dual-ring-ccw-l { transform-origin: 78px 75px; animation: dualRingCCW 8s linear infinite; }
+    .dual-ring-cw-r { transform-origin: 202px 75px; animation: dualRingCW 11s linear infinite; }
+    .dual-ring-ccw-r { transform-origin: 202px 75px; animation: dualRingCCW 8s linear infinite; }
+    .dual-orbit-cw { transform-origin: center; animation: dualRingCW 30s linear infinite; }
+    .dual-orbit-ccw { transform-origin: center; animation: dualRingCCW 22s linear infinite; }
+    .dual-sonar { transform-origin: center; animation: dualSonarPing 4.2s cubic-bezier(0, 0, 0.2, 1) infinite; }
+
+    .dual-lid { transition: transform 0.26s cubic-bezier(0.4, 0, 0.2, 1); }
+    .dual-eyes-closed .dual-lid-l-top, .dual-eyes-closed .dual-lid-r-top { transform: translateY(44px); }
+    .dual-eyes-closed .dual-lid-l-bot, .dual-eyes-closed .dual-lid-r-bot { transform: translateY(-44px); }
+    .dual-eyes-peek .dual-lid-l-top { transform: translateY(44px); }
+    .dual-eyes-peek .dual-lid-l-bot { transform: translateY(-44px); }
+    .dual-eyes-peek .dual-lid-r-top { transform: translateY(15px); }
+    .dual-eyes-peek .dual-lid-r-bot { transform: translateY(-15px); }
+    .dual-eyes-blink .dual-lid-l-top, .dual-eyes-blink .dual-lid-r-top { transform: translateY(42px); }
+    .dual-eyes-blink .dual-lid-l-bot, .dual-eyes-blink .dual-lid-r-bot { transform: translateY(-42px); }
+
+    @media (prefers-reduced-motion: reduce) {
+        .dual-ring-cw-l, .dual-ring-ccw-l, .dual-ring-cw-r, .dual-ring-ccw-r,
+        .dual-orbit-cw, .dual-orbit-ccw, .dual-sonar {
+            animation: none !important;
+        }
+    }
+</style>
+
+<div class="min-h-screen flex flex-col items-center justify-center px-4 py-8 relative overflow-hidden bg-slate-100 dark:bg-[#030712]"
      @mousemove.window="handleMouseMove($event)"
      x-data="{
          showPassword: false,
          submitting: false,
          passFocused: false,
          userFocused: false,
-         camAngle: 0,
+         blinking: false,
+         bgMode: 'mesh',
+         leftX: 0,
+         leftY: 0,
+         rightX: 0,
+         rightY: 0,
+         blinkTimer: null,
+         bgTimer: null,
+         rafId: null,
+         init() {
+             this.startBackgroundEngines();
+             this.bgTimer = setInterval(() => {
+                 this.bgMode = this.bgMode === 'mesh' ? 'matrix' : 'mesh';
+             }, 8000);
+             this.blinkTimer = setInterval(() => {
+                 if (!this.passFocused) {
+                     this.blinking = true;
+                     setTimeout(() => { this.blinking = false; }, 170);
+                 }
+             }, 4400);
+         },
+         toggleBgManual() {
+             this.bgMode = this.bgMode === 'mesh' ? 'matrix' : 'mesh';
+             if (this.bgTimer) {
+                 clearInterval(this.bgTimer);
+                 this.bgTimer = setInterval(() => {
+                     this.bgMode = this.bgMode === 'mesh' ? 'matrix' : 'mesh';
+                 }, 8000);
+             }
+         },
          toggleTheme() {
              const next = this.theme === 'dark' ? 'light' : 'dark';
              this.theme = next;
              localStorage.setItem('cctv_theme', next);
          },
-         get effectiveAngle() {
-             if (this.passFocused && !this.showPassword) {
-                 return -42;
-             }
-             if (this.passFocused && this.showPassword) {
-                 return 8;
-             }
-             if (this.userFocused) {
-                 return 4;
-             }
-             return this.camAngle;
-         },
-         get beamOpacity() {
-             if (this.passFocused && !this.showPassword) {
-                 return 0.06;
-             }
-             if (this.passFocused && this.showPassword) {
-                 return 0.92;
-             }
-             return 0.85;
+         get eyeClass() {
+             if (this.passFocused && !this.showPassword) return 'dual-eyes-closed';
+             if (this.passFocused && this.showPassword) return 'dual-eyes-peek';
+             if (this.blinking) return 'dual-eyes-blink';
+             return '';
          },
          get ledColor() {
-             if (this.passFocused && !this.showPassword) {
-                 return '#EF4444';
-             }
-             if (this.passFocused && this.showPassword) {
-                 return '#F59E0B';
-             }
+             if (this.passFocused && !this.showPassword) return '#EF4444';
+             if (this.passFocused && this.showPassword) return '#F59E0B';
              return '#10B981';
          },
          get statusBadge() {
-             if (this.passFocused && !this.showPassword) {
-                 return 'PRIVACY MODE';
-             }
-             if (this.passFocused && this.showPassword) {
-                 return 'PEEKING · VISIBLE';
-             }
-             if (this.userFocused) {
-                 return 'SCANNING OPERATOR';
-             }
-             return 'TRACKING CURSOR';
+             if (this.passFocused && !this.showPassword) return 'PRIVACY CLOSED';
+             if (this.passFocused && this.showPassword) return 'RIGHT EYE PEEKING';
+             if (this.userFocused) return 'SCANNING OPERATOR';
+             return 'DUAL OPTIC TRACKING';
          },
          get captionText() {
-             if (this.passFocused && !this.showPassword) {
-                 return 'KAMERA MENOLEH KE ATAS · TIDAK MENGINTIP SANDI';
-             }
-             if (this.passFocused && this.showPassword) {
-                 return 'SENSOR MENGARAH KE FORM · SANDI TERLIHAT';
-             }
-             if (this.userFocused) {
-                 return 'MEMINDAI IDENTITAS OPERATOR...';
-             }
+             if (this.passFocused && !this.showPassword) return 'KEDUA MATA TERTUTUP RAPAT · MODE PRIVASI';
+             if (this.passFocused && this.showPassword) return 'MATA KANAN MENGINTIP · SANDI TERLIHAT';
+             if (this.userFocused) return 'KEDUA SENSOR MEMINDAI IDENTITAS OPERATOR...';
              return 'GERAKKAN KURSOR · KLIK SANDI UNTUK MODE PRIVASI';
          },
          handleMouseMove(e) {
-             if (this.passFocused && !this.showPassword) {
-                 return;
-             }
-             const svg = this.$refs.ptzSvg;
-             if (!svg) {
-                 return;
-             }
+             if (this.passFocused && !this.showPassword) return;
+             const svg = this.$refs.dualSvg;
+             if (!svg) return;
              const rect = svg.getBoundingClientRect();
-             const cx = rect.left + rect.width * 0.38;
-             const cy = rect.top + rect.height * 0.42;
-             const dx = e.clientX - cx;
-             const dy = e.clientY - cy;
-             const deg = (Math.atan2(dy, Math.max(45, dx + 140)) * 180) / Math.PI;
-             this.camAngle = Math.max(-24, Math.min(28, Number(deg.toFixed(1))));
+             const calc = (cxRatio) => {
+                 const cx = rect.left + rect.width * cxRatio;
+                 const cy = rect.top + rect.height * 0.5;
+                 const dx = e.clientX - cx;
+                 const dy = e.clientY - cy;
+                 const angle = Math.atan2(dy, dx);
+                 const dist = Math.min(Math.hypot(dx, dy) / 18, 11);
+                 return {
+                     x: Number((Math.cos(angle) * dist).toFixed(1)),
+                     y: Number((Math.sin(angle) * dist * 0.65).toFixed(1)),
+                 };
+             };
+             const l = calc(0.28);
+             const r = calc(0.72);
+             this.leftX = l.x;
+             this.leftY = l.y;
+             this.rightX = r.x;
+             this.rightY = r.y;
+         },
+         focusUser() {
+             this.userFocused = true;
+             this.passFocused = false;
+             this.leftX = 10;
+             this.leftY = 1;
+             this.rightX = 10;
+             this.rightY = 1;
          },
          togglePasswordVisibility() {
              this.showPassword = !this.showPassword;
              this.passFocused = true;
              this.$nextTick(() => {
-                 if (this.$refs.passInput) {
-                     this.$refs.passInput.focus();
-                 }
+                 if (this.$refs.passInput) this.$refs.passInput.focus();
              });
+         },
+         startBackgroundEngines() {
+             const meshCanvas = this.$refs.meshCanvas;
+             const rainCanvas = this.$refs.rainCanvas;
+             if (!meshCanvas || !rainCanvas) return;
+             const mCtx = meshCanvas.getContext('2d');
+             const rCtx = rainCanvas.getContext('2d');
+             if (!mCtx || !rCtx) return;
+
+             const resize = () => {
+                 meshCanvas.width = window.innerWidth;
+                 meshCanvas.height = window.innerHeight;
+                 rainCanvas.width = window.innerWidth;
+                 rainCanvas.height = window.innerHeight;
+             };
+             resize();
+             window.addEventListener('resize', resize);
+
+             const nodeCount = Math.min(48, Math.max(24, Math.floor(window.innerWidth / 34)));
+             const nodes = Array.from({ length: nodeCount }, () => ({
+                 x: Math.random() * meshCanvas.width,
+                 y: Math.random() * meshCanvas.height,
+                 vx: (Math.random() - 0.5) * 0.55,
+                 vy: (Math.random() - 0.5) * 0.55,
+             }));
+
+             const colCount = Math.min(54, Math.max(24, Math.floor(window.innerWidth / 28)));
+             const drops = Array.from({ length: colCount }, () => Math.random() * 30);
+             const chars = '01CAM-617510682LIVE';
+
+             const render = () => {
+                 const isDark = this.theme === 'dark';
+
+                 if (this.bgMode === 'mesh') {
+                     mCtx.clearRect(0, 0, meshCanvas.width, meshCanvas.height);
+                     for (let i = 0; i < nodes.length; i++) {
+                         const n = nodes[i];
+                         n.x += n.vx;
+                         n.y += n.vy;
+                         if (n.x < 0 || n.x > meshCanvas.width) n.vx *= -1;
+                         if (n.y < 0 || n.y > meshCanvas.height) n.vy *= -1;
+
+                         mCtx.fillStyle = isDark ? 'rgba(34,211,238,0.7)' : 'rgba(8,145,178,0.55)';
+                         mCtx.beginPath();
+                         mCtx.arc(n.x, n.y, 2.2, 0, Math.PI * 2);
+                         mCtx.fill();
+
+                         for (let j = i + 1; j < nodes.length; j++) {
+                             const m = nodes[j];
+                             const dist = Math.hypot(n.x - m.x, n.y - m.y);
+                             if (dist < 140) {
+                                 const alpha = ((1 - dist / 140) * (isDark ? 0.34 : 0.24)).toFixed(3);
+                                 mCtx.strokeStyle = isDark
+                                     ? 'rgba(16,185,129,' + alpha + ')'
+                                     : 'rgba(14,116,144,' + alpha + ')';
+                                 mCtx.lineWidth = 1;
+                                 mCtx.beginPath();
+                                 mCtx.moveTo(n.x, n.y);
+                                 mCtx.lineTo(m.x, m.y);
+                                 mCtx.stroke();
+                             }
+                         }
+                     }
+                 } else {
+                     rCtx.fillStyle = isDark ? 'rgba(3,7,18,0.12)' : 'rgba(241,245,249,0.18)';
+                     rCtx.fillRect(0, 0, rainCanvas.width, rainCanvas.height);
+                     rCtx.fillStyle = isDark ? 'rgba(34,211,238,0.55)' : 'rgba(8,145,178,0.45)';
+                     rCtx.font = '11px monospace';
+                     const colStep = rainCanvas.width / colCount;
+                     for (let i = 0; i < drops.length; i++) {
+                         const ch = chars[Math.floor(Math.random() * chars.length)];
+                         rCtx.fillText(ch, i * colStep, drops[i] * 16);
+                         if (drops[i] * 16 > rainCanvas.height && Math.random() > 0.965) {
+                             drops[i] = 0;
+                         }
+                         drops[i] += 0.35;
+                     }
+                 }
+
+                 this.rafId = requestAnimationFrame(render);
+             };
+
+             this.rafId = requestAnimationFrame(render);
          }
      }">
 
-    {{-- Top-right Theme Toggle --}}
-    <div class="absolute top-4 right-4 z-20">
+    {{-- ANIMATED BACKGROUND LAYER 1: JARINGAN NODE RADAR + SONAR --}}
+    <div class="fixed inset-0 pointer-events-none transition-opacity duration-1000 z-0"
+         :class="bgMode === 'mesh' ? 'opacity-100' : 'opacity-0'">
+        <canvas x-ref="meshCanvas" class="w-full h-full block"></canvas>
+        <div class="absolute inset-0 flex items-center justify-center">
+            <div class="w-72 h-72 sm:w-96 sm:h-96 rounded-full border border-cyan-500/30 dark:border-cyan-400/25 dual-sonar"></div>
+        </div>
+    </div>
+
+    {{-- ANIMATED BACKGROUND LAYER 3: ORBITAL HUD + MATRIX TELEMETRY --}}
+    <div class="fixed inset-0 pointer-events-none transition-opacity duration-1000 z-0 overflow-hidden"
+         :class="bgMode === 'matrix' ? 'opacity-100' : 'opacity-0'">
+        <canvas x-ref="rainCanvas" class="w-full h-full block opacity-75"></canvas>
+        <svg viewBox="0 0 800 600" class="absolute inset-0 w-full h-full opacity-45">
+            <circle cx="400" cy="300" r="240" fill="none" stroke="rgba(34,211,238,0.32)" stroke-width="1.3" stroke-dasharray="16 12" class="dual-orbit-cw" />
+            <circle cx="400" cy="300" r="190" fill="none" stroke="rgba(16,185,129,0.28)" stroke-width="1.1" stroke-dasharray="8 10" class="dual-orbit-ccw" />
+        </svg>
+    </div>
+
+    {{-- Top-right Controls: Background Switcher + Theme Toggle --}}
+    <div class="fixed top-4 right-4 z-20 flex items-center gap-2">
+        <button type="button"
+                @click="toggleBgManual()"
+                title="Ganti Background Animasi (Otomatis bergantian tiap 8 detik)"
+                class="hud-glass border border-slate-300 dark:border-cyan-500/30 rounded-lg px-3 py-2 text-[11px] font-mono flex items-center gap-2 hover:border-cyan-500 transition-all duration-200 cursor-pointer">
+            <span class="w-2 h-2 rounded-full bg-cyan-400 animate-pulse"></span>
+            <span x-text="bgMode === 'mesh' ? 'BG: NODE RADAR' : 'BG: ORBITAL MATRIX'"></span>
+        </button>
+
         <button type="button"
                 @click="toggleTheme()"
-                class="hud-glass border border-slate-300 dark:border-cyan-500/30 rounded-lg px-3 py-2 text-xs font-mono flex items-center gap-2 hover:border-cyan-500 transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400">
+                class="hud-glass border border-slate-300 dark:border-cyan-500/30 rounded-lg px-3 py-2 text-xs font-mono flex items-center gap-2 hover:border-cyan-500 transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 cursor-pointer">
             <template x-if="theme === 'dark'">
                 <svg class="w-4 h-4 text-cyan-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
@@ -116,72 +271,82 @@
         </button>
     </div>
 
-    {{-- Split-Screen Robot CCTV PTZ Login Console --}}
-    <div class="w-full max-w-4xl hud-glass hud-bracket border border-slate-300/90 dark:border-cyan-500/30 rounded-2xl shadow-2xl overflow-hidden grid grid-cols-1 lg:grid-cols-12">
+    {{-- Split-Screen Dual Sentinel Eye Login Card --}}
+    <div class="relative z-10 w-full max-w-4xl hud-bracket border border-slate-300/90 dark:border-cyan-400/35 bg-white/80 dark:bg-slate-950/75 backdrop-blur-xl rounded-2xl shadow-[0_24px_64px_rgba(0,0,0,0.45)] overflow-hidden grid grid-cols-1 lg:grid-cols-12">
 
-        {{-- Left Column: Interactive Wall-Mounted Robot CCTV PTZ --}}
-        <div class="lg:col-span-6 p-6 sm:p-8 flex flex-col justify-between relative overflow-hidden border-b lg:border-b-0 lg:border-r border-slate-200 dark:border-cyan-500/20 bg-slate-100/90 dark:bg-[#060D1A]/90">
+        {{-- Left Column: Interactive Dual Sentinel Cyber Eyes --}}
+        <div class="lg:col-span-6 p-6 sm:p-8 flex flex-col justify-between relative overflow-hidden border-b lg:border-b-0 lg:border-r border-slate-200 dark:border-cyan-500/20 bg-slate-100/75 dark:bg-[#050B18]/75">
             <div class="absolute -top-16 -left-16 w-56 h-56 rounded-full bg-cyan-500/15 blur-3xl pointer-events-none"></div>
             <div class="absolute -bottom-16 -right-16 w-56 h-56 rounded-full bg-emerald-500/15 blur-3xl pointer-events-none"></div>
 
-            {{-- Top Sensor Status Bar --}}
+            {{-- Top Sensor Status --}}
             <div class="flex items-center justify-between gap-2 relative z-10">
                 <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-cyan-500/10 border border-cyan-500/30 text-cyan-700 dark:text-cyan-300 font-mono text-[11px] font-semibold tracking-wider">
                     <span class="w-2 h-2 rounded-full animate-pulse" :style="'background-color: ' + ledColor"></span>
-                    <span>ROBOT CCTV PTZ · AUTO-PAN</span>
+                    <span>DUAL SENTINEL · 2× OPTIC</span>
                 </div>
-                <span class="font-mono text-[11px] font-semibold px-2 py-0.5 rounded bg-slate-900/10 dark:bg-black/40 border border-slate-300 dark:border-slate-800"
+                <span class="font-mono text-[11px] font-semibold px-2 py-0.5 rounded bg-slate-900/10 dark:bg-black/45 border border-slate-300 dark:border-slate-800"
                       :class="passFocused && !showPassword ? 'text-rose-500 dark:text-rose-400' : (passFocused && showPassword ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400')"
                       x-text="statusBadge"></span>
             </div>
 
-            {{-- Animated Wall-Mounted PTZ Camera SVG --}}
-            <div class="relative z-10 my-4 flex flex-col items-center justify-center">
-                <svg x-ref="ptzSvg" viewBox="0 0 280 185" class="w-full max-w-[300px] h-44 select-none">
+            {{-- Animated Dual Sentinel Cyber Eyes SVG --}}
+            <div class="relative z-10 my-5 flex flex-col items-center justify-center">
+                <svg x-ref="dualSvg"
+                     viewBox="0 0 280 150"
+                     class="w-full max-w-[310px] h-40 select-none"
+                     :class="eyeClass">
                     <defs>
-                        <linearGradient id="ptzBeamGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-                            <stop offset="0%" stop-color="#22D3EE" stop-opacity="0.38" />
-                            <stop offset="65%" stop-color="#10B981" stop-opacity="0.14" />
-                            <stop offset="100%" stop-color="#22D3EE" stop-opacity="0" />
-                        </linearGradient>
+                        <clipPath id="dualClipLeft"><path d="M16,75 Q78,24 134,75 Q78,126 16,75 Z" /></clipPath>
+                        <clipPath id="dualClipRight"><path d="M146,75 Q202,24 264,75 Q202,126 146,75 Z" /></clipPath>
+                        <radialGradient id="dualSentinelIris" cx="50%" cy="50%" r="50%">
+                            <stop offset="0%" stop-color="#020617" />
+                            <stop offset="44%" stop-color="#0E7490" />
+                            <stop offset="80%" stop-color="#22D3EE" />
+                            <stop offset="100%" stop-color="#083344" />
+                        </radialGradient>
                     </defs>
 
-                    {{-- Subtle Reticle Grid Lines --}}
-                    <line x1="20" y1="150" x2="260" y2="150" stroke="rgba(34,211,238,0.16)" stroke-width="1" stroke-dasharray="4 4" />
-                    <circle cx="102" cy="76" r="56" fill="none" stroke="rgba(34,211,238,0.15)" stroke-width="1" stroke-dasharray="3 5" />
+                    {{-- Outer HUD Corner Brackets --}}
+                    <path d="M10,40 L10,24 L26,24 M270,40 L270,24 L254,24 M10,110 L10,126 L26,126 M270,110 L270,126 L254,126"
+                          fill="none" stroke="rgba(34,211,238,0.45)" stroke-width="1.5" stroke-linecap="round" />
 
-                    {{-- Wall Mount Base & Articulated Arm --}}
-                    <rect x="20" y="40" width="14" height="66" rx="3.5" fill="#1E293B" stroke="#475569" stroke-width="1.6" />
-                    <circle cx="27" cy="52" r="2" fill="#94A3B8" />
-                    <circle cx="27" cy="94" r="2" fill="#94A3B8" />
-                    <path d="M34,64 L82,64 L98,76" fill="none" stroke="#64748B" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" />
-                    <circle cx="102" cy="76" r="10" fill="#0F172A" stroke="#22D3EE" stroke-width="2" />
+                    {{-- Optical Bridge Between Eyes --}}
+                    <line x1="134" y1="75" x2="146" y2="75" stroke="#22D3EE" stroke-width="2" opacity="0.75" />
+                    <circle cx="140" cy="75" r="3" :fill="ledColor" class="animate-pulse" />
 
-                    {{-- Rotating CCTV Robot Head + Spotlight Cone --}}
-                    <g :style="`transform: rotate(${effectiveAngle}deg); transform-origin: 102px 76px; transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);`">
-                        {{-- Spotlight Cone --}}
-                        <polygon points="174,76 276,30 276,126"
-                                 fill="url(#ptzBeamGrad)"
-                                 :style="`opacity: ${beamOpacity}; transition: opacity 0.25s ease;`" />
+                    {{-- LEFT EYE --}}
+                    <path d="M16,75 Q78,24 134,75 Q78,126 16,75 Z" fill="#071122" stroke="#22D3EE" stroke-width="2" />
+                    <g clip-path="url(#dualClipLeft)">
+                        <line x1="16" y1="75" x2="134" y2="75" stroke="rgba(34,211,238,0.14)" stroke-width="1" />
+                        <line x1="78" y1="24" x2="78" y2="126" stroke="rgba(34,211,238,0.14)" stroke-width="1" />
+                        <g :style="'transform: translate(' + leftX + 'px, ' + leftY + 'px); transition: transform 0.08s ease-out;'">
+                            <circle cx="78" cy="75" r="26" fill="none" stroke="rgba(34,211,238,0.45)" stroke-width="1.3" stroke-dasharray="6 5" class="dual-ring-cw-l" />
+                            <circle cx="78" cy="75" r="20" fill="url(#dualSentinelIris)" stroke="#67E8F9" stroke-width="1.4" />
+                            <circle cx="78" cy="75" r="14" fill="none" stroke="rgba(16,185,129,0.85)" stroke-width="1.1" stroke-dasharray="3 3" class="dual-ring-ccw-l" />
+                            <circle cx="78" cy="75" r="8.5" fill="#020617" stroke="#34D399" stroke-width="1.1" />
+                            <circle cx="74" cy="70" r="2.8" fill="rgba(255,255,255,0.88)" />
+                            <circle cx="83" cy="80" r="1.3" fill="rgba(103,232,249,0.85)" />
+                        </g>
+                        <rect class="dual-lid dual-lid-l-top" x="12" y="-12" width="126" height="46" fill="#071122" stroke="#22D3EE" stroke-width="1.5" />
+                        <rect class="dual-lid dual-lid-l-bot" x="12" y="116" width="126" height="46" fill="#071122" stroke="#22D3EE" stroke-width="1.5" />
+                    </g>
 
-                        {{-- Camera Main Chassis --}}
-                        <path d="M88,56 L160,56 L176,67 L176,89 L160,97 L88,97 Z"
-                              fill="#0F172A" stroke="#38BDF8" stroke-width="2" />
-
-                        {{-- Top Weather/Sun Shield Hood --}}
-                        <path d="M84,53 L170,53 L182,62 L88,62 Z"
-                              fill="#1E293B" stroke="#22D3EE" stroke-width="1.3" />
-
-                        {{-- Side Cooling Vent & Accent Stripe --}}
-                        <rect x="100" y="72" width="40" height="4.5" rx="2" fill="#0EA5E9" opacity="0.65" />
-                        <line x1="100" y1="83" x2="128" y2="83" stroke="#334155" stroke-width="2" stroke-linecap="round" />
-
-                        {{-- Status LED on Camera Body --}}
-                        <circle cx="152" cy="74" r="4" :fill="ledColor" class="animate-pulse" />
-
-                        {{-- Front Optical Glass Lens --}}
-                        <ellipse cx="174" cy="78" rx="5.5" ry="12" fill="#020617" stroke="#67E8F9" stroke-width="2" />
-                        <ellipse cx="175" cy="74" rx="2" ry="4" fill="#FFFFFF" opacity="0.85" />
+                    {{-- RIGHT EYE --}}
+                    <path d="M146,75 Q202,24 264,75 Q202,126 146,75 Z" fill="#071122" stroke="#22D3EE" stroke-width="2" />
+                    <g clip-path="url(#dualClipRight)">
+                        <line x1="146" y1="75" x2="264" y2="75" stroke="rgba(34,211,238,0.14)" stroke-width="1" />
+                        <line x1="202" y1="24" x2="202" y2="126" stroke="rgba(34,211,238,0.14)" stroke-width="1" />
+                        <g :style="'transform: translate(' + rightX + 'px, ' + rightY + 'px); transition: transform 0.08s ease-out;'">
+                            <circle cx="202" cy="75" r="26" fill="none" stroke="rgba(34,211,238,0.45)" stroke-width="1.3" stroke-dasharray="6 5" class="dual-ring-cw-r" />
+                            <circle cx="202" cy="75" r="20" fill="url(#dualSentinelIris)" stroke="#67E8F9" stroke-width="1.4" />
+                            <circle cx="202" cy="75" r="14" fill="none" stroke="rgba(16,185,129,0.85)" stroke-width="1.1" stroke-dasharray="3 3" class="dual-ring-ccw-r" />
+                            <circle cx="202" cy="75" r="8.5" fill="#020617" stroke="#34D399" stroke-width="1.1" />
+                            <circle cx="198" cy="70" r="2.8" fill="rgba(255,255,255,0.88)" />
+                            <circle cx="207" cy="80" r="1.3" fill="rgba(103,232,249,0.85)" />
+                        </g>
+                        <rect class="dual-lid dual-lid-r-top" x="142" y="-12" width="126" height="46" fill="#071122" stroke="#22D3EE" stroke-width="1.5" />
+                        <rect class="dual-lid dual-lid-r-bot" x="142" y="116" width="126" height="46" fill="#071122" stroke="#22D3EE" stroke-width="1.5" />
                     </g>
                 </svg>
 
@@ -189,7 +354,7 @@
                      x-text="captionText"></div>
             </div>
 
-            {{-- Bottom Live Database Telemetry Cards --}}
+            {{-- Live Database Telemetry --}}
             <div class="grid grid-cols-3 gap-2 relative z-10 text-center">
                 <div class="rounded-xl bg-white/80 dark:bg-slate-900/75 border border-slate-200/90 dark:border-slate-800 p-2.5">
                     <div class="text-[10px] font-mono uppercase text-slate-500 dark:text-slate-400">KAMERA</div>
@@ -202,14 +367,14 @@
                 <div class="rounded-xl bg-white/80 dark:bg-slate-900/75 border border-slate-200/90 dark:border-slate-800 p-2.5">
                     <div class="text-[10px] font-mono uppercase text-slate-500 dark:text-slate-400">PRIVASI</div>
                     <div class="text-sm font-bold font-mono"
-                         :class="passFocused && !showPassword ? 'text-rose-500 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'"
-                         x-text="passFocused && !showPassword ? 'TERKUNCI' : 'AKTIF'"></div>
+                         :class="passFocused && !showPassword ? 'text-rose-500 dark:text-rose-400' : (passFocused && showPassword ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400')"
+                         x-text="passFocused && !showPassword ? 'TERKUNCI' : (passFocused && showPassword ? 'MENGINTIP' : 'AKTIF')"></div>
                 </div>
             </div>
         </div>
 
         {{-- Right Column: Login Form --}}
-        <div class="lg:col-span-6 p-6 sm:p-8 flex flex-col justify-center bg-white/85 dark:bg-[#0B1426]/95">
+        <div class="lg:col-span-6 p-6 sm:p-8 flex flex-col justify-center bg-white/85 dark:bg-[#0B1426]/85">
             <div class="flex items-center justify-between mb-5">
                 <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded bg-rose-500/10 border border-rose-500/30 text-rose-600 dark:text-rose-400 font-mono text-[11px] font-semibold tracking-wider">
                     <span class="w-2 h-2 rounded-full bg-rose-500 animate-pulse"></span>
@@ -250,7 +415,7 @@
                            required
                            autofocus
                            autocomplete="username"
-                           @focus="userFocused = true; passFocused = false"
+                           @focus="focusUser()"
                            @blur="userFocused = false"
                            placeholder="zey / admin@cctv-command.local"
                            class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white/90 dark:bg-slate-950/80 px-3.5 py-2.5 text-sm font-mono text-slate-900 dark:text-white placeholder-slate-400 focus:border-cyan-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/20 transition-all">
@@ -306,7 +471,7 @@
         </div>
     </div>
 
-    <p class="mt-6 text-[11px] font-mono text-slate-500 dark:text-slate-500">
+    <p class="relative z-10 mt-6 text-[11px] font-mono text-slate-500 dark:text-slate-400">
         PROTECTED BY CSRF + BCRYPT + AUTH MIDDLEWARE
     </p>
 </div>
