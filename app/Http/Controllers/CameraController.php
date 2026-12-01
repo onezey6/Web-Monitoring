@@ -69,6 +69,7 @@ class CameraController extends Controller
             'nextCode' => $this->cameraCodeService->previewNextCode(),
             'go2rtcBaseUrl' => config('cctv.go2rtc_base_url'),
             'lastSync' => $this->syncService->getLastSummary(),
+            'isAdmin' => $request->user()->isAdmin(),
         ]);
     }
 
@@ -269,6 +270,28 @@ class CameraController extends Controller
                 'note' => $inc->note,
                 'operator' => $inc->user?->name ?? 'Admin',
                 'captured_at' => $inc->captured_at?->format('d/m/Y H:i:s'),
+            ]);
+
+        return response()->json(['incidents' => $logs]);
+    }
+
+    public function recentIncidents(): JsonResponse
+    {
+        $logs = CameraIncident::query()
+            ->with(['camera:id,camera_code,name,region', 'user:id,name'])
+            ->orderByDesc('captured_at')
+            ->orderByDesc('id')
+            ->limit(15)
+            ->get()
+            ->map(fn (CameraIncident $inc): array => [
+                'id' => $inc->id,
+                'severity' => $inc->severity,
+                'note' => $inc->note,
+                'camera_code' => $inc->camera?->camera_code ?? 'CCTV',
+                'camera_name' => $inc->camera?->name ?? 'Kamera',
+                'region' => $inc->camera?->region ?? 'Umum',
+                'operator' => $inc->user?->name ?? 'Operator',
+                'captured_at' => $inc->captured_at?->format('H:i') ?? now()->format('H:i'),
             ]);
 
         return response()->json(['incidents' => $logs]);

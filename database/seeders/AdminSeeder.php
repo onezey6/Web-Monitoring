@@ -27,6 +27,7 @@ class AdminSeeder extends Seeder
             [
                 'name' => $name,
                 'password' => Hash::make($password),
+                'role' => 'admin',
                 'email_verified_at' => now(),
             ]
         );
@@ -49,12 +50,37 @@ class AdminSeeder extends Seeder
                 [
                     'name' => $operatorName,
                     'password' => Hash::make($operatorPassword),
+                    'role' => 'admin',
                     'email_verified_at' => now(),
                 ]
             );
 
             UserPreference::firstOrCreate(
                 ['user_id' => $operator->id],
+                [
+                    'active_theme' => 'dark',
+                    'default_grid' => '4x4',
+                ]
+            );
+        }
+
+        $viewerName = config('cctv.viewer.name');
+        $viewerEmail = config('cctv.viewer.email');
+        $viewerPassword = config('cctv.viewer.password');
+
+        if (! empty($viewerName) && ! empty($viewerEmail) && ! empty($viewerPassword)) {
+            $viewer = User::updateOrCreate(
+                ['email' => $viewerEmail],
+                [
+                    'name' => $viewerName,
+                    'password' => Hash::make($viewerPassword),
+                    'role' => 'viewer',
+                    'email_verified_at' => now(),
+                ]
+            );
+
+            UserPreference::firstOrCreate(
+                ['user_id' => $viewer->id],
                 [
                     'active_theme' => 'dark',
                     'default_grid' => '4x4',

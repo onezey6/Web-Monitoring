@@ -13,6 +13,12 @@ return [
         'password' => env('OPERATOR_PASSWORD'),
     ],
 
+    'viewer' => [
+        'name' => env('VIEWER_NAME', 'viewer'),
+        'email' => env('VIEWER_EMAIL', 'viewer@cctv-command.local'),
+        'password' => env('VIEWER_PASSWORD', 'viewer123'),
+    ],
+
     'go2rtc_base_url' => rtrim((string) env('GO2RTC_BASE_URL', 'http://localhost:1984'), '/'),
 
     'sync' => [

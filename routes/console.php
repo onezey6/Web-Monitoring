@@ -11,3 +11,7 @@ Artisan::command('inspire', function (): void {
 Schedule::command('cctv:check-health --limit=50')
     ->everyFifteenMinutes()
     ->withoutOverlapping();
+
+Schedule::command('cctv:check-health --priority')
+    ->everyThirtyMinutes()
+    ->withoutOverlapping();
