@@ -1,7 +1,7 @@
 <template x-for="(cam, camIdx) in cameras" :key="cam.id">
     <article
-        x-data="cameraPlayer(cam)"
-        x-init="initPlayer()"
+        x-data="cameraPlayer(cam, camIdx)"
+        x-init="initPlayer(true)"
         class="hud-card hud-bracket hud-glow border overflow-hidden flex flex-col transition-all duration-200"
         :class="[
             commandMode ? 'h-full min-h-0 rounded-2xl ring-1 ring-inset ring-white/10' : 'rounded-xl shadow-lg',

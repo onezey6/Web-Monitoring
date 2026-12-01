@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Camera;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -22,9 +23,21 @@ class StreamProxyService
             throw new RuntimeException('URL target ditolak oleh kebijakan anti-SSRF proxy.');
         }
 
-        $timeout = (int) config('cctv.proxy.timeout', 15);
+        $playlistCacheKey = 'cctv:m3u8:'.$camera->id.':'.md5($targetUrl);
+        if (($requestedUrl === null || str_contains(strtolower($targetUrl), '.m3u8')) && Cache::has($playlistCacheKey)) {
+            $cachedM3u8 = (string) Cache::get($playlistCacheKey);
 
-        $upstream = Http::connectTimeout(4)
+            return response($cachedM3u8, 200, [
+                'Content-Type' => 'application/vnd.apple.mpegurl',
+                'Cache-Control' => 'no-cache, no-store, must-revalidate',
+                'Access-Control-Allow-Origin' => '*',
+                'Access-Control-Allow-Methods' => 'GET, OPTIONS',
+            ]);
+        }
+
+        $timeout = max((int) config('cctv.proxy.timeout', 15), 20);
+
+        $upstream = Http::connectTimeout(6)
             ->timeout($timeout)
             ->withHeaders(self::upstreamHeadersFor($targetUrl))
             ->withOptions(['stream' => true, 'verify' => false])
@@ -42,6 +55,7 @@ class StreamProxyService
         if ($isPlaylist) {
             $body = $upstream->body();
             $rewritten = $this->rewriteM3u8Playlist($body, $targetUrl, $camera);
+            Cache::put($playlistCacheKey, $rewritten, 2);
 
             return response($rewritten, 200, [
                 'Content-Type' => 'application/vnd.apple.mpegurl',
@@ -51,34 +65,27 @@ class StreamProxyService
             ]);
         }
 
-        if (! str_contains(strtolower($contentType), 'multipart/x-mixed-replace')) {
-            $body = $upstream->body();
-
-            return response($body, 200, [
-                'Content-Type' => $contentType,
-                'Content-Length' => (string) strlen($body),
-                'Cache-Control' => 'no-cache',
-                'Access-Control-Allow-Origin' => '*',
-                'Access-Control-Allow-Methods' => 'GET, OPTIONS',
-            ]);
-        }
-
         $psrBody = $upstream->toPsrResponse()->getBody();
+        $headers = [
+            'Content-Type' => $contentType,
+            'Cache-Control' => 'no-cache',
+            'Access-Control-Allow-Origin' => '*',
+            'Access-Control-Allow-Methods' => 'GET, OPTIONS',
+        ];
+        $contentLength = $upstream->header('Content-Length');
+        if ($contentLength !== '' && ! str_contains(strtolower($contentType), 'multipart/x-mixed-replace')) {
+            $headers['Content-Length'] = $contentLength;
+        }
 
         return response()->stream(function () use ($psrBody): void {
             while (! $psrBody->eof()) {
-                echo $psrBody->read(8192);
+                echo $psrBody->read(16384);
                 if (ob_get_level() > 0) {
                     ob_flush();
                 }
                 flush();
             }
-        }, 200, [
-            'Content-Type' => $contentType,
-            'Cache-Control' => 'no-cache',
-            'Access-Control-Allow-Origin' => '*',
-            'Access-Control-Allow-Methods' => 'GET, OPTIONS',
-        ]);
+        }, 200, $headers);
     }
 
     /**
@@ -96,6 +103,9 @@ class StreamProxyService
         if (str_contains($host, 'cctvnusantara.com') || str_contains($host, '99apps.id')) {
             $headers['Referer'] = 'https://cctvnusantara.com/';
             $headers['Origin'] = 'https://cctvnusantara.com';
+            $headers['User-Agent'] = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+        } elseif (str_contains($host, 'balitower.co.id')) {
+            $headers['Referer'] = (string) (preg_replace('#/[^/]+$#', '/embed.html', $url) ?: $url);
             $headers['User-Agent'] = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
         }
 

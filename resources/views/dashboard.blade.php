@@ -2686,15 +2686,19 @@ function createHlsPlayer(video, url, lowLatency, onFatalError) {
     if (window.Hls && Hls.isSupported()) {
         const hls = new Hls({
             enableWorker: true,
-            lowLatencyMode: Boolean(lowLatency),
+            lowLatencyMode: false,
             capLevelToPlayerSize: true,
-            liveSyncDurationCount: 3,
-            liveMaxLatencyDurationCount: 6,
+            startFragPrefetch: true,
+            liveSyncDurationCount: 1,
+            liveMaxLatencyDurationCount: 4,
+            manifestLoadingTimeOut: 20000,
             manifestLoadingMaxRetry: 3,
+            levelLoadingTimeOut: 20000,
+            fragLoadingTimeOut: 22000,
             fragLoadingMaxRetry: 3,
-            maxBufferLength: lowLatency ? 6 : 4,
-            maxMaxBufferLength: lowLatency ? 12 : 8,
-            backBufferLength: 4,
+            maxBufferLength: lowLatency ? 8 : 6,
+            maxMaxBufferLength: lowLatency ? 16 : 12,
+            backBufferLength: 2,
         });
         hls.loadSource(url);
         hls.attachMedia(video);
@@ -2742,11 +2746,13 @@ function captureMediaSnapshot(media, cam) {
     }
 }
 
-function cameraPlayer(cam) {
+function cameraPlayer(cam, slotIndex = 0) {
     return {
         cam,
+        slotIndex: Number(slotIndex) || 0,
         hls: null,
         mjpegTimer: null,
+        mountTimer: null,
         observer: null,
         inViewport: true,
         ecoPaused: window.__cctvEcoMode ? window.__cctvEcoMode() : false,
@@ -2798,9 +2804,9 @@ function cameraPlayer(cam) {
             if (this.stallTimer) clearTimeout(this.stallTimer);
             this.stallTimer = setTimeout(() => {
                 if (this.inViewport && !this.ecoPaused && this.cam.status !== 'Offline' && this.streamState !== 'live') {
-                    this.scheduleReconnect('Stream freeze > 12 detik');
+                    this.scheduleReconnect('Stream lambat merespons (> 25 detik)');
                 }
-            }, 12000);
+            }, 25000);
         },
 
         onVideoStalled() {
@@ -2863,7 +2869,7 @@ function cameraPlayer(cam) {
             this.initPlayer();
         },
 
-        initPlayer() {
+        initPlayer(stagger = false) {
             this.setupObservers();
             this.cleanup();
             if (this.cam.status === 'Offline' || this.ecoPaused) {
@@ -2874,18 +2880,21 @@ function cameraPlayer(cam) {
                 this.streamState = 'loading';
             }
 
-            this.$nextTick(() => {
-                if (this.activeType === 'HLS' || this.activeType === 'RTSP_BRIDGE') {
-                    this.mountHls();
-                } else if (this.activeType === 'MP4') {
-                    const video = this.$refs.videoEl;
-                    if (video) video.src = this.activePlaybackUrl;
-                } else if (this.activeType === 'MJPEG') {
-                    this.mjpegTimer = setInterval(() => {
-                        if (this.inViewport) this.mjpegTick = Date.now();
-                    }, 3500);
-                }
-            });
+            const startDelay = stagger ? Math.min(this.slotIndex * 140, 2200) : 0;
+            this.mountTimer = setTimeout(() => {
+                this.$nextTick(() => {
+                    if (this.activeType === 'HLS' || this.activeType === 'RTSP_BRIDGE') {
+                        this.mountHls();
+                    } else if (this.activeType === 'MP4') {
+                        const video = this.$refs.videoEl;
+                        if (video) video.src = this.activePlaybackUrl;
+                    } else if (this.activeType === 'MJPEG') {
+                        this.mjpegTimer = setInterval(() => {
+                            if (this.inViewport) this.mjpegTick = Date.now();
+                        }, 3500);
+                    }
+                });
+            }, startDelay);
         },
 
         setupObservers() {
@@ -2953,7 +2962,8 @@ function cameraPlayer(cam) {
             this.watchdogTimer = setInterval(() => {
                 const video = this.$refs.videoEl;
                 if (!video || !this.inViewport || this.ecoPaused || this.cam.status === 'Offline') return;
-                if (video.paused && this.streamState === 'live') {
+                if (this.streamState !== 'live') return;
+                if (video.paused) {
                     video.play().catch(() => {});
                 }
                 const cur = Number(video.currentTime || 0);
@@ -3022,6 +3032,7 @@ function cameraPlayer(cam) {
         },
 
         cleanup() {
+            if (this.mountTimer) { clearTimeout(this.mountTimer); this.mountTimer = null; }
             if (this.hls) { this.hls.destroy(); this.hls = null; }
             if (this.mjpegTimer) { clearInterval(this.mjpegTimer); this.mjpegTimer = null; }
             if (this.reconnectTimer) { clearTimeout(this.reconnectTimer); this.reconnectTimer = null; }
