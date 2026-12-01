@@ -78,7 +78,11 @@ class CameraController extends Controller
         $query = $this->buildFilteredQuery($request)->withCount('incidents');
 
         $perPage = min(max((int) $request->integer('per_page', 12), 1), 48);
-        $paginator = $query->orderByDesc('is_pinned')->orderByDesc('id')->paginate($perPage);
+        $paginator = $query
+            ->orderByRaw("CASE WHEN status = 'Online' THEN 0 ELSE 1 END")
+            ->orderByDesc('is_pinned')
+            ->orderByDesc('id')
+            ->paginate($perPage);
 
         $items = $paginator->getCollection()->map(fn (Camera $cam): array => $this->serializeCamera($cam));
 

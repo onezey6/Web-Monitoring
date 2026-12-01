@@ -940,6 +940,7 @@
                         <template x-for="cam in cameras" :key="'film-' + cam.id">
                             <button type="button"
                                     @click.prevent="selectDirectorCam(cam)"
+                                    :style="cam.status === 'Offline' ? 'order: 99;' : 'order: 1;'"
                                     class="text-left rounded-xl p-2.5 border transition-all cursor-pointer flex flex-col justify-between gap-2 min-h-[82px]"
                                     :class="directorCam && directorCam.id === cam.id
                                         ? 'bg-amber-500/15 border-2 border-amber-400 shadow-[0_0_15px_rgba(245,158,11,0.2)]'

@@ -2,6 +2,7 @@
     <article
         x-data="cameraPlayer(cam, camIdx)"
         x-init="initPlayer(true)"
+        :style="cam.status === 'Offline' ? 'order: 99;' : (streamState === 'error' ? 'order: 50;' : 'order: 1;')"
         class="hud-card hud-bracket hud-glow border overflow-hidden flex flex-col transition-all duration-200"
         :class="[
             commandMode ? 'h-full min-h-0 rounded-2xl ring-1 ring-inset ring-white/10' : 'rounded-xl shadow-lg',

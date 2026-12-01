@@ -752,4 +752,47 @@ class CctvCommandCenterTest extends TestCase
 
         $this->artisan('cctv:check-health', ['--priority' => true])->assertSuccessful();
     }
+
+    public function test_offline_cameras_are_sorted_to_the_bottom(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+
+        Camera::create([
+            'camera_code' => 'CAM-OFF-99',
+            'fingerprint' => hash('sha256', 'sort-off'),
+            'name' => 'Kamera Mati Terpin',
+            'normalized_name' => 'kamera mati terpin',
+            'category' => 'Publik',
+            'region' => 'Sekitar DPR MPR',
+            'source_portal' => 'Manual',
+            'stream_type' => 'HLS',
+            'stream_url' => 'https://example.com/off.m3u8',
+            'backup_urls' => [],
+            'location' => 'Senayan',
+            'is_pinned' => true,
+            'status' => 'Offline',
+        ]);
+
+        Camera::create([
+            'camera_code' => 'CAM-ON-01',
+            'fingerprint' => hash('sha256', 'sort-on'),
+            'name' => 'Kamera Aktif Normal',
+            'normalized_name' => 'kamera aktif normal',
+            'category' => 'Publik',
+            'region' => 'Sekitar DPR MPR',
+            'source_portal' => 'Manual',
+            'stream_type' => 'HLS',
+            'stream_url' => 'https://example.com/on.m3u8',
+            'backup_urls' => [],
+            'location' => 'Senayan',
+            'is_pinned' => false,
+            'status' => 'Online',
+        ]);
+
+        $this->actingAs($admin)
+            ->getJson('/api/cameras')
+            ->assertOk()
+            ->assertJsonPath('data.0.camera_code', 'CAM-ON-01')
+            ->assertJsonPath('data.1.camera_code', 'CAM-OFF-99');
+    }
 }
