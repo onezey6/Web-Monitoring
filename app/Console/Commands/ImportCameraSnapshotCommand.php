@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Models\Camera;
 use App\Services\CameraCodeService;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 class ImportCameraSnapshotCommand extends Command
@@ -87,6 +88,7 @@ class ImportCameraSnapshotCommand extends Command
             }
         });
 
+        Cache::forget('cctv:kpi_summary');
         $this->info("Snapshot kamera selesai disinkronkan: {$created} baru, {$updated} diperbarui.");
 
         return self::SUCCESS;
