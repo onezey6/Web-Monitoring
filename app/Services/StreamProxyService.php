@@ -23,11 +23,10 @@ class StreamProxyService
         }
 
         $timeout = (int) config('cctv.proxy.timeout', 15);
-        $userAgent = (string) config('cctv.sync.user_agent');
 
         $upstream = Http::connectTimeout(4)
             ->timeout($timeout)
-            ->withHeaders(['User-Agent' => $userAgent])
+            ->withHeaders(self::upstreamHeadersFor($targetUrl))
             ->withOptions(['stream' => true, 'verify' => false])
             ->get($targetUrl);
 
@@ -80,6 +79,27 @@ class StreamProxyService
             'Access-Control-Allow-Origin' => '*',
             'Access-Control-Allow-Methods' => 'GET, OPTIONS',
         ]);
+    }
+
+    /**
+     * Build upstream request headers, adding required Referer/Origin for anti-scraper portals.
+     *
+     * @return array<string, string>
+     */
+    public static function upstreamHeadersFor(string $url): array
+    {
+        $headers = [
+            'User-Agent' => (string) config('cctv.sync.user_agent'),
+        ];
+
+        $host = strtolower((string) parse_url($url, PHP_URL_HOST));
+        if (str_contains($host, 'cctvnusantara.com') || str_contains($host, '99apps.id')) {
+            $headers['Referer'] = 'https://cctvnusantara.com/';
+            $headers['Origin'] = 'https://cctvnusantara.com';
+            $headers['User-Agent'] = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+        }
+
+        return $headers;
     }
 
     /**

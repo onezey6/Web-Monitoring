@@ -22,7 +22,6 @@ class CameraHealthService
             return ['checked' => 0, 'online' => 0, 'offline' => 0];
         }
 
-        $userAgent = (string) config('cctv.sync.user_agent');
         $probeTargets = $cameras->filter(
             fn (Camera $c): bool => str_starts_with(strtolower($c->resolved_stream_url), 'http')
         )->values();
@@ -32,7 +31,7 @@ class CameraHealthService
                 fn (Camera $cam) => $pool->as((string) $cam->id)
                     ->connectTimeout(3)
                     ->timeout(5)
-                    ->withHeaders(['User-Agent' => $userAgent])
+                    ->withHeaders(StreamProxyService::upstreamHeadersFor($cam->resolved_stream_url))
                     ->withOptions(['verify' => false])
                     ->get($cam->resolved_stream_url)
             )->all())
