@@ -3,6 +3,20 @@
 @section('title', 'CCTV Command Center // Tactical HUD')
 
 @section('content')
+<style>
+    @keyframes kioskMarquee {
+        0% { transform: translateX(0%); }
+        100% { transform: translateX(-50%); }
+    }
+    .kiosk-ticker-track {
+        display: inline-flex;
+        white-space: nowrap;
+        animation: kioskMarquee 34s linear infinite;
+    }
+    .kiosk-ticker-track:hover {
+        animation-play-state: paused;
+    }
+</style>
 <div x-data="commandCenter({
         baseUrl: '{{ url('/') }}',
         initialTheme: '{{ $preference->active_theme }}',
@@ -11,6 +25,7 @@
         go2rtcBaseUrl: '{{ $go2rtcBaseUrl }}',
         initialSync: @js($lastSync),
         initialPresets: @js($preference->custom_presets ?? []),
+        isAdmin: @js($isAdmin ?? true),
      })"
      x-init="init()"
      @keydown.window="handleGlobalKeydown($event)"
@@ -18,8 +33,32 @@
      class="flex flex-col"
      :class="commandMode ? 'h-screen overflow-hidden' : 'min-h-screen'">
 
+    {{-- TV WALL 24H KIOSK MINIMAL FLOATING TOP BAR --}}
+    <div x-show="commandMode && kioskMode" x-cloak
+         class="shrink-0 mx-2 mt-2 rounded-xl hud-glass border border-emerald-400/40 px-4 py-1.5 flex items-center justify-between gap-3 z-40 shadow-[0_0_24px_rgba(16,185,129,0.18)]">
+        <div class="flex items-center gap-2.5 font-mono text-xs">
+            <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 font-bold tracking-wider">
+                <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+                TV WALL 24H
+            </span>
+            <span class="text-cyan-300 font-bold" x-text="filters.region !== 'ALL' ? filters.region : (filters.category !== 'Semua' ? filters.category : 'SEMUA SEKTOR')"></span>
+            <span class="hidden sm:inline text-slate-400" x-text="'· ' + (kpi.online || 0) + ' / ' + (kpi.total_unique || 0) + ' ONLINE'"></span>
+        </div>
+        <div class="flex items-center gap-3 font-mono">
+            <span class="text-sm sm:text-base font-extrabold text-white tracking-wider" x-text="liveClock"></span>
+            <button type="button" @click.prevent="togglePatrol()"
+                    class="px-2 py-1 rounded border text-[10px] font-bold transition-colors"
+                    :class="patrolEnabled ? 'bg-amber-500/25 border-amber-400 text-amber-300' : 'border-slate-700 text-slate-300 hover:border-amber-400'"
+                    x-text="patrolEnabled ? ('PATROL ' + patrolCountdown + 's') : 'AUTO-PATROL'"></button>
+            <button type="button" @click.prevent="exitCommandMode()"
+                    class="px-2.5 py-1 rounded bg-rose-500/20 hover:bg-rose-500/35 border border-rose-500/50 text-rose-200 text-[10px] font-semibold">
+                Keluar (Esc)
+            </button>
+        </div>
+    </div>
+
     {{-- EXECUTIVE GAUGES COMMAND BAR (ONLY VISIBLE IN COMMAND CENTER MODE) --}}
-    <div x-show="commandMode" x-cloak
+    <div x-show="commandMode && !kioskMode" x-cloak
          class="shrink-0 mx-2 mt-2 grid grid-cols-2 lg:grid-cols-4 gap-2 z-40">
         {{-- Gauge 1: Total Jaringan & Active Wall --}}
         <div class="rounded-xl hud-glass border border-cyan-400/35 px-3 py-2 shadow-[0_0_20px_rgba(6,182,212,0.14)]">
@@ -135,7 +174,12 @@
 
             {{-- Desktop Quick Actions --}}
             <div class="hidden md:flex items-center gap-2">
-                <button type="button"
+                <span x-show="!isAdmin" x-cloak
+                      class="px-2.5 py-1 rounded-md bg-slate-800 border border-slate-700 text-slate-300 font-mono text-[10px] uppercase tracking-wider">
+                    MODE VIEWER
+                </span>
+
+                <button x-show="isAdmin" type="button"
                         @click.prevent="openCreateModal()"
                         class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-cyan-600 hover:bg-cyan-500 dark:bg-cyan-500 dark:hover:bg-cyan-400 text-white dark:text-slate-950 font-semibold text-xs transition-all">
                     <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -144,7 +188,7 @@
                     Tambah Kamera
                 </button>
 
-                <button type="button"
+                <button x-show="isAdmin" type="button"
                         @click.prevent="syncSources()"
                         :disabled="syncing"
                         class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-cyan-500/40 text-cyan-700 dark:text-hudcyan hover:bg-cyan-500/10 font-mono text-xs transition-all disabled:opacity-50">
@@ -154,10 +198,17 @@
                     <span x-text="syncing ? 'Sinkronisasi...' : 'Sinkronkan Sumber'"></span>
                 </button>
 
-                <button type="button"
+                <button x-show="isAdmin" type="button"
                         @click.prevent="bulkModalOpen = true"
                         class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-cyan-500 text-xs font-medium transition-all">
                     Import Cepat
+                </button>
+
+                <button x-show="isAdmin" type="button"
+                        @click.prevent="openUsersModal()"
+                        title="Kelola Akun Admin & Viewer"
+                        class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-indigo-500/50 bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-700 dark:text-indigo-300 font-mono font-semibold text-xs transition-all">
+                    <span>Kelola Akun</span>
                 </button>
 
                 <a href="{{ route('api.incidents.export') }}"
@@ -177,6 +228,13 @@
                         <path stroke-linecap="round" stroke-linejoin="round" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
                     </svg>
                     <span>Command Center</span>
+                </button>
+
+                <button type="button"
+                        @click.prevent="enterKioskMode()"
+                        title="Mode TV Wall / Kiosk 24 Jam + Running Text (?mode=kiosk)"
+                        class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-cyan-600/90 hover:bg-cyan-500 text-white font-mono font-semibold text-xs transition-all shadow">
+                    <span>TV Wall 24H</span>
                 </button>
 
                 <button type="button"
@@ -248,7 +306,15 @@
                     class="w-full text-left px-3 py-2 rounded-lg bg-emerald-600/20 border border-emerald-500/50 text-emerald-400 text-xs font-mono font-semibold">
                 Mode Command Center (Fullscreen)
             </button>
-            <button type="button" @click.prevent="syncSources(); mobileDrawerOpen = false" :disabled="syncing"
+            <button type="button" @click.prevent="enterKioskMode(); mobileDrawerOpen = false"
+                    class="w-full text-left px-3 py-2 rounded-lg bg-cyan-600/20 border border-cyan-500/50 text-cyan-300 text-xs font-mono font-semibold">
+                Mode TV Wall 24 Jam (Running Text)
+            </button>
+            <button x-show="isAdmin" type="button" @click.prevent="openUsersModal(); mobileDrawerOpen = false"
+                    class="w-full text-left px-3 py-2 rounded-lg border border-indigo-500/40 text-indigo-400 text-xs font-mono">
+                Kelola Akun (Admin & Viewer)
+            </button>
+            <button x-show="isAdmin" type="button" @click.prevent="syncSources(); mobileDrawerOpen = false" :disabled="syncing"
                     class="w-full text-left px-3 py-2 rounded-lg border border-cyan-500/40 text-cyan-700 dark:text-hudcyan text-xs font-mono">
                 Sinkronkan Sumber CCTV
             </button>
@@ -256,7 +322,7 @@
                     class="w-full text-left px-3 py-2 rounded-lg border border-emerald-500/40 text-emerald-500 text-xs font-mono">
                 Cek Kesehatan Stream
             </button>
-            <button type="button" @click.prevent="bulkModalOpen = true; mobileDrawerOpen = false"
+            <button x-show="isAdmin" type="button" @click.prevent="bulkModalOpen = true; mobileDrawerOpen = false"
                     class="w-full text-left px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-xs">
                 Import Cepat JSON / Bulk URL
             </button>
@@ -699,12 +765,17 @@
                                         class="px-2.5 py-1 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 transition-colors cursor-pointer">
                                     Snapshot
                                 </button>
+                                <button type="button" @click.prevent="recordDirectorClip()"
+                                        class="px-2.5 py-1 rounded-md border transition-colors cursor-pointer font-semibold"
+                                        :class="clipRecording ? 'bg-rose-600 border-rose-400 text-white animate-pulse' : 'bg-rose-500/15 hover:bg-rose-500/25 border-rose-500/40 text-rose-300'">
+                                    <span x-text="clipRecording ? ('● REC ' + clipSecondsLeft + 's') : '● Rekam 15s'"></span>
+                                </button>
                                 <button type="button" @click.prevent="toggleDirectorProxy()"
                                         class="px-2.5 py-1 rounded-md border transition-colors cursor-pointer"
                                         :class="directorProxyForced ? 'bg-amber-500/20 border-amber-400 text-amber-300 font-semibold' : 'bg-slate-800 border-slate-700 text-slate-200 hover:border-amber-400'">
                                     <span x-text="directorProxyForced ? 'Proxy: ON' : 'Paksa Proxy'"></span>
                                 </button>
-                                <button type="button" @click.prevent="togglePinCamera(directorCam)"
+                                <button x-show="isAdmin" type="button" @click.prevent="togglePinCamera(directorCam)"
                                         class="px-2.5 py-1 rounded-md border transition-colors cursor-pointer"
                                         :class="directorCam && directorCam.is_pinned ? 'bg-amber-500 text-slate-950 border-amber-400 font-bold' : 'bg-slate-800 border-slate-700 text-slate-200 hover:border-amber-400'">
                                     <span x-text="directorCam && directorCam.is_pinned ? 'Favorit ★' : 'Pin Favorit'"></span>
@@ -1137,8 +1208,22 @@
                     </div>
                 </template>
 
+                {{-- TV WALL 24H RUNNING TEXT INCIDENT TICKER --}}
+                <div x-show="commandMode && kioskMode" x-cloak
+                     class="shrink-0 mt-2 rounded-xl bg-slate-950/95 border border-emerald-500/35 px-3 py-1.5 flex items-center gap-3 overflow-hidden font-mono text-xs">
+                    <span class="shrink-0 px-2 py-0.5 rounded bg-rose-600 text-white font-extrabold text-[10px] tracking-widest uppercase">
+                        INFO INSIDEN
+                    </span>
+                    <div class="flex-1 overflow-hidden relative">
+                        <div class="kiosk-ticker-track gap-12 text-slate-200">
+                            <span x-text="kioskTickerText()"></span>
+                            <span x-text="kioskTickerText()"></span>
+                        </div>
+                    </div>
+                </div>
+
                 {{-- Command Center Bottom Quick Sector Switcher Bar (Opsi C) --}}
-                <div x-show="commandMode" x-cloak
+                <div x-show="commandMode && !kioskMode" x-cloak
                      class="shrink-0 mt-2 rounded-xl hud-glass border border-cyan-500/30 px-3 py-1.5 flex items-center gap-1.5 overflow-x-auto">
                     <span class="font-mono text-[10px] font-bold text-cyan-300 shrink-0 mr-1 tracking-wider">PINDAH SEKTOR:</span>
                     <template x-for="sec in ['ALL', 'Sekitar Monas', 'Sekitar DPR MPR', 'Thamrin', 'Kota Bandung', 'DKI Jakarta', 'Kota Depok', 'Kota Malang', 'Batam', 'Surabaya', 'Bali']" :key="'cmd-' + sec">
@@ -1503,6 +1588,66 @@
         </div>
     </div>
 
+    {{-- KELOLA AKUN MODAL (ADMIN ONLY) --}}
+    <div x-show="usersModalOpen" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm">
+        <div class="w-full max-w-lg hud-glass hud-bracket border border-indigo-500/40 rounded-xl p-5 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+                <div>
+                    <h3 class="text-sm font-bold text-slate-900 dark:text-white">Kelola Akun & Hak Akses</h3>
+                    <p class="text-[11px] text-slate-500 dark:text-slate-400 font-mono">Admin (kontrol penuh) · Viewer (hanya pantau)</p>
+                </div>
+                <button type="button" @click="usersModalOpen = false" class="text-slate-400 hover:text-white text-sm font-mono">✕</button>
+            </div>
+
+            <form @submit.prevent="createUserAccount()" class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 bg-slate-100/70 dark:bg-slate-900/70 p-3 rounded-xl border border-slate-200 dark:border-slate-800">
+                <div class="sm:col-span-4">
+                    <label class="block text-[10px] font-mono uppercase text-slate-500 mb-1">Username</label>
+                    <input type="text" x-model="userForm.name" required maxlength="80" placeholder="operator2"
+                           class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs font-mono">
+                </div>
+                <div class="sm:col-span-4">
+                    <label class="block text-[10px] font-mono uppercase text-slate-500 mb-1">Password</label>
+                    <input type="text" x-model="userForm.password" required minlength="4" maxlength="100" placeholder="min 4 karakter"
+                           class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs font-mono">
+                </div>
+                <div class="sm:col-span-4">
+                    <label class="block text-[10px] font-mono uppercase text-slate-500 mb-1">Role</label>
+                    <select x-model="userForm.role"
+                            class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs font-mono">
+                        <option value="viewer">Viewer (Pantau)</option>
+                        <option value="admin">Admin (Penuh)</option>
+                    </select>
+                </div>
+                <div class="sm:col-span-12 flex justify-end">
+                    <button type="submit" :disabled="userSaving"
+                            class="px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-mono font-semibold disabled:opacity-50">
+                        <span x-text="userSaving ? 'Menyimpan...' : '+ Tambah Akun'"></span>
+                    </button>
+                </div>
+            </form>
+
+            <div class="space-y-2 max-h-60 overflow-y-auto">
+                <template x-for="u in usersList" :key="u.id">
+                    <div class="flex items-center justify-between gap-2 rounded-lg border border-slate-200 dark:border-slate-800 px-3 py-2 text-xs font-mono">
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-2">
+                                <span class="font-bold text-slate-900 dark:text-white truncate" x-text="u.name"></span>
+                                <span class="px-1.5 py-0.5 rounded text-[10px] uppercase font-bold"
+                                      :class="u.role === 'admin' ? 'bg-cyan-500/20 text-cyan-400 border border-cyan-500/40' : 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/40'"
+                                      x-text="u.role"></span>
+                            </div>
+                            <div class="text-[10px] text-slate-400 truncate" x-text="u.email"></div>
+                        </div>
+                        <button type="button" @click.prevent="deleteUserAccount(u)"
+                                class="px-2 py-1 rounded border border-rose-500/40 text-rose-400 hover:bg-rose-500/15 text-[10px]">
+                            Hapus
+                        </button>
+                    </div>
+                </template>
+            </div>
+        </div>
+    </div>
+
     {{-- CUSTOM CONFIRM DELETE MODAL --}}
     <div x-show="deleteTarget !== null" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm">
         <div class="w-full max-w-sm hud-glass hud-bracket border border-rose-500/40 rounded-xl p-5 shadow-2xl space-y-4">
@@ -1539,8 +1684,20 @@ function commandCenter(config) {
         customPerPage: ['8', '12', '16'].includes(localStorage.getItem('cctv_per_page')) ? localStorage.getItem('cctv_per_page') : '16',
         railExpanded: localStorage.getItem('cctv_rail') !== 'false',
         ecoMode: localStorage.getItem('cctv_eco') === 'true',
+        isAdmin: Boolean(config.isAdmin),
         commandMode: false,
+        kioskMode: false,
         enteredFullscreenForCommand: false,
+        recentIncidents: [],
+        kioskTickerTimer: null,
+        clipRecorder: null,
+        clipRecording: false,
+        clipSecondsLeft: 15,
+        clipTimer: null,
+        usersModalOpen: false,
+        usersList: [],
+        userSaving: false,
+        userForm: { name: '', password: '', role: 'viewer' },
         viewMode: 'director',
         directorCam: null,
         directorHls: null,
@@ -1630,7 +1787,18 @@ function commandCenter(config) {
             if (urlMode === 'command') {
                 this.commandMode = true;
                 this.viewMode = 'grid';
+            } else if (urlMode === 'kiosk') {
+                this.commandMode = true;
+                this.kioskMode = true;
+                this.viewMode = 'grid';
+                this.startKioskTicker();
             }
+            window.addEventListener('online', () => {
+                if (this.kioskMode || this.commandMode) {
+                    this.fetchCameras(this.meta.current_page || 1);
+                    this.refreshAllStreams(true);
+                }
+            });
             this.startStreamRefreshTimer();
             this.fetchCameras(1);
         },
@@ -1677,8 +1845,9 @@ function commandCenter(config) {
             this.cleanupFocusPlayer();
             this.cleanupDirectorPlayer();
             this.viewMode = 'grid';
+            this.kioskMode = false;
             this.commandMode = true;
-            this.syncCommandUrl(true);
+            this.syncCommandUrl('command');
             if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
                 this.enteredFullscreenForCommand = true;
                 document.documentElement.requestFullscreen().catch(() => {
@@ -1687,9 +1856,59 @@ function commandCenter(config) {
             }
         },
 
+        enterKioskMode() {
+            this.cleanupFocusPlayer();
+            this.cleanupDirectorPlayer();
+            this.viewMode = 'grid';
+            this.commandMode = true;
+            this.kioskMode = true;
+            this.syncCommandUrl('kiosk');
+            this.startKioskTicker();
+            if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+                this.enteredFullscreenForCommand = true;
+                document.documentElement.requestFullscreen().catch(() => {
+                    this.enteredFullscreenForCommand = false;
+                });
+            }
+        },
+
+        startKioskTicker() {
+            this.fetchRecentIncidents();
+            if (this.kioskTickerTimer) clearInterval(this.kioskTickerTimer);
+            this.kioskTickerTimer = setInterval(() => {
+                if (this.kioskMode) this.fetchRecentIncidents();
+            }, 60000);
+        },
+
+        async fetchRecentIncidents() {
+            try {
+                const res = await fetch(`${this.baseUrl}/api/incidents/recent`, {
+                    headers: { 'Accept': 'application/json' },
+                });
+                if (!res.ok) return;
+                const json = await res.json();
+                this.recentIncidents = Array.isArray(json.incidents) ? json.incidents : [];
+            } catch (_) {}
+        },
+
+        kioskTickerText() {
+            if (!this.recentIncidents || this.recentIncidents.length === 0) {
+                return `● SISTEM PANTAUAN CCTV AKTIF 24 JAM · ${this.kpi.online || 0} KAMERA ONLINE DARI ${this.kpi.total_unique || 0} TITIK · TIDAK ADA INSIDEN KRITIS TERCATAT · AUTO-RECOVERY AKTIF`;
+            }
+            return this.recentIncidents.map(inc => {
+                const tag = (inc.severity || 'info').toUpperCase();
+                return `[${inc.captured_at} · ${tag}] ${inc.camera_name} (${inc.region}): ${inc.note}`;
+            }).join('   ///   ');
+        },
+
         exitCommandMode() {
             this.commandMode = false;
-            this.syncCommandUrl(false);
+            this.kioskMode = false;
+            if (this.kioskTickerTimer) {
+                clearInterval(this.kioskTickerTimer);
+                this.kioskTickerTimer = null;
+            }
+            this.syncCommandUrl(null);
             if (document.fullscreenElement && this.enteredFullscreenForCommand) {
                 this.enteredFullscreenForCommand = false;
                 document.exitFullscreen?.().catch(() => {});
@@ -1701,15 +1920,16 @@ function commandCenter(config) {
                 this.enteredFullscreenForCommand = false;
                 if (this.commandMode) {
                     this.commandMode = false;
-                    this.syncCommandUrl(false);
+                    this.kioskMode = false;
+                    this.syncCommandUrl(null);
                 }
             }
         },
 
-        syncCommandUrl(active) {
+        syncCommandUrl(modeName) {
             try {
                 const url = new URL(window.location.href);
-                if (active) url.searchParams.set('mode', 'command');
+                if (modeName) url.searchParams.set('mode', modeName);
                 else url.searchParams.delete('mode');
                 window.history.replaceState({}, '', url.toString());
             } catch (_) {}
@@ -2166,6 +2386,128 @@ function commandCenter(config) {
                 this.showToast('Snapshot PNG berhasil diunduh.');
             } catch (e) {
                 this.showToast('Gagal mengambil snapshot (dibatasi CORS stream). Aktifkan Paksa Proxy terlebih dahulu.', 'error');
+            }
+        },
+
+        recordDirectorClip() {
+            if (this.clipRecording) {
+                this.stopDirectorClip();
+                return;
+            }
+            const video = document.getElementById('director-video');
+            if (!video || !video.videoWidth) {
+                this.showToast('Rekam klip hanya tersedia saat stream video HLS/MP4 sedang aktif.', 'error');
+                return;
+            }
+            const streamFn = video.captureStream || video.mozCaptureStream;
+            if (typeof streamFn !== 'function' || typeof MediaRecorder === 'undefined') {
+                this.showToast('Browser ini belum mendukung perekaman klip langsung.', 'error');
+                return;
+            }
+            try {
+                const stream = streamFn.call(video);
+                const mimeTypes = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
+                const mimeType = mimeTypes.find(t => MediaRecorder.isTypeSupported(t)) || '';
+                const chunks = [];
+                const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+
+                recorder.ondataavailable = (e) => {
+                    if (e.data && e.data.size > 0) chunks.push(e.data);
+                };
+                recorder.onstop = () => {
+                    this.clipRecording = false;
+                    if (this.clipTimer) { clearInterval(this.clipTimer); this.clipTimer = null; }
+                    if (chunks.length === 0) return;
+                    const blob = new Blob(chunks, { type: mimeType || 'video/webm' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    const code = (this.directorCam && this.directorCam.camera_code) ? this.directorCam.camera_code : 'cctv';
+                    a.href = url;
+                    a.download = `${code}-clip-${Date.now()}.webm`;
+                    a.click();
+                    setTimeout(() => URL.revokeObjectURL(url), 5000);
+                    this.showToast(`Klip video ${code} berhasil diunduh (.webm).`);
+                };
+
+                recorder.start(500);
+                this.clipRecorder = recorder;
+                this.clipRecording = true;
+                this.clipSecondsLeft = 15;
+                this.showToast('Merekam klip 15 detik... (Klik tombol lagi untuk berhenti lebih awal)');
+
+                if (this.clipTimer) clearInterval(this.clipTimer);
+                this.clipTimer = setInterval(() => {
+                    this.clipSecondsLeft--;
+                    if (this.clipSecondsLeft <= 0) {
+                        this.stopDirectorClip();
+                    }
+                }, 1000);
+            } catch (_) {
+                this.showToast('Gagal merekam klip. Aktifkan Paksa Proxy pada kamera ini lalu coba lagi.', 'error');
+            }
+        },
+
+        stopDirectorClip() {
+            if (this.clipTimer) { clearInterval(this.clipTimer); this.clipTimer = null; }
+            if (this.clipRecorder && this.clipRecorder.state !== 'inactive') {
+                try { this.clipRecorder.stop(); } catch (_) {}
+            }
+            this.clipRecording = false;
+        },
+
+        async openUsersModal() {
+            if (!this.isAdmin) return;
+            this.usersModalOpen = true;
+            try {
+                const res = await fetch(`${this.baseUrl}/api/users`, {
+                    headers: { 'Accept': 'application/json' },
+                });
+                const json = await res.json();
+                if (res.ok) this.usersList = json.users || [];
+            } catch (_) {}
+        },
+
+        async createUserAccount() {
+            if (!this.isAdmin || this.userSaving) return;
+            this.userSaving = true;
+            try {
+                const res = await fetch(`${this.baseUrl}/api/users`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': this.csrfToken(),
+                    },
+                    body: JSON.stringify(this.userForm),
+                });
+                const json = await res.json();
+                if (!res.ok) throw new Error(json.message || 'Gagal menambah akun');
+                this.usersList.push(json.user);
+                this.userForm = { name: '', password: '', role: 'viewer' };
+                this.showToast(json.message);
+            } catch (e) {
+                this.showToast(e.message, 'error');
+            } finally {
+                this.userSaving = false;
+            }
+        },
+
+        async deleteUserAccount(u) {
+            if (!this.isAdmin || !u) return;
+            try {
+                const res = await fetch(`${this.baseUrl}/api/users/${u.id}`, {
+                    method: 'DELETE',
+                    headers: {
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': this.csrfToken(),
+                    },
+                });
+                const json = await res.json();
+                if (!res.ok) throw new Error(json.message || 'Gagal menghapus akun');
+                this.usersList = this.usersList.filter(item => item.id !== u.id);
+                this.showToast(json.message);
+            } catch (e) {
+                this.showToast(e.message, 'error');
             }
         },
 
