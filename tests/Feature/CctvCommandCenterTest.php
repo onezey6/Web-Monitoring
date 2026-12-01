@@ -672,4 +672,84 @@ class CctvCommandCenterTest extends TestCase
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.camera_code', 'DPR-TEST-01');
     }
+
+    public function test_viewer_role_cannot_mutate_cameras_or_manage_users_while_admin_can(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $viewer = User::factory()->create(['role' => 'viewer', 'name' => 'viewer1']);
+
+        $cam = Camera::create([
+            'camera_code' => 'CAM-RBAC-01',
+            'fingerprint' => hash('sha256', 'rbac-1'),
+            'name' => 'Monas RBAC Cam',
+            'normalized_name' => 'monas rbac cam',
+            'category' => 'Publik',
+            'region' => 'Sekitar Monas',
+            'source_portal' => 'Manual',
+            'stream_type' => 'HLS',
+            'stream_url' => 'https://example.com/rbac.m3u8',
+            'backup_urls' => [],
+            'location' => 'Monas',
+            'status' => 'Online',
+        ]);
+
+        // Viewer can view dashboard & camera feed APIs
+        $this->actingAs($viewer)->get('/')->assertOk()->assertSee('TV Wall 24H');
+        $this->actingAs($viewer)->getJson('/api/cameras')->assertOk();
+        $this->actingAs($viewer)->getJson('/api/incidents/recent')->assertOk();
+
+        // Viewer is blocked (403) from mutations & user management
+        $this->actingAs($viewer)->postJson('/api/cameras', [
+            'name' => 'Hack Cam',
+            'category' => 'Publik',
+            'stream_url' => 'https://example.com/hack.m3u8',
+            'location' => 'Jakarta',
+        ])->assertForbidden();
+        $this->actingAs($viewer)->deleteJson("/api/cameras/{$cam->id}")->assertForbidden();
+        $this->actingAs($viewer)->getJson('/api/users')->assertForbidden();
+
+        // Admin can manage user accounts
+        $created = $this->actingAs($admin)->postJson('/api/users', [
+            'name' => 'pantau_malam',
+            'password' => 'malam123',
+            'role' => 'viewer',
+        ])->assertCreated()->json('user');
+
+        $this->actingAs($admin)->getJson('/api/users')->assertOk();
+        $this->actingAs($admin)->deleteJson("/api/users/{$admin->id}")->assertStatus(422);
+        $this->actingAs($admin)->deleteJson("/api/users/{$created['id']}")->assertOk();
+    }
+
+    public function test_recent_incidents_and_priority_health_check_command_work(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+
+        $cam = Camera::create([
+            'camera_code' => 'MONAS-PRIO-01',
+            'fingerprint' => hash('sha256', 'prio-1'),
+            'name' => 'Gambir Priority Cam',
+            'normalized_name' => 'gambir priority cam',
+            'category' => 'Publik',
+            'region' => 'Sekitar Monas',
+            'source_portal' => 'Manual',
+            'stream_type' => 'Embed',
+            'stream_url' => 'embed://custom',
+            'backup_urls' => [],
+            'location' => 'Gambir Monas',
+            'status' => 'Online',
+        ]);
+
+        $this->actingAs($admin)->postJson("/api/cameras/{$cam->id}/incidents", [
+            'severity' => 'warning',
+            'note' => 'Arus kendaraan padat merayap di Gambir',
+        ])->assertCreated();
+
+        $this->actingAs($admin)
+            ->getJson('/api/incidents/recent')
+            ->assertOk()
+            ->assertJsonPath('incidents.0.camera_code', 'MONAS-PRIO-01')
+            ->assertJsonPath('incidents.0.severity', 'warning');
+
+        $this->artisan('cctv:check-health', ['--priority' => true])->assertSuccessful();
+    }
 }
