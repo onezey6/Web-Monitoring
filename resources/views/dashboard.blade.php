@@ -357,6 +357,19 @@
                 <span x-show="railExpanded" class="truncate">Thamrin</span>
             </button>
 
+            <button type="button" @click.prevent="viewMode = 'grid'; setCategory('Sekitar DPR MPR')"
+                    title="Sektor Cepat Sekitar DPR MPR"
+                    class="flex items-center gap-3 px-2.5 py-2.5 rounded-lg text-xs font-mono transition-all"
+                    :class="viewMode === 'grid' && filters.category === 'Sekitar DPR MPR'
+                        ? 'bg-cyan-500/15 text-cyan-700 dark:text-hudcyan border border-cyan-500/40'
+                        : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200/60 dark:hover:bg-slate-800/60'">
+                <svg class="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+                </svg>
+                <span x-show="railExpanded" class="truncate">Sekitar DPR MPR</span>
+            </button>
+
             <div class="border-t border-slate-200 dark:border-slate-800 my-2"></div>
 
             <div class="space-y-1.5">
@@ -476,14 +489,14 @@
                     <div class="flex flex-wrap items-center gap-2">
                         {{-- Category Tabs --}}
                         <div class="inline-flex flex-wrap rounded-lg bg-slate-200/80 dark:bg-slate-900/90 p-1 gap-0.5">
-                            <template x-for="tab in ['Semua', 'Publik', 'Kantor', 'Favorit', 'Sekitar Monas', 'Thamrin']" :key="tab">
+                            <template x-for="tab in ['Semua', 'Publik', 'Kantor', 'Favorit', 'Sekitar Monas', 'Sekitar DPR MPR', 'Thamrin']" :key="tab">
                                 <button type="button"
                                         @click.prevent="setCategory(tab)"
                                         class="px-2.5 py-1.5 rounded-md text-xs font-semibold transition-all"
                                         :class="filters.category === tab
                                             ? 'bg-cyan-600 text-white dark:bg-cyan-500 dark:text-slate-950 shadow'
                                             : 'text-slate-600 dark:text-slate-300 hover:text-cyan-500'">
-                                    <span x-text="['Semua', 'Favorit', 'Sekitar Monas', 'Thamrin'].includes(tab) ? tab : 'CCTV ' + tab"></span>
+                                    <span x-text="['Semua', 'Favorit', 'Sekitar Monas', 'Sekitar DPR MPR', 'Thamrin'].includes(tab) ? tab : 'CCTV ' + tab"></span>
                                 </button>
                             </template>
                         </div>
@@ -599,11 +612,11 @@
                 {{-- Quick-Jump Tactical Sector Pills --}}
                 <div class="pt-2 border-t border-slate-200/70 dark:border-slate-800/80 flex items-center gap-1.5 overflow-x-auto pb-0.5">
                     <span class="font-mono text-[10px] uppercase tracking-wider text-slate-400 shrink-0 mr-1">SEKTOR CEPAT:</span>
-                    <template x-for="sec in ['ALL', 'Sekitar Monas', 'Thamrin', 'Kota Bandung', 'DKI Jakarta', 'Kota Depok', 'Kota Malang', 'Batam', 'Surabaya', 'Bali']" :key="sec">
+                    <template x-for="sec in ['ALL', 'Sekitar Monas', 'Sekitar DPR MPR', 'Thamrin', 'Kota Bandung', 'DKI Jakarta', 'Kota Depok', 'Kota Malang', 'Batam', 'Surabaya', 'Bali']" :key="sec">
                         <button type="button"
                                 @click.prevent="quickSector(sec)"
                                 class="shrink-0 px-2.5 py-1 rounded-full font-mono text-[11px] border transition-all"
-                                :class="((sec === 'Thamrin' || sec === 'Sekitar Monas') ? filters.category === sec : (filters.region === sec && filters.category === 'Semua'))
+                                :class="((sec === 'Thamrin' || sec === 'Sekitar Monas' || sec === 'Sekitar DPR MPR') ? filters.category === sec : (filters.region === sec && filters.category === 'Semua'))
                                     ? 'bg-cyan-500/20 border-cyan-400 text-cyan-700 dark:text-hudcyan font-semibold'
                                     : 'border-slate-300/70 dark:border-slate-700/80 text-slate-600 dark:text-slate-400 hover:border-cyan-500/60 hover:text-cyan-400'"
                                 x-text="sec === 'ALL' ? 'Reset Sektor' : sec"></button>
@@ -775,6 +788,11 @@
                                             class="px-2.5 py-1.5 rounded-lg border text-left transition-all cursor-pointer truncate"
                                             :class="filters.category === 'Sekitar Monas' ? 'bg-amber-500 text-slate-950 border-amber-400 font-bold' : 'bg-slate-100 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-amber-500/60'">
                                         Sekitar Monas
+                                    </button>
+                                    <button type="button" @click.prevent="quickSector('Sekitar DPR MPR')"
+                                            class="px-2.5 py-1.5 rounded-lg border text-left transition-all cursor-pointer truncate"
+                                            :class="filters.category === 'Sekitar DPR MPR' ? 'bg-amber-500 text-slate-950 border-amber-400 font-bold' : 'bg-slate-100 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-amber-500/60'">
+                                        Sekitar DPR MPR
                                     </button>
                                     <button type="button" @click.prevent="quickSector('Thamrin')"
                                             class="px-2.5 py-1.5 rounded-lg border text-left transition-all cursor-pointer truncate"
@@ -1123,12 +1141,12 @@
                 <div x-show="commandMode" x-cloak
                      class="shrink-0 mt-2 rounded-xl hud-glass border border-cyan-500/30 px-3 py-1.5 flex items-center gap-1.5 overflow-x-auto">
                     <span class="font-mono text-[10px] font-bold text-cyan-300 shrink-0 mr-1 tracking-wider">PINDAH SEKTOR:</span>
-                    <template x-for="sec in ['ALL', 'Sekitar Monas', 'Thamrin', 'Kota Bandung', 'DKI Jakarta', 'Kota Depok', 'Kota Malang', 'Batam', 'Surabaya', 'Bali']" :key="'cmd-' + sec">
+                    <template x-for="sec in ['ALL', 'Sekitar Monas', 'Sekitar DPR MPR', 'Thamrin', 'Kota Bandung', 'DKI Jakarta', 'Kota Depok', 'Kota Malang', 'Batam', 'Surabaya', 'Bali']" :key="'cmd-' + sec">
                         <button type="button"
                                 @click.prevent="quickSector(sec)"
                                 class="shrink-0 px-2.5 py-1 rounded-full font-mono text-[11px] transition-all border"
                                 :class="(sec === 'ALL' && filters.category === 'Semua' && filters.region === 'ALL')
-                                    || ((sec === 'Sekitar Monas' || sec === 'Thamrin') && filters.category === sec)
+                                    || ((sec === 'Sekitar Monas' || sec === 'Sekitar DPR MPR' || sec === 'Thamrin') && filters.category === sec)
                                     || (filters.region === sec)
                                     ? 'bg-cyan-500 text-slate-950 font-bold border-cyan-400 shadow-[0_0_12px_rgba(6,182,212,0.45)]'
                                     : 'bg-slate-900/80 border-slate-700 text-slate-300 hover:border-cyan-400/60 hover:text-cyan-200'"
@@ -1895,7 +1913,7 @@ function commandCenter(config) {
 
         quickSector(sec) {
             this.filters.country = 'ALL';
-            if (sec === 'Thamrin' || sec === 'Sekitar Monas') {
+            if (sec === 'Thamrin' || sec === 'Sekitar Monas' || sec === 'Sekitar DPR MPR') {
                 this.filters.category = sec;
                 this.filters.region = 'ALL';
             } else {
