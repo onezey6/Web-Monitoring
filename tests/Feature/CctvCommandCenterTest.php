@@ -631,4 +631,45 @@ class CctvCommandCenterTest extends TestCase
             ->assertOk()
             ->assertJsonPath('preference.custom_presets.0.name', 'Pantauan VIP Monas');
     }
+
+    public function test_sekitar_dpr_mpr_quick_sector_filter_works(): void
+    {
+        $admin = User::factory()->create();
+
+        Camera::create([
+            'camera_code' => 'DPR-TEST-01',
+            'fingerprint' => hash('sha256', 'dpr-mpr-1'),
+            'name' => 'Gelora 034',
+            'normalized_name' => 'gelora 034',
+            'category' => 'Publik',
+            'region' => 'Sekitar DPR MPR',
+            'source_portal' => 'CCTV Nusantara (Balitower)',
+            'stream_type' => 'HLS',
+            'stream_url' => 'https://cctvnusantara.com/api/stream?id=balitower-m-1974',
+            'backup_urls' => [],
+            'location' => 'Gelora 034, Sekitar DPR MPR',
+            'status' => 'Online',
+        ]);
+
+        Camera::create([
+            'camera_code' => 'NON-DPR-01',
+            'fingerprint' => hash('sha256', 'non-dpr-1'),
+            'name' => 'CCTV Braga 02',
+            'normalized_name' => 'cctv braga 02',
+            'category' => 'Publik',
+            'region' => 'Kota Bandung',
+            'source_portal' => 'pelindung_bandung',
+            'stream_type' => 'HLS',
+            'stream_url' => 'https://example.com/braga2.m3u8',
+            'backup_urls' => [],
+            'location' => 'Braga Bandung',
+            'status' => 'Online',
+        ]);
+
+        $this->actingAs($admin)
+            ->getJson('/api/cameras?category='.urlencode('Sekitar DPR MPR'))
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.camera_code', 'DPR-TEST-01');
+    }
 }
