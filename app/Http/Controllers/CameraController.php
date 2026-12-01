@@ -16,6 +16,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class CameraController extends Controller
 {
@@ -298,6 +299,53 @@ class CameraController extends Controller
             ],
             'incidents_count' => $camera->incidents()->count(),
         ], 201);
+    }
+
+    public function exportIncidents(): StreamedResponse
+    {
+        $filename = 'laporan-insiden-cctv-'.now()->format('Ymd-His').'.csv';
+
+        return response()->streamDownload(function (): void {
+            $out = fopen('php://output', 'w');
+            if ($out === false) {
+                return;
+            }
+
+            // UTF-8 BOM so Microsoft Excel on Windows reads columns & accents cleanly
+            fwrite($out, "\xEF\xBB\xBF");
+            fputcsv($out, ['Waktu Kejadian', 'Kode Kamera', 'Nama Kamera', 'Wilayah', 'Tingkat Keparahan', 'Catatan Insiden', 'Operator']);
+
+            $sanitizeCell = static function (?string $val): string {
+                $str = trim((string) $val);
+                if ($str !== '' && in_array($str[0], ['=', '+', '-', '@'], true)) {
+                    return "'".$str;
+                }
+
+                return $str;
+            };
+
+            CameraIncident::query()
+                ->with(['camera:id,camera_code,name,region', 'user:id,name'])
+                ->orderByDesc('captured_at')
+                ->orderByDesc('id')
+                ->chunk(200, function ($rows) use ($out, $sanitizeCell): void {
+                    foreach ($rows as $inc) {
+                        fputcsv($out, [
+                            $inc->captured_at?->format('Y-m-d H:i:s') ?? '',
+                            $sanitizeCell($inc->camera?->camera_code),
+                            $sanitizeCell($inc->camera?->name),
+                            $sanitizeCell($inc->camera?->region),
+                            strtoupper((string) $inc->severity),
+                            $sanitizeCell($inc->note),
+                            $sanitizeCell($inc->user?->name ?? 'Admin'),
+                        ]);
+                    }
+                });
+
+            fclose($out);
+        }, $filename, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+        ]);
     }
 
     private function buildFilteredQuery(Request $request): Builder

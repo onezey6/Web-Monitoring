@@ -7,6 +7,12 @@ return [
         'password' => env('ADMIN_PASSWORD'),
     ],
 
+    'operator' => [
+        'name' => env('OPERATOR_NAME'),
+        'email' => env('OPERATOR_EMAIL', 'operator@cctv-command.local'),
+        'password' => env('OPERATOR_PASSWORD'),
+    ],
+
     'go2rtc_base_url' => rtrim((string) env('GO2RTC_BASE_URL', 'http://localhost:1984'), '/'),
 
     'sync' => [

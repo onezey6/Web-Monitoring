@@ -442,6 +442,14 @@ class CctvCommandCenterTest extends TestCase
 
     public function test_admin_can_login_with_username_zey(): void
     {
+        config([
+            'cctv.admin.email' => 'admin@cctv-command.local',
+            'cctv.admin.password' => 'TestAdminPass!99',
+            'cctv.operator.name' => 'zey',
+            'cctv.operator.email' => 'zey@cctv-command.local',
+            'cctv.operator.password' => 'TestOperatorPass!99',
+        ]);
+
         $this->seed(AdminSeeder::class);
 
         $this->post('/login', [
@@ -452,7 +460,7 @@ class CctvCommandCenterTest extends TestCase
 
         $this->post('/login', [
             'email' => 'zey',
-            'password' => 'zey123',
+            'password' => 'TestOperatorPass!99',
         ])->assertRedirect('/');
         $this->assertAuthenticated();
     }
@@ -538,5 +546,89 @@ class CctvCommandCenterTest extends TestCase
             ->assertSee('DIRECTOR DECK')
             ->assertSee('ON AIR')
             ->assertSee('FILMSTRIP KAMERA');
+    }
+
+    public function test_camera_snapshot_import_resolves_camera_code_collision_gracefully(): void
+    {
+        Camera::create([
+            'camera_code' => 'CAM-202611-001',
+            'fingerprint' => hash('sha256', 'snapshot-cam-office'),
+            'name' => 'Kamera Kantor Monas',
+            'normalized_name' => 'kamera kantor monas',
+            'category' => 'Publik',
+            'region' => 'Sekitar Monas',
+            'source_portal' => 'Manual',
+            'stream_type' => 'HLS',
+            'stream_url' => 'https://example.com/office-monas.m3u8',
+            'backup_urls' => [],
+            'location' => 'Monas',
+            'status' => 'Online',
+        ]);
+
+        $tmpPath = 'storage/framework/testing/collision_snapshot.json.gz';
+        $this->artisan('cctv:export-snapshot', ['--path' => $tmpPath])->assertSuccessful();
+
+        // Simulate laptop having a DIFFERENT camera occupying CAM-202611-001
+        Camera::query()->delete();
+        Camera::create([
+            'camera_code' => 'CAM-202611-001',
+            'fingerprint' => hash('sha256', 'laptop-local-cam'),
+            'name' => 'Kamera Lokal Laptop',
+            'normalized_name' => 'kamera lokal laptop',
+            'category' => 'Publik',
+            'region' => 'DKI Jakarta',
+            'source_portal' => 'rtrw.site',
+            'stream_type' => 'HLS',
+            'stream_url' => 'https://example.com/laptop.m3u8',
+            'backup_urls' => [],
+            'location' => 'Jakarta',
+            'status' => 'Online',
+        ]);
+
+        $this->artisan('cctv:import-snapshot', ['--path' => $tmpPath])->assertSuccessful();
+        $this->assertSame(2, Camera::count());
+
+        @unlink(base_path($tmpPath));
+    }
+
+    public function test_incidents_csv_export_and_custom_presets_persistence(): void
+    {
+        $admin = User::factory()->create(['name' => 'zey']);
+        $cam = Camera::create([
+            'camera_code' => 'CAM-202612-001',
+            'fingerprint' => hash('sha256', 'csv-cam-1'),
+            'name' => 'Monas Barat 006',
+            'normalized_name' => 'monas barat 006',
+            'category' => 'Publik',
+            'region' => 'Sekitar Monas',
+            'source_portal' => 'Manual',
+            'stream_type' => 'HLS',
+            'stream_url' => 'https://example.com/monas6.m3u8',
+            'backup_urls' => [],
+            'location' => 'Monas',
+            'status' => 'Online',
+        ]);
+
+        $this->actingAs($admin)
+            ->postJson("/api/cameras/{$cam->id}/incidents", [
+                'severity' => 'critical',
+                'note' => '=Laporan kepadatan arus kendaraan',
+            ])
+            ->assertCreated();
+
+        $csvResponse = $this->actingAs($admin)->get('/api/incidents/export');
+        $csvResponse->assertOk();
+        $csvContent = $csvResponse->streamedContent();
+        $this->assertStringContainsString('CAM-202612-001', $csvContent);
+        $this->assertStringContainsString("'=Laporan kepadatan arus kendaraan", $csvContent);
+
+        $presets = [
+            ['name' => 'Pantauan VIP Monas', 'category' => 'Sekitar Monas', 'region' => 'ALL', 'q' => ''],
+        ];
+
+        $this->actingAs($admin)
+            ->postJson('/preferences', ['custom_presets' => $presets])
+            ->assertOk()
+            ->assertJsonPath('preference.custom_presets.0.name', 'Pantauan VIP Monas');
     }
 }

@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\Camera;
+use App\Services\CameraCodeService;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 
@@ -12,7 +13,7 @@ class ImportCameraSnapshotCommand extends Command
 
     protected $description = 'Impor / sinkronkan snapshot data kamera ke database lokal secara non-destruktif';
 
-    public function handle(): int
+    public function handle(CameraCodeService $codeService): int
     {
         $relativePath = (string) $this->option('path');
         $fullPath = base_path($relativePath);
@@ -37,7 +38,7 @@ class ImportCameraSnapshotCommand extends Command
         $created = 0;
         $updated = 0;
 
-        DB::transaction(function () use ($rows, &$created, &$updated): void {
+        DB::transaction(function () use ($rows, $codeService, &$created, &$updated): void {
             foreach ($rows as $row) {
                 if (empty($row['fingerprint']) || empty($row['camera_code'])) {
                     continue;
@@ -45,11 +46,20 @@ class ImportCameraSnapshotCommand extends Command
 
                 $existing = Camera::query()
                     ->where('fingerprint', $row['fingerprint'])
-                    ->orWhere('camera_code', $row['camera_code'])
                     ->first();
 
+                $desiredCode = (string) $row['camera_code'];
+                $codeCollision = Camera::query()
+                    ->where('camera_code', $desiredCode)
+                    ->when($existing !== null, fn ($q) => $q->where('id', '!=', $existing->id))
+                    ->exists();
+
+                $resolvedCode = $existing !== null
+                    ? ($codeCollision ? $existing->camera_code : $desiredCode)
+                    : ($codeCollision ? $codeService->generateNextCode() : $desiredCode);
+
                 $attributes = [
-                    'camera_code' => $row['camera_code'],
+                    'camera_code' => $resolvedCode,
                     'fingerprint' => $row['fingerprint'],
                     'name' => $row['name'],
                     'normalized_name' => $row['normalized_name'] ?? '',

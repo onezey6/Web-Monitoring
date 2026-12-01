@@ -89,18 +89,28 @@ class AuthController extends Controller
         $validated = $request->validate([
             'active_theme' => ['nullable', 'in:dark,light'],
             'default_grid' => ['nullable', 'in:1x1,2x2,3x3,4x4,5x5'],
+            'custom_presets' => ['nullable', 'array', 'max:20'],
+            'custom_presets.*.name' => ['required_with:custom_presets', 'string', 'max:40'],
+            'custom_presets.*.category' => ['nullable', 'string', 'max:50'],
+            'custom_presets.*.region' => ['nullable', 'string', 'max:100'],
+            'custom_presets.*.q' => ['nullable', 'string', 'max:100'],
         ]);
 
         $pref = UserPreference::firstOrCreate(
             ['user_id' => $request->user()->id],
-            ['active_theme' => 'dark', 'default_grid' => '4x4']
+            ['active_theme' => 'dark', 'default_grid' => '4x4', 'custom_presets' => []]
         );
 
-        $pref->update(array_filter($validated, fn ($v) => $v !== null));
+        $updates = array_filter($validated, fn ($v) => $v !== null);
+        if ($request->has('custom_presets') && is_array($request->input('custom_presets'))) {
+            $updates['custom_presets'] = array_values($validated['custom_presets'] ?? []);
+        }
+
+        $pref->update($updates);
 
         return response()->json([
             'status' => 'ok',
-            'preference' => $pref->only(['active_theme', 'default_grid']),
+            'preference' => $pref->only(['active_theme', 'default_grid', 'custom_presets']),
         ]);
     }
 }

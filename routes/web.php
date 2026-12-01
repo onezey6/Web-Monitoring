@@ -29,6 +29,7 @@ Route::middleware('auth')->group(function (): void {
         Route::patch('/cameras/{camera}/pin', [CameraController::class, 'togglePin'])->name('api.cameras.pin');
         Route::get('/cameras/{camera}/incidents', [CameraController::class, 'incidents'])->name('api.cameras.incidents');
         Route::post('/cameras/{camera}/incidents', [CameraController::class, 'storeIncident'])->name('api.cameras.incidents.store');
+        Route::get('/incidents/export', [CameraController::class, 'exportIncidents'])->name('api.incidents.export');
 
         Route::post('/sync/sources', [SyncController::class, 'sync'])->name('api.sync.sources');
         Route::post('/sync/bulk-import', [SyncController::class, 'bulkImport'])->name('api.sync.bulk');

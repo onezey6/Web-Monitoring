@@ -39,15 +39,17 @@ if ([string]::IsNullOrWhiteSpace($changes)) {
 }
 
 $stamp = Get-Date -Format 'yyyy-MM-dd HH:mm'
+$hostLabel = if ($env:COMPUTERNAME) { $env:COMPUTERNAME } else { 'lokal' }
 $env:AUTOSYNC_RUNNING = '1'
 git add -A
-git commit -m "Auto-sync kantor ($stamp)" | Out-Null
+git commit -m "Auto-sync ($hostLabel - $stamp)" | Out-Null
 Remove-Item Env:AUTOSYNC_RUNNING -ErrorAction SilentlyContinue
 
 $remotes = git remote
 foreach ($r in $remotes) {
     $rName = $r.Trim()
     if ($rName -eq 'origin' -or $rName -eq 'fork') {
+        git pull --rebase $rName main 2>$null | Out-Null
         $out = git push $rName main 2>&1
         if ($LASTEXITCODE -eq 0) {
             Write-SyncLog "Push sukses ke remote '$rName'."

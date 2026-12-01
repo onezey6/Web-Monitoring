@@ -11,7 +11,15 @@ class UserPreference extends Model
         'user_id',
         'active_theme',
         'default_grid',
+        'custom_presets',
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'custom_presets' => 'array',
+        ];
+    }
 
     public function user(): BelongsTo
     {

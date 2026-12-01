@@ -39,21 +39,27 @@ class AdminSeeder extends Seeder
             ]
         );
 
-        $zey = User::updateOrCreate(
-            ['email' => 'zey@cctv-command.local'],
-            [
-                'name' => 'zey',
-                'password' => Hash::make('zey123'),
-                'email_verified_at' => now(),
-            ]
-        );
+        $operatorName = config('cctv.operator.name');
+        $operatorEmail = config('cctv.operator.email');
+        $operatorPassword = config('cctv.operator.password');
 
-        UserPreference::firstOrCreate(
-            ['user_id' => $zey->id],
-            [
-                'active_theme' => 'dark',
-                'default_grid' => '4x4',
-            ]
-        );
+        if (! empty($operatorName) && ! empty($operatorEmail) && ! empty($operatorPassword)) {
+            $operator = User::updateOrCreate(
+                ['email' => $operatorEmail],
+                [
+                    'name' => $operatorName,
+                    'password' => Hash::make($operatorPassword),
+                    'email_verified_at' => now(),
+                ]
+            );
+
+            UserPreference::firstOrCreate(
+                ['user_id' => $operator->id],
+                [
+                    'active_theme' => 'dark',
+                    'default_grid' => '4x4',
+                ]
+            );
+        }
     }
 }

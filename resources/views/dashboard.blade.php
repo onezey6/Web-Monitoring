@@ -10,6 +10,7 @@
         nextCode: '{{ $nextCode }}',
         go2rtcBaseUrl: '{{ $go2rtcBaseUrl }}',
         initialSync: @js($lastSync),
+        initialPresets: @js($preference->custom_presets ?? []),
      })"
      x-init="init()"
      @keydown.window="handleGlobalKeydown($event)"
@@ -158,6 +159,15 @@
                         class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-cyan-500 text-xs font-medium transition-all">
                     Import Cepat
                 </button>
+
+                <a href="{{ route('api.incidents.export') }}"
+                   title="Unduh Rekap Laporan Insiden (CSV / Excel)"
+                   class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-amber-500/50 bg-amber-500/15 hover:bg-amber-500/25 text-amber-700 dark:text-amber-300 font-mono font-semibold text-xs transition-all">
+                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                    </svg>
+                    <span>Export CSV</span>
+                </a>
 
                 <button type="button"
                         @click.prevent="enterCommandMode()"
@@ -699,30 +709,61 @@
                     </div>
 
                     {{-- Right Panel: Director Deck Controls & Live KPIs --}}
-                    <div class="lg:col-span-3 rounded-2xl border border-slate-300/80 dark:border-slate-800 bg-white/90 dark:bg-[#0C0E14] p-4 flex flex-col justify-between gap-4 shadow-xl">
-                        <div class="space-y-4">
-                            <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-2.5">
+                    <div class="lg:col-span-3 rounded-2xl border border-slate-300/80 dark:border-slate-800 bg-white/90 dark:bg-[#0C0E14] p-3.5 flex flex-col justify-between gap-3 shadow-xl">
+                        <div class="space-y-3">
+                            <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-2">
                                 <span class="font-mono text-xs font-bold tracking-wider text-amber-600 dark:text-amber-400">DIRECTOR DECK</span>
                                 <span class="font-mono text-[10px] text-slate-500 dark:text-slate-400" x-text="liveClock"></span>
                             </div>
 
                             {{-- Compact 2x2 Real-Time KPI Grid --}}
-                            <div class="grid grid-cols-2 gap-2 font-mono">
-                                <div class="rounded-xl bg-slate-100 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 p-2.5">
+                            <div class="grid grid-cols-2 gap-1.5 font-mono">
+                                <div class="rounded-xl bg-slate-100 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 px-2.5 py-2">
                                     <div class="text-[10px] text-slate-500 dark:text-slate-400">TOTAL</div>
-                                    <div class="text-lg font-bold text-slate-900 dark:text-white" x-text="kpi.total_unique"></div>
+                                    <div class="text-base font-bold text-slate-900 dark:text-white" x-text="kpi.total_unique"></div>
                                 </div>
-                                <div class="rounded-xl bg-slate-100 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 p-2.5">
+                                <div class="rounded-xl bg-slate-100 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 px-2.5 py-2">
                                     <div class="text-[10px] text-slate-500 dark:text-slate-400">ONLINE</div>
-                                    <div class="text-lg font-bold text-emerald-600 dark:text-emerald-400" x-text="kpi.online"></div>
+                                    <div class="text-base font-bold text-emerald-600 dark:text-emerald-400" x-text="kpi.online"></div>
                                 </div>
-                                <div class="rounded-xl bg-slate-100 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 p-2.5">
+                                <div class="rounded-xl bg-slate-100 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 px-2.5 py-2">
                                     <div class="text-[10px] text-slate-500 dark:text-slate-400">OFFLINE</div>
-                                    <div class="text-lg font-bold text-rose-600 dark:text-rose-400" x-text="kpi.offline"></div>
+                                    <div class="text-base font-bold text-rose-600 dark:text-rose-400" x-text="kpi.offline"></div>
                                 </div>
-                                <div class="rounded-xl bg-slate-100 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 p-2.5">
+                                <div class="rounded-xl bg-slate-100 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 px-2.5 py-2">
                                     <div class="text-[10px] text-slate-500 dark:text-slate-400">DUPLIKAT</div>
-                                    <div class="text-lg font-bold text-amber-600 dark:text-amber-400" x-text="kpi.dedup_filtered"></div>
+                                    <div class="text-base font-bold text-amber-600 dark:text-amber-400" x-text="kpi.dedup_filtered"></div>
+                                </div>
+                            </div>
+
+                            {{-- Custom Watch Presets (Moved Above the Fold!) --}}
+                            <div class="space-y-1.5 p-2.5 rounded-xl bg-amber-500/5 border border-amber-500/30">
+                                <p class="font-mono text-[10px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">PRESET PANTAUAN KUSTOM</p>
+                                <form @submit.prevent="saveCurrentPreset()" class="flex items-center gap-1.5">
+                                    <input type="text"
+                                           x-model="presetNameInput"
+                                           maxlength="40"
+                                           placeholder="Nama preset (mis: Jalur VIP)"
+                                           class="flex-1 min-w-0 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-[11px] font-mono focus:border-amber-400 focus:outline-none">
+                                    <button type="submit"
+                                            :disabled="presetSaving"
+                                            class="px-2.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-mono text-[11px] font-bold disabled:opacity-50 shrink-0 cursor-pointer">
+                                        + Simpan
+                                    </button>
+                                </form>
+                                <div x-show="customPresets.length > 0" class="flex flex-wrap gap-1.5 pt-1">
+                                    <template x-for="(pr, pIdx) in customPresets" :key="'preset-' + pIdx">
+                                        <div class="inline-flex items-center rounded-md border border-amber-500/40 bg-amber-500/15 text-amber-700 dark:text-amber-300 text-[10px] font-mono overflow-hidden">
+                                            <button type="button"
+                                                    @click.prevent="applyPreset(pr)"
+                                                    class="px-2 py-1 hover:bg-amber-500/25 cursor-pointer truncate max-w-[120px] font-semibold"
+                                                    x-text="pr.name"></button>
+                                            <button type="button"
+                                                    @click.prevent="deletePreset(pIdx)"
+                                                    title="Hapus preset"
+                                                    class="px-1.5 py-1 border-l border-amber-500/30 hover:bg-rose-500/20 hover:text-rose-400 cursor-pointer">&times;</button>
+                                        </div>
+                                    </template>
                                 </div>
                             </div>
 
@@ -731,32 +772,32 @@
                                 <p class="font-mono text-[10px] uppercase tracking-wider text-slate-500 dark:text-slate-400">SEKTOR PRIORITAS</p>
                                 <div class="grid grid-cols-2 gap-1.5 font-mono text-[11px]">
                                     <button type="button" @click.prevent="quickSector('Sekitar Monas')"
-                                            class="px-2.5 py-2 rounded-lg border text-left transition-all cursor-pointer truncate"
+                                            class="px-2.5 py-1.5 rounded-lg border text-left transition-all cursor-pointer truncate"
                                             :class="filters.category === 'Sekitar Monas' ? 'bg-amber-500 text-slate-950 border-amber-400 font-bold' : 'bg-slate-100 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-amber-500/60'">
                                         Sekitar Monas
                                     </button>
                                     <button type="button" @click.prevent="quickSector('Thamrin')"
-                                            class="px-2.5 py-2 rounded-lg border text-left transition-all cursor-pointer truncate"
+                                            class="px-2.5 py-1.5 rounded-lg border text-left transition-all cursor-pointer truncate"
                                             :class="filters.category === 'Thamrin' ? 'bg-amber-500 text-slate-950 border-amber-400 font-bold' : 'bg-slate-100 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-amber-500/60'">
                                         Thamrin
                                     </button>
                                     <button type="button" @click.prevent="quickSector('DKI Jakarta')"
-                                            class="px-2.5 py-2 rounded-lg border text-left transition-all cursor-pointer truncate"
+                                            class="px-2.5 py-1.5 rounded-lg border text-left transition-all cursor-pointer truncate"
                                             :class="filters.region === 'DKI Jakarta' && filters.category === 'Semua' ? 'bg-amber-500 text-slate-950 border-amber-400 font-bold' : 'bg-slate-100 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-amber-500/60'">
                                         DKI Jakarta
                                     </button>
                                     <button type="button" @click.prevent="quickSector('Kota Bandung')"
-                                            class="px-2.5 py-2 rounded-lg border text-left transition-all cursor-pointer truncate"
+                                            class="px-2.5 py-1.5 rounded-lg border text-left transition-all cursor-pointer truncate"
                                             :class="filters.region === 'Kota Bandung' && filters.category === 'Semua' ? 'bg-amber-500 text-slate-950 border-amber-400 font-bold' : 'bg-slate-100 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-amber-500/60'">
                                         Kota Bandung
                                     </button>
                                     <button type="button" @click.prevent="setCategory('Favorit')"
-                                            class="px-2.5 py-2 rounded-lg border text-left transition-all cursor-pointer truncate"
+                                            class="px-2.5 py-1.5 rounded-lg border text-left transition-all cursor-pointer truncate"
                                             :class="filters.category === 'Favorit' ? 'bg-amber-500 text-slate-950 border-amber-400 font-bold' : 'bg-slate-100 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-amber-500/60'">
                                         Favorit (<span x-text="kpi.pinned"></span>)
                                     </button>
                                     <button type="button" @click.prevent="quickSector('ALL')"
-                                            class="px-2.5 py-2 rounded-lg border text-left transition-all cursor-pointer truncate"
+                                            class="px-2.5 py-1.5 rounded-lg border text-left transition-all cursor-pointer truncate"
                                             :class="filters.category === 'Semua' && filters.region === 'ALL' ? 'bg-amber-500 text-slate-950 border-amber-400 font-bold' : 'bg-slate-100 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-amber-500/60'">
                                         Semua Kamera
                                     </button>
@@ -776,6 +817,10 @@
                                     Peta Radar
                                 </button>
                             </div>
+                            <a href="{{ route('api.incidents.export') }}"
+                               class="block w-full text-center px-3 py-2 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-700 dark:text-emerald-300 font-semibold transition-colors">
+                                Export Laporan Insiden (CSV)
+                            </a>
                             <button type="button" @click.prevent="togglePatrol()"
                                     :disabled="patrolScreening"
                                     class="w-full px-3 py-2 rounded-lg border font-semibold transition-colors cursor-pointer disabled:opacity-60"
@@ -989,9 +1034,15 @@
 
                             {{-- Inline Incident Log --}}
                             <div x-show="focusCam" class="rounded-xl border border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 p-3 space-y-2.5">
-                                <div class="flex items-center justify-between">
+                                <div class="flex items-center justify-between gap-2">
                                     <span class="font-mono text-[11px] font-bold uppercase tracking-wider text-amber-500">// Log Insiden Langsung</span>
-                                    <span class="font-mono text-[10px] text-slate-400" x-text="focusIncidentLogs.length + ' catatan'"></span>
+                                    <div class="flex items-center gap-2">
+                                        <span class="font-mono text-[10px] text-slate-400" x-text="focusIncidentLogs.length + ' catatan'"></span>
+                                        <a href="{{ route('api.incidents.export') }}"
+                                           class="font-mono text-[10px] px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/40 text-emerald-600 dark:text-emerald-300 hover:bg-emerald-500/25">
+                                            Export CSV
+                                        </a>
+                                    </div>
                                 </div>
                                 <form @submit.prevent="submitFocusIncident()" class="space-y-2">
                                     <select x-model="focusIncidentForm.severity"
@@ -1478,6 +1529,9 @@ function commandCenter(config) {
         directorProxyForced: false,
         directorMjpegTimer: null,
         directorMjpegTick: 0,
+        customPresets: Array.isArray(config.initialPresets) ? config.initialPresets : [],
+        presetNameInput: '',
+        presetSaving: false,
         patrolEnabled: false,
         patrolScreening: false,
         patrolInterval: [30, 60].includes(Number(localStorage.getItem('cctv_patrol_sec'))) ? Number(localStorage.getItem('cctv_patrol_sec')) : 30,
@@ -1855,6 +1909,73 @@ function commandCenter(config) {
             this.queryCache = {};
             this.fetchCameras(this.meta.current_page || 1);
             if (this.viewMode === 'map') this.loadRadarMap();
+        },
+
+        async persistCustomPresets(nextPresets) {
+            this.presetSaving = true;
+            try {
+                const res = await fetch(`${this.baseUrl}/preferences`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': this.csrfToken(),
+                    },
+                    body: JSON.stringify({ custom_presets: nextPresets }),
+                });
+                if (!res.ok) throw new Error('Gagal menyimpan preset pantauan.');
+                const json = await res.json();
+                if (Array.isArray(json.preference?.custom_presets)) {
+                    this.customPresets = json.preference.custom_presets;
+                }
+            } catch (e) {
+                this.showToast(e.message || 'Gagal menyimpan preset pantauan.', 'error');
+            } finally {
+                this.presetSaving = false;
+            }
+        },
+
+        async saveCurrentPreset() {
+            const name = (this.presetNameInput || '').trim();
+            if (!name) {
+                this.showToast('Masukkan nama preset terlebih dahulu.', 'error');
+                return;
+            }
+            if (this.customPresets.length >= 20) {
+                this.showToast('Maksimal 20 preset pantauan.', 'error');
+                return;
+            }
+            const entry = {
+                name,
+                category: this.filters.category || 'Semua',
+                region: this.filters.region || 'ALL',
+                q: this.filters.q || '',
+            };
+            const updated = [...this.customPresets.filter(p => p.name.toLowerCase() !== name.toLowerCase()), entry];
+            this.customPresets = updated;
+            this.presetNameInput = '';
+            await this.persistCustomPresets(updated);
+            this.showToast('Preset "' + name + '" tersimpan.');
+        },
+
+        applyPreset(preset) {
+            if (!preset) return;
+            this.filters.country = 'ALL';
+            this.filters.category = preset.category || 'Semua';
+            this.filters.region = preset.region || 'ALL';
+            this.filters.q = preset.q || '';
+            this.onFilterChanged();
+            this.showToast('Preset "' + preset.name + '" diterapkan.');
+        },
+
+        async deletePreset(idx) {
+            const target = this.customPresets[idx];
+            const updated = this.customPresets.filter((_, i) => i !== idx);
+            this.customPresets = updated;
+            await this.persistCustomPresets(updated);
+            if (target?.name) {
+                this.showToast('Preset "' + target.name + '" dihapus.');
+            }
         },
 
         async fetchCameras(page = 1) {
