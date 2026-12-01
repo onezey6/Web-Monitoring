@@ -1696,22 +1696,66 @@ function commandCenter(config) {
             if (!silent) this.showToast('Menyegarkan seluruh stream CCTV...');
         },
 
-        togglePatrol() {
-            this.patrolEnabled = !this.patrolEnabled;
-            if (this.patrolTimer) { clearInterval(this.patrolTimer); this.patrolTimer = null; }
+        async togglePatrol() {
+            if (this.patrolScreening) return;
             if (this.patrolEnabled) {
+                this.patrolEnabled = false;
+                if (this.patrolTimer) { clearInterval(this.patrolTimer); this.patrolTimer = null; }
+                this.showToast('Auto-Patrol dihentikan');
+                return;
+            }
+
+            this.patrolScreening = true;
+            this.showToast('Menskrining kamera aktif sebelum Auto-Patrol...');
+            try {
+                const res = await fetch(`${this.baseUrl}/api/cameras/health-check`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': this.csrfToken(),
+                    },
+                    body: JSON.stringify({ ...this.filters, status: 'ALL' }),
+                });
+                const json = await res.json();
+                if (!res.ok) throw new Error(json.message || 'Skrining kamera gagal');
+
+                this.filters.status = 'Online';
+                this.queryCache = {};
+                await this.fetchCameras(1);
+
+                const activeCams = this.cameras.filter(c => c.status !== 'Offline');
+                if (activeCams.length === 0) {
+                    this.showToast('Tidak ada kamera aktif yang lolos skrining di sektor ini.', 'error');
+                    return;
+                }
+
+                if (this.viewMode !== 'director') {
+                    this.switchMode('director');
+                }
+                this.selectDirectorCam(activeCams[0]);
+
+                this.patrolEnabled = true;
                 this.patrolCountdown = this.patrolInterval;
-                this.showToast('Auto-Patrol aktif: halaman berganti otomatis tiap ' + this.patrolInterval + ' detik');
-                this.patrolTimer = setInterval(() => {
+                this.showToast(`Skrining selesai (${activeCams.length} aktif). Auto-Patrol Director Deck tiap ${this.patrolInterval} detik.`);
+
+                if (this.patrolTimer) { clearInterval(this.patrolTimer); this.patrolTimer = null; }
+                this.patrolTimer = setInterval(async () => {
                     this.patrolCountdown--;
                     if (this.patrolCountdown <= 0) {
                         this.patrolCountdown = this.patrolInterval;
-                        const nextPage = this.meta.current_page < this.meta.last_page ? this.meta.current_page + 1 : 1;
-                        this.fetchCameras(nextPage);
+                        if (this.viewMode === 'director') {
+                            await this.advanceDirectorPatrol();
+                        } else {
+                            const nextPage = this.meta.current_page < this.meta.last_page ? this.meta.current_page + 1 : 1;
+                            await this.fetchCameras(nextPage);
+                        }
                     }
                 }, 1000);
-            } else {
-                this.showToast('Auto-Patrol dihentikan');
+            } catch (e) {
+                this.showToast(e.message || 'Gagal menskrining kamera', 'error');
+            } finally {
+                this.patrolScreening = false;
             }
         },
 
@@ -1942,6 +1986,26 @@ function commandCenter(config) {
             const idx = this.directorCam ? this.cameras.findIndex(c => c.id === this.directorCam.id) : -1;
             const nextIdx = idx < 0 ? 0 : (idx + delta + this.cameras.length) % this.cameras.length;
             this.selectDirectorCam(this.cameras[nextIdx]);
+        },
+
+        async advanceDirectorPatrol() {
+            let activeCams = this.cameras.filter(c => c.status !== 'Offline');
+            const currentIdx = this.directorCam ? activeCams.findIndex(c => c.id === this.directorCam.id) : -1;
+
+            if (currentIdx >= 0 && currentIdx + 1 < activeCams.length) {
+                this.selectDirectorCam(activeCams[currentIdx + 1]);
+                return;
+            }
+
+            if (this.meta.last_page > 1) {
+                const nextPage = this.meta.current_page < this.meta.last_page ? this.meta.current_page + 1 : 1;
+                await this.fetchCameras(nextPage);
+                activeCams = this.cameras.filter(c => c.status !== 'Offline');
+            }
+
+            if (activeCams.length > 0) {
+                this.selectDirectorCam(activeCams[0]);
+            }
         },
 
         snapshotDirector() {
