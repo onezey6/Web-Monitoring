@@ -231,8 +231,6 @@
                         class="px-2.5 py-2 rounded-lg border border-amber-500/50 text-amber-400 text-xs font-mono font-semibold">Director Deck</button>
                 <button type="button" @click.prevent="switchMode('grid'); mobileDrawerOpen = false"
                         class="px-2.5 py-2 rounded-lg border border-cyan-500/40 text-xs font-mono">Grid Wall</button>
-                <button type="button" @click.prevent="openFocus(focusCam || cameras[0]); mobileDrawerOpen = false"
-                        class="px-2.5 py-2 rounded-lg border border-cyan-500/40 text-xs font-mono">Fokus Ops</button>
                 <button type="button" @click.prevent="switchMode('map'); mobileDrawerOpen = false"
                         class="px-2.5 py-2 rounded-lg border border-cyan-500/40 text-xs font-mono">Peta Radar</button>
             </div>
@@ -297,19 +295,6 @@
                     <path stroke-linecap="round" stroke-linejoin="round" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
                 </svg>
                 <span x-show="railExpanded" class="truncate">Grid Wall</span>
-            </button>
-
-            <button type="button" @click.prevent="openFocus(focusCam || cameras[0])"
-                    title="Command Center Fokus Kamera"
-                    class="flex items-center gap-3 px-2.5 py-2.5 rounded-lg text-xs font-mono transition-all"
-                    :class="viewMode === 'focus'
-                        ? 'bg-cyan-500/15 text-cyan-700 dark:text-hudcyan border border-cyan-500/40'
-                        : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200/60 dark:hover:bg-slate-800/60'">
-                <svg class="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                </svg>
-                <span x-show="railExpanded" class="truncate">Fokus Ops</span>
             </button>
 
             <button type="button" @click.prevent="switchMode('map')"
@@ -502,11 +487,6 @@
                                     class="px-2.5 py-1.5 text-xs font-mono transition-colors border-l border-amber-500/25"
                                     :class="viewMode === 'grid' ? 'bg-cyan-600 text-white dark:bg-cyan-500 dark:text-slate-950 font-bold' : 'text-slate-500 dark:text-slate-300'">
                                 GRID
-                            </button>
-                            <button type="button" @click.prevent="openFocus(focusCam || directorCam || cameras[0])"
-                                    class="px-2.5 py-1.5 text-xs font-mono transition-colors border-l border-amber-500/25"
-                                    :class="viewMode === 'focus' ? 'bg-cyan-600 text-white dark:bg-cyan-500 dark:text-slate-950 font-bold' : 'text-slate-500 dark:text-slate-300'">
-                                FOKUS
                             </button>
                             <button type="button" @click.prevent="switchMode('map')"
                                     class="px-2.5 py-1.5 text-xs font-mono transition-colors border-l border-amber-500/25"
