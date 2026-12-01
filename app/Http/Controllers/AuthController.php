@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\LoginRequest;
+use App\Models\Camera;
 use App\Models\User;
 use App\Models\UserPreference;
 use Illuminate\Http\JsonResponse;
@@ -22,12 +23,19 @@ class AuthController extends Controller
             return redirect()->route('dashboard');
         }
 
-        return view('auth.login');
+        $totalCameras = Camera::count();
+        $distinctPortals = Camera::query()->distinct()->count('source_portal');
+        $totalPortals = max($distinctPortals, count(config('cctv.sync.portals', [])));
+
+        return view('auth.login', [
+            'totalCameras' => $totalCameras,
+            'totalPortals' => $totalPortals,
+        ]);
     }
 
     public function login(LoginRequest $request): RedirectResponse
     {
-        $throttleKey = Str::transliterate(Str::lower($request->input('email')) . '|' . $request->ip());
+        $throttleKey = Str::transliterate(Str::lower($request->input('email')).'|'.$request->ip());
 
         if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
             $seconds = RateLimiter::availableIn($throttleKey);

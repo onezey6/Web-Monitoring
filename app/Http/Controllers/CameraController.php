@@ -189,6 +189,7 @@ class CameraController extends Controller
         }
 
         $camera->update($data);
+        Cache::forget('cctv:kpi_summary');
 
         return response()->json([
             'message' => "Kamera {$camera->camera_code} berhasil diperbarui.",
@@ -247,6 +248,7 @@ class CameraController extends Controller
             ->get();
 
         $result = $this->healthService->checkBatch($cameras);
+        Cache::forget('cctv:kpi_summary');
 
         return response()->json([
             'message' => "Cek kesehatan selesai ({$result['checked']} stream): {$result['online']} Online, {$result['offline']} Offline.",
@@ -325,7 +327,7 @@ class CameraController extends Controller
         if ($portal !== '' && $portal !== 'ALL') {
             $query->where(function ($sub) use ($portal): void {
                 $sub->where('source_portal', $portal)
-                    ->orWhere('backup_urls', 'like', '%"source_portal":"' . $portal . '"%');
+                    ->orWhere('backup_urls', 'like', '%"source_portal":"'.$portal.'"%');
             });
         }
 

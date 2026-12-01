@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Services\CameraCodeService;
 use App\Services\CameraDeduplicationService;
 use App\Services\StreamProxyService;
+use Database\Seeders\AdminSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use InvalidArgumentException;
@@ -441,7 +442,7 @@ class CctvCommandCenterTest extends TestCase
 
     public function test_admin_can_login_with_username_zey(): void
     {
-        $this->seed(\Database\Seeders\AdminSeeder::class);
+        $this->seed(AdminSeeder::class);
 
         $this->post('/login', [
             'email' => 'zey',
@@ -525,5 +526,17 @@ class CctvCommandCenterTest extends TestCase
             ->assertOk()
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.camera_code', 'CAM-202611-7788');
+    }
+
+    public function test_dashboard_renders_broadcast_director_deck_by_default(): void
+    {
+        $admin = User::factory()->create();
+
+        $this->actingAs($admin)
+            ->get('/cctv')
+            ->assertOk()
+            ->assertSee('DIRECTOR DECK')
+            ->assertSee('ON AIR')
+            ->assertSee('FILMSTRIP KAMERA');
     }
 }

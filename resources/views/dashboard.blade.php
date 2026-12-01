@@ -226,7 +226,9 @@
         {{-- Mobile Overflow Drawer --}}
         <div x-show="mobileDrawerOpen" x-cloak @click.outside="mobileDrawerOpen = false"
              class="md:hidden border-t border-slate-200 dark:border-slate-800 px-4 py-3 space-y-2 hud-glass">
-            <div class="grid grid-cols-3 gap-2">
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                <button type="button" @click.prevent="switchMode('director'); mobileDrawerOpen = false"
+                        class="px-2.5 py-2 rounded-lg border border-amber-500/50 text-amber-400 text-xs font-mono font-semibold">Director Deck</button>
                 <button type="button" @click.prevent="switchMode('grid'); mobileDrawerOpen = false"
                         class="px-2.5 py-2 rounded-lg border border-cyan-500/40 text-xs font-mono">Grid Wall</button>
                 <button type="button" @click.prevent="openFocus(focusCam || cameras[0]); mobileDrawerOpen = false"
@@ -273,6 +275,18 @@
         {{-- LEFT COMMAND RAIL (Desktop Collapsible NOC Sidebar) --}}
         <aside class="flex-col shrink-0 hud-glass border-r border-slate-300/80 dark:border-cyan-500/20 transition-all duration-200 py-4 px-2.5 space-y-2"
                :class="[commandMode ? 'hidden' : 'hidden lg:flex', railExpanded ? 'w-56' : 'w-16']">
+            <button type="button" @click.prevent="switchMode('director')"
+                    title="Broadcast Director Deck"
+                    class="flex items-center gap-3 px-2.5 py-2.5 rounded-lg text-xs font-mono transition-all"
+                    :class="viewMode === 'director'
+                        ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/50 font-semibold'
+                        : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200/60 dark:hover:bg-slate-800/60'">
+                <svg class="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M7 4v16M17 4v16M3 8h4m10 0h4M3 12h18M3 16h4m10 0h4M4 20h16a1 1 0 001-1V5a1 1 0 00-1-1H4a1 1 0 00-1 1v14a1 1 0 001 1z" />
+                </svg>
+                <span x-show="railExpanded" class="truncate">Director Deck</span>
+            </button>
+
             <button type="button" @click.prevent="switchMode('grid')"
                     title="Grid Monitoring Wall"
                     class="flex items-center gap-3 px-2.5 py-2.5 rounded-lg text-xs font-mono transition-all"
@@ -433,7 +447,7 @@
               :class="commandMode ? 'w-full max-w-none flex-1 min-h-0 flex flex-col p-2 gap-2 overflow-hidden bg-[radial-gradient(ellipse_at_top,_rgba(6,182,212,0.09),_transparent_65%)]' : 'w-full max-w-[1800px] px-3 sm:px-5 py-4 space-y-4'">
 
             {{-- 4-COLUMN BENTO KPI GRID --}}
-            <section x-show="!commandMode" class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+            <section x-show="!commandMode && viewMode !== 'director'" class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
                 <div class="hud-glass hud-bracket border border-slate-300/80 dark:border-cyan-500/25 rounded-xl p-3.5 sm:p-4">
                     <p class="font-mono text-[10px] sm:text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">Total Kamera Unik</p>
                     <p class="mt-1 font-mono text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white" x-text="kpi.total_unique"></p>
@@ -477,20 +491,25 @@
                             </template>
                         </div>
 
-                        {{-- Grid vs Focus vs Radar Map Mode Toggle --}}
-                        <div class="inline-flex rounded-lg border border-cyan-500/40 overflow-hidden">
-                            <button type="button" @click.prevent="switchMode('grid')"
+                        {{-- Director vs Grid vs Focus vs Radar Map Mode Toggle --}}
+                        <div class="inline-flex rounded-lg border border-amber-500/40 overflow-hidden">
+                            <button type="button" @click.prevent="switchMode('director')"
                                     class="px-2.5 py-1.5 text-xs font-mono transition-colors"
+                                    :class="viewMode === 'director' ? 'bg-amber-500 text-slate-950 font-bold' : 'text-slate-600 dark:text-slate-300 hover:bg-amber-500/10'">
+                                DIRECTOR
+                            </button>
+                            <button type="button" @click.prevent="switchMode('grid')"
+                                    class="px-2.5 py-1.5 text-xs font-mono transition-colors border-l border-amber-500/25"
                                     :class="viewMode === 'grid' ? 'bg-cyan-600 text-white dark:bg-cyan-500 dark:text-slate-950 font-bold' : 'text-slate-500 dark:text-slate-300'">
                                 GRID
                             </button>
-                            <button type="button" @click.prevent="openFocus(focusCam || cameras[0])"
-                                    class="px-2.5 py-1.5 text-xs font-mono transition-colors border-l border-cyan-500/25"
+                            <button type="button" @click.prevent="openFocus(focusCam || directorCam || cameras[0])"
+                                    class="px-2.5 py-1.5 text-xs font-mono transition-colors border-l border-amber-500/25"
                                     :class="viewMode === 'focus' ? 'bg-cyan-600 text-white dark:bg-cyan-500 dark:text-slate-950 font-bold' : 'text-slate-500 dark:text-slate-300'">
                                 FOKUS
                             </button>
                             <button type="button" @click.prevent="switchMode('map')"
-                                    class="px-2.5 py-1.5 text-xs font-mono transition-colors border-l border-cyan-500/25"
+                                    class="px-2.5 py-1.5 text-xs font-mono transition-colors border-l border-amber-500/25"
                                     :class="viewMode === 'map' ? 'bg-cyan-600 text-white dark:bg-cyan-500 dark:text-slate-950 font-bold' : 'text-slate-500 dark:text-slate-300'">
                                 PETA RADAR
                             </button>
@@ -597,6 +616,230 @@
                                     : 'border-slate-300/70 dark:border-slate-700/80 text-slate-600 dark:text-slate-400 hover:border-cyan-500/60 hover:text-cyan-400'"
                                 x-text="sec === 'ALL' ? 'Reset Sektor' : sec"></button>
                     </template>
+                </div>
+            </section>
+
+            {{-- VIEW MODE 0: BROADCAST DIRECTOR DECK (OPSI 8) --}}
+            <section x-show="!commandMode && viewMode === 'director'" x-cloak class="space-y-3">
+                {{-- Top Stage: Giant Program Monitor (9 cols) + Director Deck (3 cols) --}}
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-3">
+                    {{-- Giant Program Monitor --}}
+                    <div id="director-stage"
+                         class="lg:col-span-9 rounded-2xl border border-amber-500/45 bg-slate-950 text-slate-100 shadow-2xl overflow-hidden flex flex-col">
+                        {{-- Program Monitor Top Bar --}}
+                        <div class="px-4 py-2.5 bg-[#0C0E14] border-b border-amber-500/25 flex flex-wrap items-center justify-between gap-2">
+                            <div class="flex items-center gap-2.5 min-w-0">
+                                <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded bg-rose-600 text-white font-mono text-[11px] font-bold tracking-wider shrink-0">
+                                    <span class="w-1.5 h-1.5 rounded-full bg-white animate-pulse"></span>
+                                    ON AIR
+                                </span>
+                                <h2 class="text-sm sm:text-base font-bold text-white truncate"
+                                    x-text="directorCam ? directorCam.name : 'Memuat Program Monitor...'"></h2>
+                            </div>
+                            <div class="flex items-center gap-2 font-mono text-[11px] shrink-0">
+                                <span class="px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/35 text-amber-300"
+                                      x-text="directorCam ? (directorCam.stream_type + ' · ' + directorCam.camera_code) : 'STANDBY'"></span>
+                                <button type="button" @click.prevent="stepDirector(-1)" title="Kamera Sebelumnya"
+                                        class="px-2 py-1 rounded border border-slate-700 hover:border-amber-400 text-slate-200 transition-colors cursor-pointer">&lsaquo; Prev</button>
+                                <button type="button" @click.prevent="stepDirector(1)" title="Kamera Berikutnya"
+                                        class="px-2 py-1 rounded border border-slate-700 hover:border-amber-400 text-slate-200 transition-colors cursor-pointer">Next &rsaquo;</button>
+                            </div>
+                        </div>
+
+                        {{-- Program Monitor Live Viewport --}}
+                        <div class="relative aspect-video w-full bg-[#050608] flex items-center justify-center overflow-hidden">
+                            <template x-if="!directorCam && !loading">
+                                <div class="text-center p-6 space-y-2">
+                                    <p class="font-mono text-sm text-amber-400">TIDAK ADA KAMERA SESUAI FILTER</p>
+                                    <p class="text-xs text-slate-400">Pilih sektor di panel Director Deck atau klik Reset Sektor.</p>
+                                </div>
+                            </template>
+
+                            <template x-if="directorCam && directorCam.status === 'Offline'">
+                                <div class="text-center p-6 space-y-2">
+                                    <span class="inline-block px-3 py-1 rounded bg-rose-600/20 border border-rose-500/40 text-rose-400 font-mono text-xs font-bold">NO SIGNAL // OFFLINE</span>
+                                    <p class="text-xs text-slate-400" x-text="directorCam.name"></p>
+                                </div>
+                            </template>
+
+                            <template x-if="directorCam && directorCam.status !== 'Offline' && (directorCam.stream_type === 'HLS' || directorCam.stream_type === 'RTSP_BRIDGE' || directorCam.stream_type === 'MP4')">
+                                <video id="director-video"
+                                       class="w-full h-full object-contain bg-black"
+                                       autoplay muted playsinline controls></video>
+                            </template>
+
+                            <template x-if="directorCam && directorCam.status !== 'Offline' && directorCam.stream_type === 'MJPEG'">
+                                <img :src="directorMjpegUrl()"
+                                     :alt="directorCam.name"
+                                     class="w-full h-full object-contain bg-black">
+                            </template>
+
+                            <template x-if="directorCam && directorCam.status !== 'Offline' && (directorCam.stream_type === 'Embed' || directorCam.stream_type === 'WebRTC' || directorCam.stream_type === 'Custom')">
+                                <iframe :src="directorPlaybackUrl()"
+                                        class="w-full h-full border-0 bg-black"
+                                        allow="autoplay; fullscreen; picture-in-picture"
+                                        allowfullscreen></iframe>
+                            </template>
+                        </div>
+
+                        {{-- Program Monitor Bottom Telemetry & Action Bar --}}
+                        <div class="px-4 py-2.5 bg-[#0C0E14] border-t border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
+                            <div class="text-slate-300 truncate min-w-0">
+                                <span class="text-amber-400" x-text="directorCam ? (directorCam.region || 'Umum') : '-'"></span>
+                                <span class="mx-1.5 text-slate-600">·</span>
+                                <span x-text="directorCam ? (directorCam.location || directorCam.source_portal) : '-'"></span>
+                            </div>
+                            <div x-show="directorCam" class="flex flex-wrap items-center gap-1.5 shrink-0">
+                                <button type="button" @click.prevent="snapshotDirector()"
+                                        class="px-2.5 py-1 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 transition-colors cursor-pointer">
+                                    Snapshot
+                                </button>
+                                <button type="button" @click.prevent="toggleDirectorProxy()"
+                                        class="px-2.5 py-1 rounded-md border transition-colors cursor-pointer"
+                                        :class="directorProxyForced ? 'bg-amber-500/20 border-amber-400 text-amber-300 font-semibold' : 'bg-slate-800 border-slate-700 text-slate-200 hover:border-amber-400'">
+                                    <span x-text="directorProxyForced ? 'Proxy: ON' : 'Paksa Proxy'"></span>
+                                </button>
+                                <button type="button" @click.prevent="togglePinCamera(directorCam)"
+                                        class="px-2.5 py-1 rounded-md border transition-colors cursor-pointer"
+                                        :class="directorCam && directorCam.is_pinned ? 'bg-amber-500 text-slate-950 border-amber-400 font-bold' : 'bg-slate-800 border-slate-700 text-slate-200 hover:border-amber-400'">
+                                    <span x-text="directorCam && directorCam.is_pinned ? 'Favorit ★' : 'Pin Favorit'"></span>
+                                </button>
+                                <button type="button" @click.prevent="openFocus(directorCam)"
+                                        class="px-2.5 py-1 rounded-md bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/40 text-cyan-300 transition-colors cursor-pointer">
+                                    Log Insiden
+                                </button>
+                                <button type="button" @click.prevent="fullscreenDirector()"
+                                        class="px-2.5 py-1 rounded-md bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold transition-colors cursor-pointer">
+                                    Fullscreen
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    {{-- Right Panel: Director Deck Controls & Live KPIs --}}
+                    <div class="lg:col-span-3 rounded-2xl border border-slate-300/80 dark:border-slate-800 bg-white/90 dark:bg-[#0C0E14] p-4 flex flex-col justify-between gap-4 shadow-xl">
+                        <div class="space-y-4">
+                            <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-2.5">
+                                <span class="font-mono text-xs font-bold tracking-wider text-amber-600 dark:text-amber-400">DIRECTOR DECK</span>
+                                <span class="font-mono text-[10px] text-slate-500 dark:text-slate-400" x-text="liveClock"></span>
+                            </div>
+
+                            {{-- Compact 2x2 Real-Time KPI Grid --}}
+                            <div class="grid grid-cols-2 gap-2 font-mono">
+                                <div class="rounded-xl bg-slate-100 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 p-2.5">
+                                    <div class="text-[10px] text-slate-500 dark:text-slate-400">TOTAL</div>
+                                    <div class="text-lg font-bold text-slate-900 dark:text-white" x-text="kpi.total_unique"></div>
+                                </div>
+                                <div class="rounded-xl bg-slate-100 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 p-2.5">
+                                    <div class="text-[10px] text-slate-500 dark:text-slate-400">ONLINE</div>
+                                    <div class="text-lg font-bold text-emerald-600 dark:text-emerald-400" x-text="kpi.online"></div>
+                                </div>
+                                <div class="rounded-xl bg-slate-100 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 p-2.5">
+                                    <div class="text-[10px] text-slate-500 dark:text-slate-400">OFFLINE</div>
+                                    <div class="text-lg font-bold text-rose-600 dark:text-rose-400" x-text="kpi.offline"></div>
+                                </div>
+                                <div class="rounded-xl bg-slate-100 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 p-2.5">
+                                    <div class="text-[10px] text-slate-500 dark:text-slate-400">DUPLIKAT</div>
+                                    <div class="text-lg font-bold text-amber-600 dark:text-amber-400" x-text="kpi.dedup_filtered"></div>
+                                </div>
+                            </div>
+
+                            {{-- Quick Sector Switching Buttons --}}
+                            <div class="space-y-1.5">
+                                <p class="font-mono text-[10px] uppercase tracking-wider text-slate-500 dark:text-slate-400">SEKTOR PRIORITAS</p>
+                                <div class="grid grid-cols-2 gap-1.5 font-mono text-[11px]">
+                                    <button type="button" @click.prevent="quickSector('Sekitar Monas')"
+                                            class="px-2.5 py-2 rounded-lg border text-left transition-all cursor-pointer truncate"
+                                            :class="filters.category === 'Sekitar Monas' ? 'bg-amber-500 text-slate-950 border-amber-400 font-bold' : 'bg-slate-100 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-amber-500/60'">
+                                        Sekitar Monas
+                                    </button>
+                                    <button type="button" @click.prevent="quickSector('Thamrin')"
+                                            class="px-2.5 py-2 rounded-lg border text-left transition-all cursor-pointer truncate"
+                                            :class="filters.category === 'Thamrin' ? 'bg-amber-500 text-slate-950 border-amber-400 font-bold' : 'bg-slate-100 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-amber-500/60'">
+                                        Thamrin
+                                    </button>
+                                    <button type="button" @click.prevent="quickSector('DKI Jakarta')"
+                                            class="px-2.5 py-2 rounded-lg border text-left transition-all cursor-pointer truncate"
+                                            :class="filters.region === 'DKI Jakarta' && filters.category === 'Semua' ? 'bg-amber-500 text-slate-950 border-amber-400 font-bold' : 'bg-slate-100 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-amber-500/60'">
+                                        DKI Jakarta
+                                    </button>
+                                    <button type="button" @click.prevent="quickSector('Kota Bandung')"
+                                            class="px-2.5 py-2 rounded-lg border text-left transition-all cursor-pointer truncate"
+                                            :class="filters.region === 'Kota Bandung' && filters.category === 'Semua' ? 'bg-amber-500 text-slate-950 border-amber-400 font-bold' : 'bg-slate-100 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-amber-500/60'">
+                                        Kota Bandung
+                                    </button>
+                                    <button type="button" @click.prevent="setCategory('Favorit')"
+                                            class="px-2.5 py-2 rounded-lg border text-left transition-all cursor-pointer truncate"
+                                            :class="filters.category === 'Favorit' ? 'bg-amber-500 text-slate-950 border-amber-400 font-bold' : 'bg-slate-100 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-amber-500/60'">
+                                        Favorit (<span x-text="kpi.pinned"></span>)
+                                    </button>
+                                    <button type="button" @click.prevent="quickSector('ALL')"
+                                            class="px-2.5 py-2 rounded-lg border text-left transition-all cursor-pointer truncate"
+                                            :class="filters.category === 'Semua' && filters.region === 'ALL' ? 'bg-amber-500 text-slate-950 border-amber-400 font-bold' : 'bg-slate-100 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-amber-500/60'">
+                                        Semua Kamera
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        {{-- Bottom Deck Actions --}}
+                        <div class="space-y-2 pt-3 border-t border-slate-200 dark:border-slate-800 font-mono text-xs">
+                            <div class="grid grid-cols-2 gap-1.5">
+                                <button type="button" @click.prevent="switchMode('grid')"
+                                        class="px-2.5 py-2 rounded-lg bg-slate-100 dark:bg-slate-900 hover:border-cyan-500 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 transition-colors cursor-pointer">
+                                    Grid Wall
+                                </button>
+                                <button type="button" @click.prevent="switchMode('map')"
+                                        class="px-2.5 py-2 rounded-lg bg-slate-100 dark:bg-slate-900 hover:border-cyan-500 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 transition-colors cursor-pointer">
+                                    Peta Radar
+                                </button>
+                            </div>
+                            <button type="button" @click.prevent="togglePatrol()"
+                                    class="w-full px-3 py-2 rounded-lg border font-semibold transition-colors cursor-pointer"
+                                    :class="patrolEnabled ? 'bg-amber-500/20 border-amber-400 text-amber-600 dark:text-amber-300' : 'bg-slate-100 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300'">
+                                <span x-text="patrolEnabled ? ('AUTO-PATROL AKTIF (' + patrolCountdown + 's)') : 'AKTIFKAN AUTO-PATROL'"></span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                {{-- Bottom Live Filmstrip Selector --}}
+                <div class="rounded-2xl border border-slate-300/80 dark:border-slate-800 bg-white/90 dark:bg-[#0C0E14] p-3 space-y-2.5 shadow-xl">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center gap-2 font-mono text-xs">
+                            <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+                            <span class="font-bold text-slate-800 dark:text-white">FILMSTRIP KAMERA</span>
+                            <span class="text-slate-500 dark:text-slate-400" x-text="'(' + cameras.length + ' tampil · Hal ' + meta.current_page + '/' + meta.last_page + ')'"></span>
+                        </div>
+                        <div x-show="meta.last_page > 1" class="inline-flex items-center gap-1 font-mono text-xs">
+                            <button type="button" @click.prevent="goToPage(meta.current_page - 1)" :disabled="meta.current_page <= 1"
+                                    class="px-2.5 py-1 rounded-md border border-slate-300 dark:border-slate-700 disabled:opacity-40 hover:border-amber-400 cursor-pointer">&lsaquo; Hal Sebelumnya</button>
+                            <button type="button" @click.prevent="goToPage(meta.current_page + 1)" :disabled="meta.current_page >= meta.last_page"
+                                    class="px-2.5 py-1 rounded-md border border-slate-300 dark:border-slate-700 disabled:opacity-40 hover:border-amber-400 cursor-pointer">Hal Berikutnya &rsaquo;</button>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6 gap-2.5">
+                        <template x-for="cam in cameras" :key="'film-' + cam.id">
+                            <button type="button"
+                                    @click.prevent="selectDirectorCam(cam)"
+                                    class="text-left rounded-xl p-2.5 border transition-all cursor-pointer flex flex-col justify-between gap-2 min-h-[82px]"
+                                    :class="directorCam && directorCam.id === cam.id
+                                        ? 'bg-amber-500/15 border-2 border-amber-400 shadow-[0_0_15px_rgba(245,158,11,0.2)]'
+                                        : 'bg-slate-100/90 dark:bg-slate-900/80 border-slate-200 dark:border-slate-800 hover:border-amber-500/60'">
+                                <div class="flex items-center justify-between gap-1 font-mono text-[10px]">
+                                    <span class="font-bold"
+                                          :class="directorCam && directorCam.id === cam.id ? 'text-amber-500 dark:text-amber-400' : (cam.status === 'Offline' ? 'text-rose-500' : 'text-emerald-600 dark:text-emerald-400')"
+                                          x-text="directorCam && directorCam.id === cam.id ? '● ON AIR' : (cam.status === 'Offline' ? '● OFF' : '● LIVE')"></span>
+                                    <span class="text-slate-500 dark:text-slate-400" x-text="cam.stream_type"></span>
+                                </div>
+                                <div>
+                                    <p class="text-xs font-semibold text-slate-900 dark:text-white line-clamp-1" x-text="cam.name"></p>
+                                    <p class="text-[10px] font-mono text-slate-500 dark:text-slate-400 truncate" x-text="cam.region || cam.source_portal"></p>
+                                </div>
+                            </button>
+                        </template>
+                    </div>
                 </div>
             </section>
 
@@ -826,19 +1069,21 @@
                     </p>
                 </div>
 
-                <div x-show="cameras.length > 0"
-                     class="grid"
-                     :class="commandMode
-                         ? commandGridClass()
-                         : {
-                             'gap-4 grid-cols-1': gridMode === '1x1',
-                             'gap-4 grid-cols-1 md:grid-cols-2': gridMode === '2x2',
-                             'gap-4 grid-cols-1 md:grid-cols-2 xl:grid-cols-3': gridMode === '3x3',
-                             'gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-4': gridMode === '4x4',
-                             'gap-2.5 grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-5': gridMode === '5x5'
-                         }">
-                    @include('components.camera-card')
-                </div>
+                <template x-if="viewMode === 'grid'">
+                    <div x-show="cameras.length > 0"
+                         class="grid"
+                         :class="commandMode
+                             ? commandGridClass()
+                             : {
+                                 'gap-4 grid-cols-1': gridMode === '1x1',
+                                 'gap-4 grid-cols-1 md:grid-cols-2': gridMode === '2x2',
+                                 'gap-4 grid-cols-1 md:grid-cols-2 xl:grid-cols-3': gridMode === '3x3',
+                                 'gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-4': gridMode === '4x4',
+                                 'gap-2.5 grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-5': gridMode === '5x5'
+                             }">
+                        @include('components.camera-card')
+                    </div>
+                </template>
 
                 {{-- Command Center Bottom Quick Sector Switcher Bar (Opsi C) --}}
                 <div x-show="commandMode" x-cloak
@@ -1244,7 +1489,12 @@ function commandCenter(config) {
         ecoMode: localStorage.getItem('cctv_eco') === 'true',
         commandMode: false,
         enteredFullscreenForCommand: false,
-        viewMode: 'grid',
+        viewMode: 'director',
+        directorCam: null,
+        directorHls: null,
+        directorProxyForced: false,
+        directorMjpegTimer: null,
+        directorMjpegTick: 0,
         patrolEnabled: false,
         patrolInterval: [30, 60].includes(Number(localStorage.getItem('cctv_patrol_sec'))) ? Number(localStorage.getItem('cctv_patrol_sec')) : 30,
         patrolCountdown: 30,
@@ -1369,6 +1619,7 @@ function commandCenter(config) {
 
         enterCommandMode() {
             this.cleanupFocusPlayer();
+            this.cleanupDirectorPlayer();
             this.viewMode = 'grid';
             this.commandMode = true;
             this.syncCommandUrl(true);
@@ -1484,9 +1735,21 @@ function commandCenter(config) {
             if (mode !== 'focus') {
                 this.cleanupFocusPlayer();
             }
+            if (mode !== 'director') {
+                this.cleanupDirectorPlayer();
+            }
             this.viewMode = mode;
             if (mode === 'map') {
                 this.$nextTick(() => this.loadRadarMap());
+            } else if (mode === 'director') {
+                this.$nextTick(() => {
+                    if (this.cameras.length > 0) {
+                        const target = this.directorCam
+                            ? (this.cameras.find(c => c.id === this.directorCam.id) || this.cameras[0])
+                            : this.cameras[0];
+                        this.selectDirectorCam(target);
+                    }
+                });
             }
         },
 
@@ -1573,6 +1836,7 @@ function commandCenter(config) {
                 this.cameras = cached.data;
                 this.meta = cached.meta;
                 this.kpi = cached.kpi;
+                this.syncDirectorSelection();
                 return;
             }
 
@@ -1598,10 +1862,133 @@ function commandCenter(config) {
                 this.meta = json.meta;
                 this.kpi = json.kpi;
                 if (json.meta?.next_code) this.nextCode = json.meta.next_code;
+                this.syncDirectorSelection();
             } catch (e) {
                 this.showToast(e.message || 'Gagal memuat data kamera', 'error');
             } finally {
                 this.loading = false;
+            }
+        },
+
+        syncDirectorSelection() {
+            if (this.viewMode !== 'director') return;
+            if (this.cameras.length > 0) {
+                const stillHere = this.directorCam ? this.cameras.find(c => c.id === this.directorCam.id) : null;
+                this.selectDirectorCam(stillHere || this.cameras[0]);
+            } else {
+                this.cleanupDirectorPlayer();
+                this.directorCam = null;
+            }
+        },
+
+        directorPlaybackUrl() {
+            const cam = this.directorCam;
+            if (!cam) return '';
+            if (this.directorProxyForced && cam.proxy_url) {
+                return cam.proxy_url;
+            }
+            return cam.resolved_stream_url || cam.stream_url || '';
+        },
+
+        directorMjpegUrl() {
+            const base = this.directorPlaybackUrl();
+            if (!base) return '';
+            const sep = base.includes('?') ? '&' : '?';
+            return base + sep + '_dir=' + this.directorMjpegTick;
+        },
+
+        selectDirectorCam(cam) {
+            if (!cam) return;
+            this.cleanupDirectorPlayer();
+            this.directorCam = cam;
+            this.directorProxyForced = Boolean(cam.use_proxy);
+            this.mountDirectorPlayer();
+        },
+
+        mountDirectorPlayer() {
+            const cam = this.directorCam;
+            if (!cam || cam.status === 'Offline') return;
+
+            this.cleanupDirectorPlayer();
+            if (cam.stream_type === 'MJPEG') {
+                this.directorMjpegTick = Date.now();
+                this.directorMjpegTimer = setInterval(() => {
+                    if (this.viewMode === 'director') this.directorMjpegTick = Date.now();
+                }, 2500);
+                return;
+            }
+
+            this.$nextTick(() => {
+                const video = document.getElementById('director-video');
+                if (!video) return;
+                const url = this.directorPlaybackUrl();
+                if (cam.stream_type === 'HLS' || cam.stream_type === 'RTSP_BRIDGE') {
+                    this.directorHls = createHlsPlayer(video, url, true, () => {
+                        if (!this.directorProxyForced && cam.proxy_url) {
+                            this.directorProxyForced = true;
+                            this.mountDirectorPlayer();
+                        }
+                    });
+                } else if (cam.stream_type === 'MP4') {
+                    video.src = url;
+                }
+            });
+        },
+
+        cleanupDirectorPlayer() {
+            if (this.directorHls) {
+                try { this.directorHls.destroy(); } catch (e) {}
+                this.directorHls = null;
+            }
+            if (this.directorMjpegTimer) {
+                clearInterval(this.directorMjpegTimer);
+                this.directorMjpegTimer = null;
+            }
+        },
+
+        toggleDirectorProxy() {
+            if (!this.directorCam) return;
+            this.directorProxyForced = !this.directorProxyForced;
+            this.mountDirectorPlayer();
+            this.showToast(this.directorProxyForced ? 'Proxy Server diaktifkan pada Program Monitor.' : 'Proxy Server dimatikan pada Program Monitor.');
+        },
+
+        stepDirector(delta) {
+            if (this.cameras.length === 0) return;
+            const idx = this.directorCam ? this.cameras.findIndex(c => c.id === this.directorCam.id) : -1;
+            const nextIdx = idx < 0 ? 0 : (idx + delta + this.cameras.length) % this.cameras.length;
+            this.selectDirectorCam(this.cameras[nextIdx]);
+        },
+
+        snapshotDirector() {
+            const video = document.getElementById('director-video');
+            if (!video || !video.videoWidth) {
+                this.showToast('Snapshot hanya tersedia saat stream video HLS/MP4 sedang aktif.', 'error');
+                return;
+            }
+            try {
+                const canvas = document.createElement('canvas');
+                canvas.width = video.videoWidth;
+                canvas.height = video.videoHeight;
+                canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+                const link = document.createElement('a');
+                const code = (this.directorCam && this.directorCam.camera_code) ? this.directorCam.camera_code : 'cctv';
+                link.download = code + '-' + Date.now() + '.png';
+                link.href = canvas.toDataURL('image/png');
+                link.click();
+                this.showToast('Snapshot PNG berhasil diunduh.');
+            } catch (e) {
+                this.showToast('Gagal mengambil snapshot (dibatasi CORS stream). Aktifkan Paksa Proxy terlebih dahulu.', 'error');
+            }
+        },
+
+        fullscreenDirector() {
+            const el = document.getElementById('director-stage');
+            if (!el) return;
+            if (!document.fullscreenElement && el.requestFullscreen) {
+                el.requestFullscreen().catch(() => {});
+            } else if (document.fullscreenElement && document.exitFullscreen) {
+                document.exitFullscreen().catch(() => {});
             }
         },
 

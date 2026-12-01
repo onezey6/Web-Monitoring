@@ -25,13 +25,14 @@ class StreamProxyService
         $timeout = (int) config('cctv.proxy.timeout', 15);
         $userAgent = (string) config('cctv.sync.user_agent');
 
-        $upstream = Http::timeout($timeout)
+        $upstream = Http::connectTimeout(4)
+            ->timeout($timeout)
             ->withHeaders(['User-Agent' => $userAgent])
             ->withOptions(['stream' => true, 'verify' => false])
             ->get($targetUrl);
 
         if (! $upstream->successful()) {
-            return response('Upstream stream unavailable (HTTP ' . $upstream->status() . ')', 502)
+            return response('Upstream stream unavailable (HTTP '.$upstream->status().')', 502)
                 ->header('Access-Control-Allow-Origin', '*');
         }
 
@@ -131,15 +132,16 @@ class StreamProxyService
                     $trimmed = preg_replace_callback('/URI="([^"]+)"/', function (array $m) use ($baseUrl, $proxyBase): string {
                         $abs = $this->resolveRelativeUrl($baseUrl, $m[1]);
 
-                        return 'URI="' . $proxyBase . '?url=' . urlencode($abs) . '"';
+                        return 'URI="'.$proxyBase.'?url='.urlencode($abs).'"';
                     }, $trimmed) ?? $trimmed;
                 }
                 $rewritten[] = $trimmed;
+
                 continue;
             }
 
             $absoluteSegmentUrl = $this->resolveRelativeUrl($baseUrl, $trimmed);
-            $rewritten[] = $proxyBase . '?url=' . urlencode($absoluteSegmentUrl);
+            $rewritten[] = $proxyBase.'?url='.urlencode($absoluteSegmentUrl);
         }
 
         return implode("\n", $rewritten);
@@ -154,7 +156,7 @@ class StreamProxyService
         $parsed = parse_url($baseUrl);
         $scheme = $parsed['scheme'] ?? 'https';
         $host = $parsed['host'] ?? '';
-        $port = isset($parsed['port']) ? ':' . $parsed['port'] : '';
+        $port = isset($parsed['port']) ? ':'.$parsed['port'] : '';
 
         if (str_starts_with($relative, '/')) {
             return "{$scheme}://{$host}{$port}{$relative}";
