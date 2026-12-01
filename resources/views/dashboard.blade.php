@@ -351,16 +351,18 @@
 
             <div class="space-y-1.5">
                 <button type="button" @click.prevent="togglePatrol()"
-                        title="Auto-Patrol Video Wall"
-                        class="w-full flex items-center gap-3 px-2.5 py-2.5 rounded-lg text-xs font-mono transition-all"
+                        :disabled="patrolScreening"
+                        title="Auto-Patrol Director Deck (Skrining Kamera Aktif)"
+                        class="w-full flex items-center gap-3 px-2.5 py-2.5 rounded-lg text-xs font-mono transition-all disabled:opacity-60"
                         :class="patrolEnabled
                             ? 'bg-amber-500/15 text-amber-500 border border-amber-500/40'
                             : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200/60 dark:hover:bg-slate-800/60'">
-                    <svg class="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                    <svg class="w-5 h-5 shrink-0" :class="patrolScreening ? 'animate-spin text-amber-400' : ''" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
                         <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                     </svg>
-                    <span x-show="railExpanded" class="truncate">Auto-Patrol (<span x-text="patrolInterval + 's'"></span>)</span>
+                    <span x-show="railExpanded" class="truncate"
+                          x-text="patrolScreening ? 'Menskrining...' : (patrolEnabled ? ('Patrol (' + patrolCountdown + 's)') : ('Auto-Patrol (' + patrolInterval + 's)'))"></span>
                 </button>
                 <div x-show="railExpanded" class="grid grid-cols-2 gap-1 px-1">
                     <button type="button" @click.prevent="setPatrolInterval(30)"
@@ -775,9 +777,10 @@
                                 </button>
                             </div>
                             <button type="button" @click.prevent="togglePatrol()"
-                                    class="w-full px-3 py-2 rounded-lg border font-semibold transition-colors cursor-pointer"
+                                    :disabled="patrolScreening"
+                                    class="w-full px-3 py-2 rounded-lg border font-semibold transition-colors cursor-pointer disabled:opacity-60"
                                     :class="patrolEnabled ? 'bg-amber-500/20 border-amber-400 text-amber-600 dark:text-amber-300' : 'bg-slate-100 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300'">
-                                <span x-text="patrolEnabled ? ('AUTO-PATROL AKTIF (' + patrolCountdown + 's)') : 'AKTIFKAN AUTO-PATROL'"></span>
+                                <span x-text="patrolScreening ? 'MENSKRINING KAMERA AKTIF...' : (patrolEnabled ? ('AUTO-PATROL AKTIF (' + patrolCountdown + 's)') : 'AKTIFKAN AUTO-PATROL')"></span>
                             </button>
                         </div>
                     </div>
@@ -1476,6 +1479,7 @@ function commandCenter(config) {
         directorMjpegTimer: null,
         directorMjpegTick: 0,
         patrolEnabled: false,
+        patrolScreening: false,
         patrolInterval: [30, 60].includes(Number(localStorage.getItem('cctv_patrol_sec'))) ? Number(localStorage.getItem('cctv_patrol_sec')) : 30,
         patrolCountdown: 30,
         patrolTimer: null,
