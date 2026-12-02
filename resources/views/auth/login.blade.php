@@ -284,9 +284,18 @@
                      return;
                  }
 
-                 const errMsg = data.message
-                     || (data.errors && data.errors.email && data.errors.email[0])
-                     || 'Kredensial otorisasi tidak valid. Periksa username/email dan kata sandi Admin.';
+                 if (res.status === 419) {
+                     this.ajaxError = 'Sesi halaman login sudah kedaluwarsa. Memuat ulang halaman...';
+                     setTimeout(() => window.location.reload(), 900);
+                     return;
+                 }
+
+                 const firstFieldError = data.errors
+                     ? Object.values(data.errors).flat().find(Boolean)
+                     : null;
+                 const errMsg = firstFieldError
+                     || data.message
+                     || 'Kredensial tidak valid. Periksa username/email dan kata sandi akun Anda (Admin/Viewer).';
                  this.ajaxError = errMsg;
                  this.loginDenied = true;
                  this.mosaicActive = true;
@@ -512,7 +521,7 @@
                 </div>
                 <div>
                     <h1 class="text-xl font-bold tracking-tight text-slate-900 dark:text-white">CCTV Command Center</h1>
-                    <p class="text-xs text-slate-500 dark:text-slate-400">Otorisasi Admin untuk akses kendali video terpadu</p>
+                    <p class="text-xs text-slate-500 dark:text-slate-400">Otorisasi Admin &amp; Viewer untuk akses kendali video terpadu</p>
                 </div>
             </div>
 
@@ -531,7 +540,7 @@
 
                 <div>
                     <label for="email" class="block text-xs font-mono uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">
-                        Username / Email Admin
+                        Username / Email (Admin / Viewer)
                     </label>
                     <input id="email"
                            name="email"
@@ -542,7 +551,7 @@
                            autocomplete="username"
                            @focus="focusUser()"
                            @blur="userFocused = false"
-                           placeholder="zey / admin@cctv-command.local"
+                           placeholder="zey / viewer / email@domain"
                            class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white/90 dark:bg-slate-950/80 px-3.5 py-2.5 text-sm font-mono text-slate-900 dark:text-white placeholder-slate-400 focus:border-cyan-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/20 transition-all">
                 </div>
 

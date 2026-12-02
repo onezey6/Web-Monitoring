@@ -196,6 +196,15 @@
                         Ganti (<span x-text="(sourceIndex + 1) + '/' + totalSources"></span>)
                     </button>
                     <button type="button"
+                            @click.prevent="toggleSelectCamera(cam)"
+                            :title="isCameraSelected(cam.id) ? 'Hapus dari Pantauan Command Center' : 'Pilih untuk Ditampilkan di Command Center'"
+                            class="text-[11px] font-mono px-2 py-1 rounded border transition-colors"
+                            :class="isCameraSelected(cam.id)
+                                ? 'bg-emerald-500/20 border-emerald-400 text-emerald-600 dark:text-emerald-300 font-bold'
+                                : 'border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-emerald-500 hover:text-emerald-400'">
+                        <span x-text="isCameraSelected(cam.id) ? '✓ Command' : '+ Command'"></span>
+                    </button>
+                    <button type="button"
                             @click="captureSnapshot()"
                             title="Tangkap Snapshot PNG"
                             class="text-[11px] font-mono px-2 py-1 rounded border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-cyan-500 hover:text-cyan-400 transition-colors">
@@ -207,7 +216,7 @@
                             class="text-[11px] font-mono px-2 py-1 rounded border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-amber-500 hover:text-amber-400 transition-colors">
                         Insiden <span x-show="cam.incidents_count > 0" class="text-amber-400" x-text="'(' + cam.incidents_count + ')'"></span>
                     </button>
-                    <button type="button"
+                    <button x-show="isAdmin" type="button"
                             @click="toggleCameraStatus(cam)"
                             class="text-[11px] font-mono px-2 py-1 rounded border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-cyan-500 transition-colors">
                         <span x-text="cam.status === 'Online' ? 'Set Offline' : 'Set Online'"></span>

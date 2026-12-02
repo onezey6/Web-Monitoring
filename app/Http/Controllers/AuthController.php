@@ -12,6 +12,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 
@@ -35,7 +36,11 @@ class AuthController extends Controller
 
     public function login(LoginRequest $request): RedirectResponse|JsonResponse
     {
-        $throttleKey = Str::transliterate(Str::lower($request->input('email')).'|'.$request->ip());
+        $identifier = trim((string) $request->input('email'));
+        $password = (string) $request->input('password');
+        $remember = $request->boolean('remember');
+        $lower = Str::lower($identifier);
+        $throttleKey = Str::transliterate($lower.'|'.$request->ip());
 
         if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
             $seconds = RateLimiter::availableIn($throttleKey);
@@ -50,19 +55,21 @@ class AuthController extends Controller
                 ->withErrors(['email' => $msg]);
         }
 
-        $identifier = trim((string) $request->input('email'));
-        $password = (string) $request->input('password');
-        $remember = $request->boolean('remember');
-        $lower = Str::lower($identifier);
-
-        $user = User::query()
+        $candidateQuery = User::query()
             ->whereRaw('LOWER(email) = ?', [$lower])
-            ->orWhereRaw('LOWER(name) = ?', [$lower])
-            ->first();
+            ->orWhereRaw('LOWER(name) = ?', [$lower]);
 
-        if (! $user || ! Hash::check($password, $user->password)) {
+        if (Schema::hasColumn('users', 'username')) {
+            $candidateQuery->orWhereRaw('LOWER(username) = ?', [$lower]);
+        }
+
+        $user = $candidateQuery
+            ->get()
+            ->first(fn (User $candidate): bool => Hash::check($password, $candidate->password));
+
+        if (! $user) {
             RateLimiter::hit($throttleKey, 60);
-            $msg = 'Kredensial otorisasi tidak valid. Periksa username/email dan kata sandi Admin.';
+            $msg = 'Kredensial tidak valid. Periksa username/email dan kata sandi akun Anda (Admin/Viewer).';
 
             if ($request->expectsJson()) {
                 return response()->json(['ok' => false, 'message' => $msg], 422);
@@ -105,23 +112,43 @@ class AuthController extends Controller
             'custom_presets.*.category' => ['nullable', 'string', 'max:50'],
             'custom_presets.*.region' => ['nullable', 'string', 'max:100'],
             'custom_presets.*.q' => ['nullable', 'string', 'max:100'],
+            'selected_camera_ids' => ['nullable', 'array', 'max:16'],
+            'selected_camera_ids.*' => ['integer', 'min:1'],
         ]);
 
         $pref = UserPreference::firstOrCreate(
             ['user_id' => $request->user()->id],
-            ['active_theme' => 'dark', 'default_grid' => '4x4', 'custom_presets' => []]
+            [
+                'active_theme' => 'dark',
+                'default_grid' => '4x4',
+                'custom_presets' => [],
+                'selected_camera_ids' => [],
+            ]
         );
 
-        $updates = array_filter($validated, fn ($v) => $v !== null);
+        $updates = array_filter($validated, fn ($v): bool => $v !== null);
         if ($request->has('custom_presets') && is_array($request->input('custom_presets'))) {
             $updates['custom_presets'] = array_values($validated['custom_presets'] ?? []);
+        }
+
+        if ($request->has('selected_camera_ids') && is_array($request->input('selected_camera_ids'))) {
+            $orderedUnique = array_values(array_unique(array_map('intval', $validated['selected_camera_ids'] ?? [])));
+            if ($orderedUnique !== []) {
+                $existingIds = Camera::query()->whereIn('id', $orderedUnique)->pluck('id')->all();
+                $existingMap = array_flip($existingIds);
+                $orderedUnique = array_values(array_filter(
+                    $orderedUnique,
+                    fn (int $id): bool => isset($existingMap[$id])
+                ));
+            }
+            $updates['selected_camera_ids'] = array_slice($orderedUnique, 0, 16);
         }
 
         $pref->update($updates);
 
         return response()->json([
             'status' => 'ok',
-            'preference' => $pref->only(['active_theme', 'default_grid', 'custom_presets']),
+            'preference' => $pref->only(['active_theme', 'default_grid', 'custom_presets', 'selected_camera_ids']),
         ]);
     }
 }

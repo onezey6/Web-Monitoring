@@ -44,6 +44,7 @@ Route::middleware('auth')->group(function (): void {
 
             Route::get('/users', [UserManagementController::class, 'index'])->name('api.users.index');
             Route::post('/users', [UserManagementController::class, 'store'])->name('api.users.store');
+            Route::put('/users/{user}', [UserManagementController::class, 'update'])->name('api.users.update');
             Route::delete('/users/{user}', [UserManagementController::class, 'destroy'])->name('api.users.destroy');
         });
     });

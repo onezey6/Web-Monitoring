@@ -12,12 +12,14 @@ class UserPreference extends Model
         'active_theme',
         'default_grid',
         'custom_presets',
+        'selected_camera_ids',
     ];
 
     protected function casts(): array
     {
         return [
             'custom_presets' => 'array',
+            'selected_camera_ids' => 'array',
         ];
     }
 

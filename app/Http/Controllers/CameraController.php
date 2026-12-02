@@ -61,6 +61,22 @@ class CameraController extends Controller
         $domesticRegions = $regionCounts->whereNotIn('region', self::FOREIGN_REGIONS)->values();
         $internationalRegions = $regionCounts->whereIn('region', self::FOREIGN_REGIONS)->values();
 
+        $savedSelectedIds = array_values(array_unique(array_map('intval', $preference->selected_camera_ids ?? [])));
+        $initialSelectedCameras = [];
+        if ($savedSelectedIds !== []) {
+            $byId = Camera::query()
+                ->withCount('incidents')
+                ->whereIn('id', $savedSelectedIds)
+                ->get()
+                ->keyBy('id');
+
+            foreach ($savedSelectedIds as $camId) {
+                if ($byId->has($camId)) {
+                    $initialSelectedCameras[] = $this->serializeCamera($byId->get($camId));
+                }
+            }
+        }
+
         return view('dashboard', [
             'preference' => $preference,
             'portals' => $portals,
@@ -70,21 +86,65 @@ class CameraController extends Controller
             'go2rtcBaseUrl' => config('cctv.go2rtc_base_url'),
             'lastSync' => $this->syncService->getLastSummary(),
             'isAdmin' => $request->user()->isAdmin(),
+            'initialSelectedCameras' => $initialSelectedCameras,
         ]);
     }
 
     public function index(Request $request): JsonResponse
     {
-        $query = $this->buildFilteredQuery($request)->withCount('incidents');
+        $rawIds = trim($request->string('ids')->toString());
+        $requestedIds = [];
+        if ($rawIds !== '') {
+            foreach (explode(',', $rawIds) as $part) {
+                $intId = (int) trim($part);
+                if ($intId > 0) {
+                    $requestedIds[] = $intId;
+                }
+            }
+            $requestedIds = array_slice(array_values(array_unique($requestedIds)), 0, 16);
+        }
 
-        $perPage = min(max((int) $request->integer('per_page', 12), 1), 48);
-        $paginator = $query
-            ->orderByRaw("CASE WHEN status = 'Online' THEN 0 ELSE 1 END")
-            ->orderByDesc('is_pinned')
-            ->orderByDesc('id')
-            ->paginate($perPage);
+        if ($requestedIds !== []) {
+            $foundById = Camera::query()
+                ->withCount('incidents')
+                ->whereIn('id', $requestedIds)
+                ->get()
+                ->keyBy('id');
 
-        $items = $paginator->getCollection()->map(fn (Camera $cam): array => $this->serializeCamera($cam));
+            $ordered = [];
+            foreach ($requestedIds as $camId) {
+                if ($foundById->has($camId)) {
+                    $ordered[] = $this->serializeCamera($foundById->get($camId));
+                }
+            }
+
+            $items = collect($ordered);
+            $meta = [
+                'current_page' => 1,
+                'last_page' => 1,
+                'per_page' => max(count($ordered), 1),
+                'total' => count($ordered),
+                'next_code' => $this->cameraCodeService->previewNextCode(),
+            ];
+        } else {
+            $query = $this->buildFilteredQuery($request)->withCount('incidents');
+
+            $perPage = min(max((int) $request->integer('per_page', 12), 1), 48);
+            $paginator = $query
+                ->orderByRaw("CASE WHEN status = 'Online' THEN 0 ELSE 1 END")
+                ->orderByDesc('is_pinned')
+                ->orderByDesc('id')
+                ->paginate($perPage);
+
+            $items = $paginator->getCollection()->map(fn (Camera $cam): array => $this->serializeCamera($cam));
+            $meta = [
+                'current_page' => $paginator->currentPage(),
+                'last_page' => $paginator->lastPage(),
+                'per_page' => $paginator->perPage(),
+                'total' => $paginator->total(),
+                'next_code' => $this->cameraCodeService->previewNextCode(),
+            ];
+        }
 
         $kpi = Cache::remember('cctv:kpi_summary', 30, function (): array {
             $totalUnique = Camera::count();
@@ -113,13 +173,7 @@ class CameraController extends Controller
 
         return response()->json([
             'data' => $items,
-            'meta' => [
-                'current_page' => $paginator->currentPage(),
-                'last_page' => $paginator->lastPage(),
-                'per_page' => $paginator->perPage(),
-                'total' => $paginator->total(),
-                'next_code' => $this->cameraCodeService->previewNextCode(),
-            ],
+            'meta' => $meta,
             'kpi' => $kpi,
         ]);
     }
