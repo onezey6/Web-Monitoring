@@ -3,10 +3,11 @@
         x-data="cameraPlayer(cam, camIdx)"
         x-init="initPlayer(true)"
         :style="cam.status === 'Offline' ? 'order: 99;' : (streamState === 'error' ? 'order: 50;' : 'order: 1;')"
-        class="hud-card hud-bracket hud-glow border overflow-hidden flex flex-col transition-all duration-200"
+        class="hud-card hud-bracket hud-glow border overflow-hidden flex flex-col transition-all duration-200 group/card"
         :class="[
             commandMode ? 'h-full min-h-0 rounded-2xl ring-1 ring-inset ring-white/10' : 'rounded-xl shadow-lg',
             (commandMode && (cameras.length === 5 || cameras.length === 8 || cameras.length === 11) && camIdx === 0) ? 'lg:col-span-2' : '',
+            (!commandMode && gridMode === '1+5' && camIdx === 0) ? 'md:col-span-2 md:row-span-2' : '',
             commandMode
                 ? (streamState === 'error'
                     ? 'border-rose-500/75 shadow-[0_12px_28px_rgba(0,0,0,0.65),0_0_18px_rgba(244,63,94,0.25)]'
@@ -53,7 +54,9 @@
 
         {{-- Video Viewport --}}
         <div x-ref="viewportEl"
-             class="relative bg-slate-950 overflow-hidden group"
+             @dblclick.prevent="openFocus(cam)"
+             title="Klik 2x untuk Zoom Fokus"
+             class="relative bg-slate-950 overflow-hidden group cursor-zoom-in"
              :class="commandMode ? 'flex-1 w-full h-full min-h-0' : 'aspect-video'">
             {{-- Offline / TV Static Overlay --}}
             <div x-show="cam.status === 'Offline'"
@@ -172,97 +175,91 @@
             </div>
         </div>
 
-        {{-- Card Body: Metadata + Actions (hidden in Command Center mode) --}}
+        {{-- Card Body: Clean Metadata + Compact Hover/Menu Actions (hidden in Command Center mode) --}}
         <div x-show="!commandMode"
-             class="flex-1 flex flex-col justify-between"
-             :class="(gridMode === '4x4' || gridMode === '5x5') ? 'p-2.5 gap-2' : 'p-3.5 gap-3'">
-            <div>
-                <h3 class="font-semibold text-slate-900 dark:text-white leading-snug"
-                    :class="gridMode === '5x5' ? 'text-xs' : 'text-sm'"
-                    x-text="cam.name"></h3>
-                <div class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-slate-500 dark:text-slate-400"
-                     :class="(gridMode === '4x4' || gridMode === '5x5') ? 'text-[11px]' : 'text-xs'">
-                    <span class="inline-flex items-center gap-1">
-                        <svg class="w-3.5 h-3.5 text-cyan-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+             x-data="{ menuOpen: false }"
+             @click.outside="menuOpen = false"
+             class="flex-1 flex flex-col justify-between relative"
+             :class="(gridMode === '4x4' || gridMode === '5x5') ? 'p-2.5 gap-1.5' : 'p-3 gap-2'">
+            <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                    <h3 class="font-semibold text-slate-900 dark:text-white leading-snug truncate"
+                        :class="gridMode === '5x5' ? 'text-xs' : 'text-sm'"
+                        x-text="cam.name"></h3>
+                    <div class="mt-0.5 flex items-center gap-1.5 text-slate-500 dark:text-slate-400 truncate"
+                         :class="(gridMode === '4x4' || gridMode === '5x5') ? 'text-[11px]' : 'text-xs'">
+                        <svg class="w-3 h-3 text-cyan-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
                             <path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
                         </svg>
-                        <span x-text="cam.region ? (cam.region + ' — ' + cam.location) : cam.location"></span>
-                    </span>
-                    <span class="font-mono text-[11px] text-slate-400" x-text="'SRC: ' + activePortalName"></span>
+                        <span class="truncate" x-text="cam.region ? (cam.region + ' — ' + cam.location) : cam.location"></span>
+                    </div>
                 </div>
-            </div>
 
-            {{-- Card Actions --}}
-            <div class="pt-2.5 border-t border-slate-200/80 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
-                <div class="flex flex-wrap items-center gap-1.5">
-                    <button type="button"
-                            x-show="totalSources > 1"
-                            @click="switchBackupSource()"
-                            class="text-[11px] font-mono px-2 py-1 rounded border border-cyan-500/40 text-cyan-700 dark:text-hudcyan hover:bg-cyan-500/10 transition-colors">
-                        Ganti (<span x-text="(sourceIndex + 1) + '/' + totalSources"></span>)
+                {{-- Compact Actions: Utama (1+5), + Command, and Menu ⋮ --}}
+                <div class="flex items-center gap-1 shrink-0">
+                    <button x-show="gridMode === '1+5' && camIdx > 0"
+                            type="button"
+                            @click.prevent="swapToMain(camIdx)"
+                            title="Tukar ke Layar Utama"
+                            class="text-[10px] font-mono px-2 py-1 rounded border border-amber-400/60 bg-amber-500/15 text-amber-400 hover:bg-amber-500/25 font-bold transition-colors">
+                        ⇄ Utama
                     </button>
                     <button type="button"
                             @click.prevent="toggleSelectCamera(cam)"
-                            :title="isCameraSelected(cam.id) ? 'Hapus dari Pantauan Command Center' : 'Pilih untuk Ditampilkan di Command Center'"
-                            class="text-[11px] font-mono px-2 py-1 rounded border transition-colors"
+                            :title="isCameraSelected(cam.id) ? 'Hapus dari Pilihan' : 'Pilih ke Board Campuran / Command'"
+                            class="text-[10px] font-mono px-1.5 py-1 rounded border transition-all"
                             :class="isCameraSelected(cam.id)
-                                ? 'bg-emerald-500/20 border-emerald-400 text-emerald-600 dark:text-emerald-300 font-bold'
-                                : 'border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-emerald-500 hover:text-emerald-400'">
-                        <span x-text="isCameraSelected(cam.id) ? '✓ Command' : '+ Command'"></span>
+                                ? 'bg-emerald-500/20 border-emerald-400 text-emerald-500 dark:text-emerald-300 font-bold'
+                                : 'border-slate-300 dark:border-slate-700 text-slate-500 dark:text-slate-400 opacity-80 group-hover/card:opacity-100 hover:border-emerald-500 hover:text-emerald-400'">
+                        <span x-text="isCameraSelected(cam.id) ? '✓' : '+'"></span>
                     </button>
-                    <button type="button"
-                            @click="captureSnapshot()"
-                            title="Tangkap Snapshot PNG"
-                            class="text-[11px] font-mono px-2 py-1 rounded border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-cyan-500 hover:text-cyan-400 transition-colors">
-                        Snapshot
-                    </button>
-                    <button type="button"
-                            @click="openIncidentModal(cam)"
-                            title="Catat Insiden / Log"
-                            class="text-[11px] font-mono px-2 py-1 rounded border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-amber-500 hover:text-amber-400 transition-colors">
-                        Insiden <span x-show="cam.incidents_count > 0" class="text-amber-400" x-text="'(' + cam.incidents_count + ')'"></span>
-                    </button>
-                    <button x-show="isAdmin" type="button"
-                            @click="toggleCameraStatus(cam)"
-                            class="text-[11px] font-mono px-2 py-1 rounded border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-cyan-500 transition-colors">
-                        <span x-text="cam.status === 'Online' ? 'Set Offline' : 'Set Online'"></span>
-                    </button>
-                </div>
-
-                <div class="flex items-center gap-1">
-                    <button type="button"
-                            @click="forceReloadStream()"
-                            title="Segarkan Stream Kamera Ini"
-                            class="p-1.5 rounded-lg text-slate-500 hover:text-emerald-400 hover:bg-emerald-500/10 transition-colors">
-                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-                        </svg>
-                    </button>
-                    <button type="button"
-                            @click="openFocus(cam)"
-                            title="Fokus Command Center"
-                            class="p-1.5 rounded-lg text-slate-500 hover:text-cyan-400 hover:bg-cyan-500/10 transition-colors">
-                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" />
-                        </svg>
-                    </button>
-                    <button x-show="isAdmin" type="button"
-                            @click="openEditModal(cam)"
-                            title="Edit Kamera"
-                            class="p-1.5 rounded-lg text-slate-500 hover:text-cyan-500 hover:bg-cyan-500/10 transition-colors">
-                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                        </svg>
-                    </button>
-                    <button x-show="isAdmin" type="button"
-                            @click="askDeleteCamera(cam)"
-                            title="Hapus Kamera"
-                            class="p-1.5 rounded-lg text-slate-500 hover:text-rose-500 hover:bg-rose-500/10 transition-colors">
-                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                        </svg>
-                    </button>
+                    <div class="relative">
+                        <button type="button"
+                                @click.prevent="menuOpen = !menuOpen"
+                                title="Menu Aksi Kamera"
+                                class="p-1 rounded-lg border border-slate-300/70 dark:border-slate-700/80 text-slate-500 dark:text-slate-300 hover:border-cyan-500 hover:text-cyan-400 transition-colors">
+                            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 5v.01M12 12v.01M12 19v.01" />
+                            </svg>
+                        </button>
+                        <div x-show="menuOpen" x-cloak
+                             x-transition
+                             class="absolute right-0 bottom-full mb-1.5 w-44 rounded-xl border border-slate-300 dark:border-cyan-500/40 bg-white dark:bg-slate-950 shadow-2xl p-1.5 z-30 font-mono text-[11px] space-y-0.5">
+                            <button type="button" @click="openFocus(cam); menuOpen = false"
+                                    class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-cyan-500/15 text-slate-700 dark:text-slate-200 flex items-center justify-between">
+                                <span>Zoom Fokus</span><span class="text-[10px] text-cyan-400">2x Klik</span>
+                            </button>
+                            <button type="button" @click="forceReloadStream(); menuOpen = false"
+                                    class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-emerald-500/15 text-slate-700 dark:text-slate-200">
+                                Segarkan Stream
+                            </button>
+                            <button type="button" @click="captureSnapshot(); menuOpen = false"
+                                    class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-cyan-500/15 text-slate-700 dark:text-slate-200">
+                                Snapshot PNG
+                            </button>
+                            <button type="button" @click="openIncidentModal(cam); menuOpen = false"
+                                    class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-amber-500/15 text-slate-700 dark:text-slate-200 flex items-center justify-between">
+                                <span>Catat Insiden</span>
+                                <span x-show="cam.incidents_count > 0" class="text-amber-400" x-text="'(' + cam.incidents_count + ')'"></span>
+                            </button>
+                            <button x-show="totalSources > 1" type="button" @click="switchBackupSource(); menuOpen = false"
+                                    class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-cyan-500/15 text-cyan-500">
+                                Ganti Jalur (<span x-text="(sourceIndex + 1) + '/' + totalSources"></span>)
+                            </button>
+                            <button x-show="isAdmin" type="button" @click="toggleCameraStatus(cam); menuOpen = false"
+                                    class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-200/60 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200"
+                                    x-text="cam.status === 'Online' ? 'Set Offline' : 'Set Online'"></button>
+                            <button x-show="isAdmin" type="button" @click="openEditModal(cam); menuOpen = false"
+                                    class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-cyan-500/15 text-cyan-500">
+                                Edit Kamera
+                            </button>
+                            <button x-show="isAdmin" type="button" @click="askDeleteCamera(cam); menuOpen = false"
+                                    class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-rose-500/15 text-rose-500">
+                                Hapus Kamera
+                            </button>
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>

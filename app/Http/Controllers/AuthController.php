@@ -106,12 +106,14 @@ class AuthController extends Controller
     {
         $validated = $request->validate([
             'active_theme' => ['nullable', 'in:dark,light'],
-            'default_grid' => ['nullable', 'in:1x1,2x2,3x3,4x4,5x5'],
+            'default_grid' => ['nullable', 'in:1x1,2x2,3x3,4x4,5x5,1+5'],
             'custom_presets' => ['nullable', 'array', 'max:20'],
             'custom_presets.*.name' => ['required_with:custom_presets', 'string', 'max:40'],
             'custom_presets.*.category' => ['nullable', 'string', 'max:50'],
             'custom_presets.*.region' => ['nullable', 'string', 'max:100'],
             'custom_presets.*.q' => ['nullable', 'string', 'max:100'],
+            'custom_presets.*.ids' => ['nullable', 'array', 'max:32'],
+            'custom_presets.*.ids.*' => ['integer', 'min:1'],
             'selected_camera_ids' => ['nullable', 'array'],
             'selected_camera_ids.*' => ['integer', 'min:1'],
         ]);

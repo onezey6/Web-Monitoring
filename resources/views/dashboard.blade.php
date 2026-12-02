@@ -571,35 +571,42 @@
         <main class="flex-1 min-w-0 mx-auto transition-all"
               :class="commandMode ? 'w-full max-w-none flex-1 min-h-0 flex flex-col p-2 gap-2 overflow-hidden bg-[radial-gradient(ellipse_at_top,_rgba(6,182,212,0.09),_transparent_65%)]' : 'w-full max-w-[1800px] px-3 sm:px-5 py-4 space-y-4'">
 
-            {{-- 4-COLUMN BENTO KPI GRID --}}
-            <section x-show="!commandMode && viewMode !== 'director'" class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-                <div class="hud-glass hud-bracket border border-slate-300/80 dark:border-cyan-500/25 rounded-xl p-3.5 sm:p-4">
-                    <p class="font-mono text-[10px] sm:text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">Total Kamera Unik</p>
-                    <p class="mt-1 font-mono text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white" x-text="kpi.total_unique"></p>
-                    <p class="mt-1 text-[11px] text-cyan-600 dark:text-hudcyan font-mono" x-text="kpi.with_gps + ' TITIK GPS RADAR'"></p>
+            {{-- COMPACT 1-ROW TELEMETRY KPI STRIP --}}
+            <section x-show="!commandMode && viewMode !== 'director'"
+                     class="hud-glass border border-slate-300/80 dark:border-cyan-500/25 rounded-xl px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
+                <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+                    <div class="flex items-center gap-1.5">
+                        <span class="text-slate-500 dark:text-slate-400">KAMERA:</span>
+                        <span class="font-bold text-slate-900 dark:text-white" x-text="kpi.total_unique"></span>
+                        <span class="hidden sm:inline text-[10px] text-cyan-600 dark:text-hudcyan" x-text="'(' + kpi.with_gps + ' GPS)'"></span>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                        <span class="text-slate-500 dark:text-slate-400">ONLINE:</span>
+                        <span class="font-bold text-emerald-600 dark:text-hudemerald" x-text="kpi.online"></span>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>
+                        <span class="text-slate-500 dark:text-slate-400">OFFLINE:</span>
+                        <span class="font-bold text-rose-600 dark:text-hudcrimson" x-text="kpi.offline"></span>
+                    </div>
+                    <div class="hidden md:flex items-center gap-1.5">
+                        <span class="text-slate-500 dark:text-slate-400">CADANGAN:</span>
+                        <span class="font-bold text-cyan-600 dark:text-hudcyan" x-text="kpi.backup_streams"></span>
+                    </div>
                 </div>
-
-                <div class="hud-glass hud-bracket border border-slate-300/80 dark:border-emerald-500/25 rounded-xl p-3.5 sm:p-4">
-                    <p class="font-mono text-[10px] sm:text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">Kamera Online</p>
-                    <p class="mt-1 font-mono text-2xl sm:text-3xl font-bold text-emerald-600 dark:text-hudemerald" x-text="kpi.online"></p>
-                    <p class="mt-1 text-[11px] text-emerald-600 dark:text-hudemerald font-mono" x-text="kpi.pinned + ' DISIMPAN FAVORIT'"></p>
-                </div>
-
-                <div class="hud-glass hud-bracket border border-slate-300/80 dark:border-rose-500/25 rounded-xl p-3.5 sm:p-4">
-                    <p class="font-mono text-[10px] sm:text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">Kamera Offline</p>
-                    <p class="mt-1 font-mono text-2xl sm:text-3xl font-bold text-rose-600 dark:text-hudcrimson" x-text="kpi.offline"></p>
-                    <p class="mt-1 text-[11px] text-rose-600 dark:text-hudcrimson font-mono">NO SIGNAL</p>
-                </div>
-
-                <div class="hud-glass hud-bracket border border-slate-300/80 dark:border-cyan-500/25 rounded-xl p-3.5 sm:p-4">
-                    <p class="font-mono text-[10px] sm:text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">Duplikat Tersaring</p>
-                    <p class="mt-1 font-mono text-2xl sm:text-3xl font-bold text-cyan-600 dark:text-hudcyan" x-text="kpi.dedup_filtered"></p>
-                    <p class="mt-1 text-[11px] text-slate-500 dark:text-slate-400 font-mono" x-text="kpi.backup_streams + ' JALUR CADANGAN'"></p>
+                <div class="flex items-center gap-2">
+                    <span class="hidden xl:inline text-[10px] text-slate-400">Shortcut: <kbd class="px-1 rounded bg-slate-800 text-cyan-300">/</kbd> Cari · <kbd class="px-1 rounded bg-slate-800 text-cyan-300">1-4</kbd> Sektor · <kbd class="px-1 rounded bg-slate-800 text-cyan-300">F</kbd> Layar Penuh</span>
+                    <button type="button"
+                            @click.prevent="filterExpanded = !filterExpanded"
+                            class="px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-700 hover:border-cyan-500 text-[11px] text-slate-600 dark:text-slate-300 transition-colors">
+                        <span x-text="filterExpanded ? 'Tutup Filter ▴' : 'Filter & Pencarian ▾'"></span>
+                    </button>
                 </div>
             </section>
 
             {{-- FILTER BAR, VIEW SWITCHER, & QUICK SECTORS --}}
-            <section x-show="!commandMode" class="hud-glass border border-slate-300/80 dark:border-cyan-500/25 rounded-xl p-3.5 sm:p-4 space-y-3">
+            <section x-show="!commandMode" class="hud-glass border border-slate-300/80 dark:border-cyan-500/25 rounded-xl p-3 sm:p-3.5 space-y-2.5">
                 <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
                     <div class="flex flex-wrap items-center gap-2">
                         {{-- Category Tabs --}}
@@ -648,12 +655,13 @@
                     </div>
 
                     {{-- Search + Dropdowns + Grid Switcher --}}
-                    <div class="flex flex-wrap items-center gap-2">
+                    <div x-show="filterExpanded" x-collapse class="flex flex-wrap items-center gap-2">
                         <div class="relative flex-1 min-w-[170px]">
                             <input type="text"
+                                   x-ref="searchInput"
                                    x-model="filters.q"
                                    @input.debounce.350ms="onFilterChanged()"
-                                   placeholder="Cari nama, kode CAM, lokasi..."
+                                   placeholder="Cari nama, kode CAM, lokasi... (Tekan /)"
                                    class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white/80 dark:bg-slate-900/80 pl-8 pr-3 py-1.5 text-xs font-mono focus:border-cyan-500 focus:outline-none">
                             <svg class="w-4 h-4 text-slate-400 absolute left-2.5 top-2" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
@@ -703,9 +711,10 @@
                         </select>
 
                         <div x-show="viewMode === 'grid'" class="inline-flex rounded-lg border border-slate-300 dark:border-slate-700 overflow-hidden">
-                            <template x-for="g in ['1x1', '2x2', '3x3', '4x4', '5x5']" :key="g">
+                            <template x-for="g in ['1x1', '2x2', '3x3', '4x4', '5x5', '1+5']" :key="g">
                                 <button type="button"
                                         @click.prevent="setGrid(g)"
+                                        :title="g === '1+5' ? 'Layout L-Shape: 1 Kamera Utama Besar + 5 Samping' : ('Grid ' + g)"
                                         class="px-2 py-1.5 text-[11px] font-mono transition-colors"
                                         :class="gridMode === g
                                             ? 'bg-cyan-600 text-white dark:bg-cyan-500 dark:text-slate-950 font-bold'
@@ -755,6 +764,30 @@
                                     : 'border-slate-300/70 dark:border-slate-700/80 text-slate-600 dark:text-slate-400 hover:border-cyan-500/60 hover:text-cyan-400'"
                                 x-text="sec === 'ALL' ? 'Reset Sektor' : sec"></button>
                     </template>
+                </div>
+
+                {{-- Saved Cross-Sector Board Presets --}}
+                <div x-show="boardPresets().length > 0 || selectedCameras.length > 0" x-cloak
+                     class="pt-2 border-t border-slate-200/60 dark:border-slate-800/70 flex flex-wrap items-center gap-1.5 font-mono text-[11px]">
+                    <span class="text-[10px] uppercase tracking-wider text-emerald-500 font-bold mr-1">BOARD CAMPURAN:</span>
+                    <template x-for="(bp, bpIdx) in boardPresets()" :key="'bp-' + bpIdx">
+                        <div class="inline-flex items-center rounded-full border border-emerald-500/45 bg-emerald-500/10 overflow-hidden">
+                            <button type="button" @click.prevent="applyBoardPreset(bp)"
+                                    class="px-2.5 py-0.5 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20 font-semibold"
+                                    x-text="bp.name + ' (' + (bp.ids?.length || 0) + ')'"></button>
+                            <button type="button" @click.prevent="deleteBoardPreset(bp.name)"
+                                    title="Hapus Board"
+                                    class="px-1.5 py-0.5 text-rose-400 hover:bg-rose-500/20 border-l border-emerald-500/30">✕</button>
+                        </div>
+                    </template>
+                    <div x-show="selectedCameras.length > 0" class="inline-flex items-center gap-1 ml-auto">
+                        <input type="text" x-model="presetNameInput" maxlength="40" placeholder="Nama board (mis: Jalur VIP)"
+                               class="rounded-lg border border-slate-300 dark:border-slate-700 bg-white/80 dark:bg-slate-900/80 px-2 py-0.5 text-[11px] w-40 focus:border-emerald-500 focus:outline-none">
+                        <button type="button" @click.prevent="saveSelectedBoardPreset()" :disabled="presetSaving"
+                                class="px-2.5 py-0.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-semibold disabled:opacity-50">
+                            + Simpan Board (<span x-text="selectedCameras.length"></span>)
+                        </button>
+                    </div>
                 </div>
             </section>
 
@@ -1516,7 +1549,8 @@
                                  'gap-4 grid-cols-1 md:grid-cols-2': gridMode === '2x2',
                                  'gap-4 grid-cols-1 md:grid-cols-2 xl:grid-cols-3': gridMode === '3x3',
                                  'gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-4': gridMode === '4x4',
-                                 'gap-2.5 grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-5': gridMode === '5x5'
+                                 'gap-2.5 grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-5': gridMode === '5x5',
+                                 'gap-3 grid-cols-1 md:grid-cols-3': gridMode === '1+5'
                              }">
                         @include('components.camera-card')
                     </div>
@@ -2169,6 +2203,7 @@ function commandCenter(config) {
         gridMode: localStorage.getItem('cctv_grid') || config.initialGrid || '4x4',
         customPerPage: ['8', '12', '16'].includes(localStorage.getItem('cctv_per_page')) ? localStorage.getItem('cctv_per_page') : '16',
         railExpanded: localStorage.getItem('cctv_rail') !== 'false',
+        filterExpanded: true,
         ecoMode: localStorage.getItem('cctv_eco') === 'true',
         isAdmin: Boolean(config.isAdmin),
         commandMode: false,
@@ -2912,11 +2947,78 @@ function commandCenter(config) {
         },
 
         perPageForGrid() {
+            if (this.gridMode === '1+5') {
+                return '6';
+            }
             if (['8', '12', '16'].includes(String(this.customPerPage))) {
                 return String(this.customPerPage);
             }
-            const defaults = { '1x1': '8', '2x2': '8', '3x3': '12', '4x4': '16', '5x5': '16' };
+            const defaults = { '1x1': '8', '2x2': '8', '3x3': '12', '4x4': '16', '5x5': '16', '1+5': '6' };
             return defaults[this.gridMode] || '16';
+        },
+
+        swapToMain(camIdx) {
+            if (!Array.isArray(this.cameras) || camIdx <= 0 || camIdx >= this.cameras.length) return;
+            const copy = [...this.cameras];
+            const [picked] = copy.splice(camIdx, 1);
+            copy.unshift(picked);
+            this.cameras = copy;
+        },
+
+        boardPresets() {
+            return (this.customPresets || []).filter(p => p && Array.isArray(p.ids) && p.ids.length > 0);
+        },
+
+        async saveSelectedBoardPreset() {
+            const name = (this.presetNameInput || '').trim();
+            if (!name) {
+                this.showToast('Isi nama Board Campuran terlebih dahulu.', 'error');
+                return;
+            }
+            if (this.selectedCameras.length === 0) {
+                this.showToast('Pilih minimal 1 kamera untuk disimpan ke Board.', 'error');
+                return;
+            }
+            this.presetSaving = true;
+            try {
+                const ids = this.selectedCameras.map(c => Number(c.id)).filter(id => id > 0);
+                const next = [
+                    ...(this.customPresets || []).filter(p => p && p.name !== name),
+                    { name, category: 'Pilihan', region: 'ALL', q: '', ids },
+                ].slice(0, 20);
+                this.customPresets = next;
+                this.presetNameInput = '';
+                await this.persistPreferences({ custom_presets: next });
+                this.showToast(`Board "${name}" (${ids.length} kamera) tersimpan.`);
+            } finally {
+                this.presetSaving = false;
+            }
+        },
+
+        async applyBoardPreset(bp) {
+            if (!bp || !Array.isArray(bp.ids) || bp.ids.length === 0) return;
+            try {
+                await this.persistPreferences({ selected_camera_ids: bp.ids });
+                const res = await fetch(`${this.baseUrl}/api/cameras?ids=${bp.ids.join(',')}&per_page=48`, {
+                    headers: { 'Accept': 'application/json' },
+                });
+                const json = await res.json();
+                if (res.ok && Array.isArray(json.data)) {
+                    this.selectedCameras = json.data;
+                    this.viewMode = 'grid';
+                    this.filters.category = 'Pilihan';
+                    this.cameras = json.data;
+                    this.meta = { current_page: 1, last_page: 1, total: json.data.length };
+                    this.showToast(`Board "${bp.name}" aktif (${json.data.length} kamera lintas sektor).`);
+                }
+            } catch (_) {}
+        },
+
+        async deleteBoardPreset(name) {
+            const next = (this.customPresets || []).filter(p => p && p.name !== name);
+            this.customPresets = next;
+            await this.persistPreferences({ custom_presets: next });
+            this.showToast(`Board "${name}" dihapus.`);
         },
 
         setPerPage(val) {
@@ -3697,7 +3799,41 @@ function commandCenter(config) {
 
         handleGlobalKeydown(event) {
             const tag = (event.target?.tagName || '').toLowerCase();
-            if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+            if (tag === 'input' || tag === 'textarea' || tag === 'select') {
+                if (event.key === 'Escape') event.target.blur();
+                return;
+            }
+            if (event.key === '/') {
+                event.preventDefault();
+                this.filterExpanded = true;
+                this.$nextTick(() => this.$refs.searchInput?.focus());
+                return;
+            }
+            if (event.key === '1') {
+                event.preventDefault();
+                this.quickSector('Sekitar Monas');
+                return;
+            }
+            if (event.key === '2') {
+                event.preventDefault();
+                this.quickSector('Sekitar DPR MPR');
+                return;
+            }
+            if (event.key === '3') {
+                event.preventDefault();
+                this.quickSector('Thamrin');
+                return;
+            }
+            if (event.key === '4') {
+                event.preventDefault();
+                this.quickSector('Kota Bandung');
+                return;
+            }
+            if ((event.key === 'f' || event.key === 'F') && !event.ctrlKey && !event.metaKey) {
+                event.preventDefault();
+                this.toggleVideoWall();
+                return;
+            }
             if (this.selectorPreviewCam && event.key === 'Escape') {
                 event.preventDefault();
                 this.closeSelectorPreview();
