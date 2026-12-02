@@ -668,40 +668,91 @@
                             </svg>
                         </div>
 
-                        <select x-model="filters.source_portal" @change="onFilterChanged()"
-                                class="rounded-lg border border-slate-300 dark:border-slate-700 bg-white/80 dark:bg-slate-900/80 px-2.5 py-1.5 text-xs font-mono focus:border-cyan-500 focus:outline-none">
-                            <option value="ALL">Semua Portal</option>
-                            @foreach($portals as $portal)
-                                <option value="{{ $portal }}">{{ $portal }}</option>
-                            @endforeach
-                        </select>
+                        @php
+                            $searchableSelects = [
+                                [
+                                    'key' => 'portal',
+                                    'defaultLabel' => 'Semua Portal',
+                                    'getter' => '() => filters.source_portal',
+                                    'setter' => '(v) => { filters.source_portal = v; onFilterChanged(); }',
+                                    'placeholder' => 'Ketik nama portal...',
+                                    'width' => 'w-56',
+                                    'options' => $portals->map(fn ($p) => ['value' => $p, 'label' => $p, 'group' => 'Portal'])->values()->all(),
+                                ],
+                                [
+                                    'key' => 'country',
+                                    'defaultLabel' => 'Semua Negara',
+                                    'getter' => '() => filters.country',
+                                    'setter' => "(v) => { filters.country = v; filters.region = 'ALL'; onFilterChanged(); }",
+                                    'placeholder' => 'Ketik negara...',
+                                    'width' => 'w-48',
+                                    'options' => [
+                                        ['value' => 'Indonesia', 'label' => 'Indonesia', 'group' => 'Negara'],
+                                        ['value' => 'Inggris', 'label' => 'Inggris', 'group' => 'Negara'],
+                                        ['value' => 'Finlandia', 'label' => 'Finlandia', 'group' => 'Negara'],
+                                        ['value' => 'Malaysia', 'label' => 'Malaysia', 'group' => 'Negara'],
+                                        ['value' => 'Singapura', 'label' => 'Singapura', 'group' => 'Negara'],
+                                    ],
+                                ],
+                                [
+                                    'key' => 'region',
+                                    'defaultLabel' => 'Semua Daerah',
+                                    'getter' => '() => filters.region',
+                                    'setter' => '(v) => { filters.region = v; onFilterChanged(); }',
+                                    'placeholder' => 'Ketik nama daerah/kota...',
+                                    'width' => 'w-64',
+                                    'options' => array_merge(
+                                        $domesticRegions->map(fn ($r) => ['value' => $r->region, 'label' => "{$r->region} ({$r->total})", 'group' => 'Indonesia'])->all(),
+                                        $internationalRegions->map(fn ($r) => ['value' => $r->region, 'label' => "{$r->region} ({$r->total})", 'group' => 'Luar Negeri'])->all()
+                                    ),
+                                ],
+                            ];
+                        @endphp
 
-                        <select x-model="filters.country" @change="filters.region = 'ALL'; onFilterChanged()"
-                                class="rounded-lg border border-slate-300 dark:border-slate-700 bg-white/80 dark:bg-slate-900/80 px-2.5 py-1.5 text-xs font-mono focus:border-cyan-500 focus:outline-none">
-                            <option value="ALL">Semua Negara</option>
-                            <option value="Indonesia">Indonesia</option>
-                            <option value="Inggris">Inggris</option>
-                            <option value="Finlandia">Finlandia</option>
-                            <option value="Malaysia">Malaysia</option>
-                            <option value="Singapura">Singapura</option>
-                        </select>
+                        @foreach($searchableSelects as $sel)
+                            <div class="relative"
+                                 x-data="searchableFilter(@js($sel['options']), @js($sel['defaultLabel']), {{ $sel['getter'] }}, {{ $sel['setter'] }})"
+                                 @click.outside="close()"
+                                 @keydown.escape.window="close()">
+                                <button type="button"
+                                        @click.prevent="toggle()"
+                                        class="inline-flex items-center justify-between gap-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white/80 dark:bg-slate-900/80 px-2.5 py-1.5 text-xs font-mono text-slate-700 dark:text-slate-200 hover:border-cyan-500 focus:border-cyan-500 focus:outline-none max-w-[190px]">
+                                    <span class="truncate" x-text="currentLabel()"></span>
+                                    <svg class="w-3.5 h-3.5 text-slate-400 shrink-0 transition-transform" :class="open ? 'rotate-180 text-cyan-400' : ''" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+                                    </svg>
+                                </button>
 
-                        <select x-model="filters.region" @change="onFilterChanged()"
-                                class="rounded-lg border border-slate-300 dark:border-slate-700 bg-white/80 dark:bg-slate-900/80 px-2.5 py-1.5 text-xs font-mono focus:border-cyan-500 focus:outline-none max-w-[180px]">
-                            <option value="ALL">Semua Daerah</option>
-                            <optgroup label="Indonesia">
-                                @foreach($domesticRegions as $reg)
-                                    <option value="{{ $reg->region }}">{{ $reg->region }} ({{ $reg->total }})</option>
-                                @endforeach
-                            </optgroup>
-                            @if($internationalRegions->isNotEmpty())
-                                <optgroup label="Luar Negeri">
-                                    @foreach($internationalRegions as $reg)
-                                        <option value="{{ $reg->region }}">{{ $reg->region }} ({{ $reg->total }})</option>
-                                    @endforeach
-                                </optgroup>
-                            @endif
-                        </select>
+                                <div x-show="open" x-cloak
+                                     x-transition
+                                     class="absolute left-0 top-full mt-1.5 {{ $sel['width'] }} rounded-xl border border-slate-300 dark:border-cyan-500/40 bg-white dark:bg-slate-950 shadow-2xl p-2 z-40 space-y-1.5">
+                                    <input type="text"
+                                           x-ref="comboInput"
+                                           x-model="query"
+                                           @keydown.enter.prevent="pickFirst()"
+                                           placeholder="{{ $sel['placeholder'] }}"
+                                           class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-2.5 py-1.5 text-xs font-mono text-slate-900 dark:text-white focus:border-cyan-500 focus:outline-none">
+                                    <div class="max-h-56 overflow-y-auto space-y-0.5 font-mono text-[11px]">
+                                        <button type="button"
+                                                @click.prevent="pick('ALL')"
+                                                class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-cyan-500/15 text-cyan-600 dark:text-cyan-300 font-semibold">
+                                            {{ $sel['defaultLabel'] }}
+                                        </button>
+                                        <template x-for="opt in filtered()" :key="opt.value">
+                                            <button type="button"
+                                                    @click.prevent="pick(opt.value)"
+                                                    class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-cyan-500/15 text-slate-700 dark:text-slate-200 flex items-center justify-between gap-2">
+                                                <span class="truncate" x-text="opt.label"></span>
+                                                <span class="text-[9px] text-slate-400 shrink-0" x-text="opt.group"></span>
+                                            </button>
+                                        </template>
+                                        <div x-show="filtered().length === 0" class="px-2.5 py-2 text-[11px] text-slate-400 italic">
+                                            Tidak ditemukan.
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        @endforeach
 
                         <select x-model="filters.status" @change="onFilterChanged()"
                                 class="rounded-lg border border-slate-300 dark:border-slate-700 bg-white/80 dark:bg-slate-900/80 px-2.5 py-1.5 text-xs font-mono focus:border-cyan-500 focus:outline-none">
@@ -4254,6 +4305,51 @@ function captureMediaSnapshot(media, cam) {
     } catch (_) {
         window.__cctvNotify?.('Browser memblokir capture lintas-origin. Aktifkan Proxy Server pada kamera ini untuk Snapshot.', 'error');
     }
+}
+
+function searchableFilter(options, defaultLabel, getter, setter) {
+    return {
+        open: false,
+        query: '',
+        options: Array.isArray(options) ? options : [],
+        defaultLabel,
+        toggle() {
+            this.open = !this.open;
+            if (this.open) {
+                this.query = '';
+                this.$nextTick(() => this.$refs.comboInput?.focus());
+            }
+        },
+        close() {
+            this.open = false;
+        },
+        currentLabel() {
+            const val = getter();
+            if (!val || val === 'ALL') return this.defaultLabel;
+            const found = this.options.find(o => o.value === val);
+            return found ? found.label : val;
+        },
+        filtered() {
+            const q = this.query.trim().toLowerCase();
+            if (!q) return this.options;
+            return this.options.filter(o =>
+                String(o.label).toLowerCase().includes(q) ||
+                String(o.value).toLowerCase().includes(q) ||
+                String(o.group || '').toLowerCase().includes(q)
+            );
+        },
+        pick(val) {
+            setter(val);
+            this.open = false;
+            this.query = '';
+        },
+        pickFirst() {
+            const list = this.filtered();
+            if (list.length > 0) {
+                this.pick(list[0].value);
+            }
+        },
+    };
 }
 
 function cameraPlayer(cam, slotIndex = 0) {
