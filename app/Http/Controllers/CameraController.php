@@ -10,6 +10,7 @@ use App\Models\UserPreference;
 use App\Services\CameraCodeService;
 use App\Services\CameraDeduplicationService;
 use App\Services\CameraHealthService;
+use App\Services\CameraRepairService;
 use App\Services\CctvSourceSyncService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -31,7 +32,8 @@ class CameraController extends Controller
         private readonly CameraCodeService $cameraCodeService,
         private readonly CameraDeduplicationService $deduplicationService,
         private readonly CctvSourceSyncService $syncService,
-        private readonly CameraHealthService $healthService
+        private readonly CameraHealthService $healthService,
+        private readonly CameraRepairService $repairService
     ) {}
 
     public function dashboard(Request $request): View
@@ -366,6 +368,35 @@ class CameraController extends Controller
             'message' => "Cek kesehatan selesai ({$result['checked']} stream): {$result['online']} Online, {$result['offline']} Offline.",
             'result' => $result,
         ]);
+    }
+
+    public function repairOffline(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'limit' => ['nullable', 'integer', 'min:1', 'max:200'],
+            'sync' => ['nullable', 'boolean'],
+            'camera_id' => ['nullable', 'integer', 'exists:cameras,id'],
+        ]);
+
+        $cameraId = isset($validated['camera_id']) ? (int) $validated['camera_id'] : null;
+        $limit = isset($validated['limit']) ? (int) $validated['limit'] : 40;
+        $syncFirst = (bool) ($validated['sync'] ?? false);
+
+        $summary = $this->repairService->repairOfflineBatch($limit, $syncFirst, $cameraId);
+
+        $payload = [
+            'message' => $summary['message'],
+            'summary' => $summary,
+        ];
+
+        if ($cameraId !== null) {
+            $cam = Camera::query()->withCount('incidents')->find($cameraId);
+            if ($cam !== null) {
+                $payload['camera'] = $this->serializeCamera($cam);
+            }
+        }
+
+        return response()->json($payload);
     }
 
     public function incidents(Camera $camera): JsonResponse

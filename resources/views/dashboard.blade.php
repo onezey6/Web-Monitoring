@@ -345,6 +345,10 @@
                     class="w-full text-left px-3 py-2 rounded-lg border border-emerald-500/40 text-emerald-500 text-xs font-mono">
                 Cek Kesehatan Stream
             </button>
+            <button x-show="isAdmin" type="button" @click.prevent="runRepairOffline(false); mobileDrawerOpen = false" :disabled="repairingOffline"
+                    class="w-full text-left px-3 py-2 rounded-lg border border-amber-500/50 bg-amber-500/10 text-amber-400 text-xs font-mono font-semibold disabled:opacity-50">
+                <span x-text="repairingOffline ? 'Memperbaiki CCTV Offline...' : ('Perbaiki CCTV Offline (' + (kpi.offline || 0) + ')')"></span>
+            </button>
             <button x-show="isAdmin" type="button" @click.prevent="bulkModalOpen = true; mobileDrawerOpen = false"
                     class="w-full text-left px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-xs">
                 Import Cepat JSON / Bulk URL
@@ -541,6 +545,16 @@
                     <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
                 </svg>
                 <span x-show="railExpanded" class="truncate" x-text="healthChecking ? 'Mengecek...' : 'Cek Kesehatan'"></span>
+            </button>
+
+            <button x-show="isAdmin" type="button" @click.prevent="runRepairOffline(false)" :disabled="repairingOffline"
+                    title="Perbaiki Otomatis Kamera Offline & YouTube Embed (Auto-Refresh Harian 06:00 WIB)"
+                    class="flex items-center gap-3 px-2.5 py-2.5 rounded-lg text-xs font-mono text-amber-600 dark:text-amber-300 hover:bg-amber-500/10 border border-amber-500/30 disabled:opacity-50 transition-all">
+                <svg class="w-5 h-5 shrink-0" :class="repairingOffline ? 'animate-spin text-amber-400' : ''" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                </svg>
+                <span x-show="railExpanded" class="truncate" x-text="repairingOffline ? 'Memperbaiki...' : ('Fix Offline (' + (kpi.offline || 0) + ')')"></span>
             </button>
 
             <button type="button" @click.prevent="dedupModalOpen = true"
@@ -803,6 +817,7 @@
                                 <iframe :src="directorPlaybackUrl()"
                                         class="w-full h-full border-0 bg-black"
                                         allow="autoplay; fullscreen; picture-in-picture"
+                                        referrerpolicy="strict-origin-when-cross-origin"
                                         allowfullscreen></iframe>
                             </template>
                         </div>
@@ -1318,7 +1333,7 @@
                                     <iframe :src="focusPlaybackUrl()"
                                             class="w-full h-full border-0"
                                             allow="autoplay; fullscreen; picture-in-picture"
-                                            referrerpolicy="no-referrer"></iframe>
+                                            referrerpolicy="strict-origin-when-cross-origin"></iframe>
                                 </template>
                                 <template x-if="focusCam && focusCam.stream_type === 'MJPEG'">
                                     <img id="focus-img"
@@ -2072,7 +2087,7 @@
                     <img :src="selectorPreviewMjpegUrl()" :alt="selectorPreviewCam.name" class="w-full h-full object-contain bg-black">
                 </template>
                 <template x-if="selectorPreviewCam && selectorPreviewCam.status !== 'Offline' && (selectorPreviewCam.stream_type === 'Embed' || selectorPreviewCam.stream_type === 'WebRTC' || selectorPreviewCam.stream_type === 'Custom')">
-                    <iframe :src="selectorPreviewPlaybackUrl()" class="w-full h-full border-0 bg-black" allow="autoplay; fullscreen; picture-in-picture" referrerpolicy="no-referrer"></iframe>
+                    <iframe :src="selectorPreviewPlaybackUrl()" class="w-full h-full border-0 bg-black" allow="autoplay; fullscreen; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin"></iframe>
                 </template>
             </div>
 
@@ -2210,6 +2225,8 @@ function commandCenter(config) {
         bulkSaving: false,
         deleting: false,
         healthChecking: false,
+        repairingOffline: false,
+        dailyRefreshTriggered: false,
         incidentSaving: false,
         cameras: [],
         queryCache: {},
@@ -2303,6 +2320,47 @@ function commandCenter(config) {
                 day: '2-digit', month: 'short', year: 'numeric',
                 hour: '2-digit', minute: '2-digit', second: '2-digit'
             }) + ' WIB';
+            this.checkDailySixAmRefresh(now);
+        },
+
+        checkDailySixAmRefresh(now) {
+            if (this.dailyRefreshTriggered) return;
+            try {
+                const parts = new Intl.DateTimeFormat('en-CA', {
+                    timeZone: 'Asia/Jakarta',
+                    year: 'numeric',
+                    month: '2-digit',
+                    day: '2-digit',
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    hour12: false,
+                }).formatToParts(now);
+                const map = {};
+                for (const p of parts) map[p.type] = p.value;
+                if (map.hour !== '06' || map.minute !== '00') return;
+                const todayKey = `${map.year}-${map.month}-${map.day}`;
+                if (localStorage.getItem('cctv_daily_0600_date') === todayKey) return;
+
+                localStorage.setItem('cctv_daily_0600_date', todayKey);
+                this.dailyRefreshTriggered = true;
+                this.showToast('Jadwal 06:00 WIB: Menyegarkan sistem & memulihkan kamera offline...');
+
+                if (this.isAdmin) {
+                    fetch(`${this.baseUrl}/api/cameras/repair-offline`, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json',
+                            'X-CSRF-TOKEN': this.csrfToken(),
+                        },
+                        body: JSON.stringify({ limit: 80, sync: true }),
+                    }).finally(() => {
+                        window.location.reload();
+                    });
+                } else {
+                    setTimeout(() => window.location.reload(), 2000);
+                }
+            } catch (_) {}
         },
 
         csrfToken() {
@@ -3861,6 +3919,56 @@ function commandCenter(config) {
                 this.showToast(e.message, 'error');
             } finally {
                 this.healthChecking = false;
+            }
+        },
+
+        async runRepairOffline(syncFirst = false) {
+            if (!this.isAdmin || this.repairingOffline) return;
+            this.repairingOffline = true;
+            this.showToast(syncFirst
+                ? 'Menarik ulang sumber web & memperbaiki kamera offline...'
+                : 'Memperbaiki kamera offline & URL YouTube...');
+            try {
+                const res = await fetch(`${this.baseUrl}/api/cameras/repair-offline`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': this.csrfToken() },
+                    body: JSON.stringify({ limit: 60, sync: Boolean(syncFirst) }),
+                });
+                const json = await res.json().catch(() => ({}));
+                if (!res.ok) throw new Error(json.message || 'Gagal menjalankan perbaikan kamera offline');
+                this.queryCache = {};
+                this.showToast(json.message || 'Perbaikan kamera offline selesai.');
+                await this.fetchCameras(this.meta.current_page || 1);
+            } catch (e) {
+                this.showToast(e.message || 'Gagal memperbaiki kamera offline', 'error');
+            } finally {
+                this.repairingOffline = false;
+            }
+        },
+
+        async repairSingleCamera(cam) {
+            if (!this.isAdmin || !cam || this.repairingOffline) return;
+            this.repairingOffline = true;
+            this.showToast('Mencoba memperbaiki ' + (cam.camera_code || cam.name) + '...');
+            try {
+                const res = await fetch(`${this.baseUrl}/api/cameras/repair-offline`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': this.csrfToken() },
+                    body: JSON.stringify({ camera_id: cam.id }),
+                });
+                const json = await res.json().catch(() => ({}));
+                if (!res.ok) throw new Error(json.message || 'Gagal memperbaiki kamera');
+                if (json.camera) {
+                    this.cameras = this.cameras.map(c => c.id === json.camera.id ? json.camera : c);
+                    this.selectedCameras = this.selectedCameras.map(c => c.id === json.camera.id ? json.camera : c);
+                }
+                this.queryCache = {};
+                this.showToast(json.message || 'Pemeriksaan perbaikan kamera selesai.');
+                await this.fetchCameras(this.meta.current_page || 1);
+            } catch (e) {
+                this.showToast(e.message || 'Gagal memperbaiki kamera', 'error');
+            } finally {
+                this.repairingOffline = false;
             }
         },
 

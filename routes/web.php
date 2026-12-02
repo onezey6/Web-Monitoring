@@ -38,6 +38,7 @@ Route::middleware('auth')->group(function (): void {
             Route::delete('/cameras/{camera}', [CameraController::class, 'destroy'])->name('api.cameras.destroy');
             Route::patch('/cameras/{camera}/status', [CameraController::class, 'toggleStatus'])->name('api.cameras.status');
             Route::patch('/cameras/{camera}/pin', [CameraController::class, 'togglePin'])->name('api.cameras.pin');
+            Route::post('/cameras/repair-offline', [CameraController::class, 'repairOffline'])->name('api.cameras.repair_offline');
             Route::post('/cameras/{camera}/incidents', [CameraController::class, 'storeIncident'])->name('api.cameras.incidents.store');
 
             Route::post('/sync/sources', [SyncController::class, 'sync'])->name('api.sync.sources');

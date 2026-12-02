@@ -10,6 +10,7 @@ use App\Services\StreamProxyService;
 use Database\Seeders\AdminSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
 use InvalidArgumentException;
 use RuntimeException;
 use Tests\TestCase;
@@ -1024,5 +1025,93 @@ class CctvCommandCenterTest extends TestCase
             ->getJson('/api/cameras/map-points?category=Pilihan')
             ->assertOk()
             ->assertJsonCount(21, 'points');
+    }
+
+    public function test_auto_repair_normalizes_youtube_promotes_alive_backup_and_enforces_admin_rbac(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $viewer = User::factory()->create(['role' => 'viewer']);
+
+        // Unit assertions on YouTube embed normalization
+        $this->assertSame(
+            'https://www.youtube.com/embed/8X7gHBhD1Tw?autoplay=1&mute=1&playsinline=1&rel=0',
+            Camera::normalizeEmbedUrl('https://www.youtube.com/watch?v=8X7gHBhD1Tw')
+        );
+        $this->assertSame(
+            'https://www.youtube.com/embed/0MPcOeZnXU4?autoplay=1&mute=1&playsinline=1&rel=0',
+            Camera::normalizeEmbedUrl('https://youtu.be/0MPcOeZnXU4')
+        );
+        $this->assertSame(
+            'https://stream.example.com/live/cam1.m3u8',
+            Camera::normalizeEmbedUrl('https://stream.example.com/live/cam1.m3u8')
+        );
+
+        $ytCam = Camera::create([
+            'camera_code' => 'CAM-YT-FIX-01',
+            'fingerprint' => hash('sha256', 'yt-watch-fix'),
+            'name' => 'Merapi Watch Link',
+            'normalized_name' => 'merapi watch link',
+            'category' => 'Publik',
+            'region' => 'Sleman',
+            'source_portal' => 'cctvnusantara',
+            'stream_type' => 'Embed',
+            'stream_url' => 'https://www.youtube.com/watch?v=8X7gHBhD1Tw',
+            'backup_urls' => [],
+            'location' => 'Sleman',
+            'status' => 'Online',
+        ]);
+
+        $offlineCam = Camera::create([
+            'camera_code' => 'CAM-FIX-BACKUP-01',
+            'fingerprint' => hash('sha256', 'fix-backup-1'),
+            'name' => 'Simpang Offline Backup',
+            'normalized_name' => 'simpang offline backup',
+            'category' => 'Publik',
+            'region' => 'DKI Jakarta',
+            'source_portal' => 'jakcctv',
+            'stream_type' => 'HLS',
+            'stream_url' => 'https://dead.example.com/cam.m3u8',
+            'backup_urls' => [
+                [
+                    'source_portal' => 'rtrw.site',
+                    'stream_type' => 'HLS',
+                    'stream_url' => 'https://alive-backup.example.com/cam.m3u8',
+                ],
+            ],
+            'location' => 'Jakarta',
+            'status' => 'Offline',
+        ]);
+
+        Http::fake([
+            'dead.example.com/*' => Http::response('Not Found', 404),
+            'alive-backup.example.com/*' => Http::response('#EXTM3U', 200),
+        ]);
+
+        // Viewer is blocked from running repair endpoint
+        $this->actingAs($viewer)
+            ->postJson('/api/cameras/repair-offline')
+            ->assertForbidden();
+
+        // Admin triggers repair -> YouTube URL normalized + Offline camera promoted to alive backup
+        $this->actingAs($admin)
+            ->postJson('/api/cameras/repair-offline', ['limit' => 20])
+            ->assertOk()
+            ->assertJsonPath('summary.fixed_youtube', 1)
+            ->assertJsonPath('summary.recovered', 1)
+            ->assertJsonPath('summary.promoted_backups', 1);
+
+        $this->assertSame(
+            'https://www.youtube.com/embed/8X7gHBhD1Tw?autoplay=1&mute=1&playsinline=1&rel=0',
+            $ytCam->fresh()->stream_url
+        );
+
+        $fixed = $offlineCam->fresh();
+        $this->assertSame('Online', $fixed->status);
+        $this->assertSame('https://alive-backup.example.com/cam.m3u8', $fixed->stream_url);
+        $this->assertSame('rtrw.site', $fixed->source_portal);
+        $this->assertSame('https://dead.example.com/cam.m3u8', $fixed->backup_urls[0]['stream_url']);
+
+        // Artisan command --all-youtube succeeds cleanly
+        $this->artisan('cctv:repair-offline', ['--all-youtube' => true])->assertSuccessful();
     }
 }

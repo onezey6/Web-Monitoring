@@ -63,6 +63,13 @@
                 </svg>
                 <p class="font-mono text-xs text-hudcrimson font-semibold tracking-wider">NO SIGNAL // STREAM OFFLINE</p>
                 <p class="font-mono text-[10px] text-slate-400 mt-1" x-text="errorMessage || 'Menunggu koneksi ulang atau jalur cadangan'"></p>
+                <button x-show="isAdmin && !commandMode"
+                        type="button"
+                        @click.prevent="repairSingleCamera(cam)"
+                        :disabled="repairingOffline"
+                        class="mt-3 px-3 py-1.5 rounded-lg border border-emerald-400/60 bg-emerald-500/20 hover:bg-emerald-500/35 text-emerald-300 font-mono text-[11px] font-semibold transition-colors disabled:opacity-50 cursor-pointer">
+                    <span x-text="repairingOffline ? 'Memperbaiki...' : 'Perbaiki Kamera Ini'"></span>
+                </button>
             </div>
 
             {{-- Bandwidth Saver / Click-to-Play Overlay --}}
@@ -113,7 +120,7 @@
                         class="w-full h-full border-0"
                         allow="autoplay; fullscreen; picture-in-picture"
                         loading="lazy"
-                        referrerpolicy="no-referrer"></iframe>
+                        referrerpolicy="strict-origin-when-cross-origin"></iframe>
             </template>
 
             {{-- Telemetry HUD & Real-time Stream Status Badge --}}

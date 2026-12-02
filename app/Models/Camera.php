@@ -45,7 +45,8 @@ class Camera extends Model
     }
 
     /**
-     * Resolve effective playback URL, mapping RTSP_BRIDGE to configured go2rtc base URL.
+     * Resolve effective playback URL, mapping RTSP_BRIDGE to configured go2rtc base URL
+     * and normalizing non-embed YouTube links so iframes never hit X-Frame-Options blocks.
      */
     public function getResolvedStreamUrlAttribute(): string
     {
@@ -56,7 +57,31 @@ class Camera extends Model
             return "{$base}/api/stream.m3u8?src={$streamId}";
         }
 
-        return $this->stream_url;
+        return self::normalizeEmbedUrl($this->stream_url);
+    }
+
+    /**
+     * Normalize YouTube watch/live/short URLs into playable embed URLs with muted autoplay.
+     */
+    public static function normalizeEmbedUrl(string $url): string
+    {
+        $trimmed = trim($url);
+        if ($trimmed === '') {
+            return $trimmed;
+        }
+
+        $videoId = null;
+        if (preg_match('#(?:youtube\.com|youtube-nocookie\.com)/(?:watch\?(?:[^\#]*&)?v=|live/|shorts/|embed/)([A-Za-z0-9_-]{11})#i', $trimmed, $m)) {
+            $videoId = $m[1];
+        } elseif (preg_match('#youtu\.be/([A-Za-z0-9_-]{11})#i', $trimmed, $m)) {
+            $videoId = $m[1];
+        }
+
+        if ($videoId === null) {
+            return $trimmed;
+        }
+
+        return "https://www.youtube.com/embed/{$videoId}?autoplay=1&mute=1&playsinline=1&rel=0";
     }
 
     /**

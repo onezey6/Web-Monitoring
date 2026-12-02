@@ -15,3 +15,8 @@ Schedule::command('cctv:check-health --limit=50')
 Schedule::command('cctv:check-health --priority')
     ->everyThirtyMinutes()
     ->withoutOverlapping();
+
+Schedule::command('cctv:repair-offline --sync --limit=200')
+    ->dailyAt('06:00')
+    ->timezone('Asia/Jakarta')
+    ->withoutOverlapping();
