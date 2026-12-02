@@ -32,22 +32,41 @@ class CameraHealthService
         $now = now();
 
         foreach ($probeTargets->chunk(8) as $chunk) {
-            $responses = Http::pool(fn (Pool $pool) => $chunk->map(
-                fn (Camera $cam) => $pool->as((string) $cam->id)
+            $responses = Http::pool(fn (Pool $pool) => $chunk->map(function (Camera $cam) use ($pool) {
+                $ytVideoId = Camera::extractYouTubeVideoId($cam->resolved_stream_url);
+                if ($ytVideoId !== null) {
+                    return $pool->as((string) $cam->id)
+                        ->connectTimeout(5)
+                        ->timeout(8)
+                        ->withOptions(['verify' => false])
+                        ->get('https://www.youtube.com/oembed', [
+                            'url' => "https://www.youtube.com/watch?v={$ytVideoId}",
+                            'format' => 'json',
+                        ]);
+                }
+
+                return $pool->as((string) $cam->id)
                     ->connectTimeout(6)
                     ->timeout(14)
                     ->withHeaders(StreamProxyService::upstreamHeadersFor($cam->resolved_stream_url))
                     ->withOptions(['stream' => true, 'verify' => false])
-                    ->get($cam->resolved_stream_url)
-            )->all());
+                    ->get($cam->resolved_stream_url);
+            })->all());
 
             foreach ($chunk as $cam) {
                 $res = $responses[(string) $cam->id] ?? null;
                 $urlLower = strtolower($cam->resolved_stream_url);
+                $ytVideoId = Camera::extractYouTubeVideoId($cam->resolved_stream_url);
                 $isAntiBotPortal = str_contains($urlLower, 'cctvnusantara.com')
                     || str_contains($urlLower, '99apps.id');
 
-                if ($res !== null && ! ($res instanceof Throwable)) {
+                if ($ytVideoId !== null) {
+                    if ($res !== null && ! ($res instanceof Throwable)) {
+                        $status = $res->status() === 200 ? 'Online' : 'Offline';
+                    } else {
+                        $status = 'Offline';
+                    }
+                } elseif ($res !== null && ! ($res instanceof Throwable)) {
                     $code = $res->status();
                     if ($code >= 200 && $code < 400) {
                         $status = 'Online';

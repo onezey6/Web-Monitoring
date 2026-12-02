@@ -117,6 +117,15 @@ class CameraController extends Controller
             $paginator = $query
                 ->orderByRaw("CASE WHEN status = 'Online' THEN 0 ELSE 1 END")
                 ->orderByDesc('is_pinned')
+                ->orderByRaw("CASE
+                    WHEN status = 'Online' AND last_checked_at IS NOT NULL AND stream_type IN ('HLS', 'MP4', 'RTSP_BRIDGE') THEN 0
+                    WHEN status = 'Online' AND stream_type IN ('HLS', 'MP4', 'RTSP_BRIDGE') THEN 1
+                    WHEN status = 'Online' AND last_checked_at IS NOT NULL AND stream_type = 'MJPEG' THEN 2
+                    WHEN status = 'Online' AND stream_type = 'MJPEG' THEN 3
+                    WHEN status = 'Online' AND last_checked_at IS NOT NULL THEN 4
+                    ELSE 5
+                END")
+                ->orderByDesc('last_checked_at')
                 ->orderByDesc('id')
                 ->paginate($perPage);
 
@@ -357,15 +366,17 @@ class CameraController extends Controller
     public function checkHealthBatch(Request $request): JsonResponse
     {
         $cameras = $this->buildFilteredQuery($request)
+            ->orderByRaw('CASE WHEN last_checked_at IS NULL THEN 0 ELSE 1 END')
             ->orderBy('last_checked_at')
-            ->limit(18)
+            ->orderByDesc('id')
+            ->limit(24)
             ->get();
 
         $result = $this->healthService->checkBatch($cameras);
         Cache::forget('cctv:kpi_summary');
 
         return response()->json([
-            'message' => "Cek kesehatan selesai ({$result['checked']} stream): {$result['online']} Online, {$result['offline']} Offline.",
+            'message' => "Skrining CCTV nyala selesai ({$result['checked']} dicek): {$result['online']} Online (tampil depan), {$result['offline']} Offline (dipindah ke akhir).",
             'result' => $result,
         ]);
     }

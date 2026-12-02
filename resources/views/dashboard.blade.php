@@ -342,8 +342,8 @@
                 Sinkronkan Sumber CCTV
             </button>
             <button type="button" @click.prevent="runHealthCheck(); mobileDrawerOpen = false"
-                    class="w-full text-left px-3 py-2 rounded-lg border border-emerald-500/40 text-emerald-500 text-xs font-mono">
-                Cek Kesehatan Stream
+                    class="w-full text-left px-3 py-2 rounded-lg border border-emerald-500/40 text-emerald-500 text-xs font-mono font-semibold">
+                Cari CCTV Nyala (Skrining &amp; Urutkan)
             </button>
             <button x-show="isAdmin" type="button" @click.prevent="runRepairOffline(false); mobileDrawerOpen = false" :disabled="repairingOffline"
                     class="w-full text-left px-3 py-2 rounded-lg border border-amber-500/50 bg-amber-500/10 text-amber-400 text-xs font-mono font-semibold disabled:opacity-50">
@@ -539,12 +539,12 @@
             </button>
 
             <button type="button" @click.prevent="runHealthCheck()" :disabled="healthChecking"
-                    title="Cek Kesehatan Stream Batch"
-                    class="flex items-center gap-3 px-2.5 py-2.5 rounded-lg text-xs font-mono text-slate-600 dark:text-slate-400 hover:bg-slate-200/60 dark:hover:bg-slate-800/60 disabled:opacity-50 transition-all">
+                    title="Cari & Verifikasi CCTV Nyala (Online tampil depan, Offline turun paling akhir)"
+                    class="flex items-center gap-3 px-2.5 py-2.5 rounded-lg text-xs font-mono text-emerald-600 dark:text-emerald-300 hover:bg-emerald-500/10 border border-emerald-500/30 disabled:opacity-50 transition-all">
                 <svg class="w-5 h-5 shrink-0" :class="healthChecking ? 'animate-pulse text-emerald-400' : ''" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
                 </svg>
-                <span x-show="railExpanded" class="truncate" x-text="healthChecking ? 'Mengecek...' : 'Cek Kesehatan'"></span>
+                <span x-show="railExpanded" class="truncate" x-text="healthChecking ? 'Mencari Nyala...' : 'Cari CCTV Nyala'"></span>
             </button>
 
             <button x-show="isAdmin" type="button" @click.prevent="runRepairOffline(false)" :disabled="repairingOffline"
@@ -2289,6 +2289,7 @@ function commandCenter(config) {
         directorCam: null,
         directorHls: null,
         directorProxyForced: false,
+        directorAutoSkipCount: 0,
         directorMjpegTimer: null,
         directorMjpegTick: 0,
         customPresets: Array.isArray(config.initialPresets) ? config.initialPresets : [],
@@ -3291,12 +3292,27 @@ function commandCenter(config) {
             return base + sep + '_dir=' + this.directorMjpegTick;
         },
 
-        selectDirectorCam(cam) {
+        selectDirectorCam(cam, fromAutoSkip = false) {
             if (!cam) return;
+            if (!fromAutoSkip) {
+                this.directorAutoSkipCount = 0;
+            }
             this.cleanupDirectorPlayer();
             this.directorCam = cam;
             this.directorProxyForced = Boolean(cam.use_proxy);
             this.mountDirectorPlayer();
+        },
+
+        skipBrokenDirectorCam() {
+            const activeCams = this.cameras.filter(c => c.status !== 'Offline');
+            if (activeCams.length <= 1 || this.directorAutoSkipCount >= 5) return;
+            const currentIdx = this.directorCam ? activeCams.findIndex(c => c.id === this.directorCam.id) : -1;
+            const nextCam = activeCams[(currentIdx + 1) % activeCams.length];
+            if (!nextCam || (this.directorCam && nextCam.id === this.directorCam.id)) return;
+
+            this.directorAutoSkipCount++;
+            this.showToast('Stream gangguan — otomatis berpindah ke ' + nextCam.name + '...');
+            this.selectDirectorCam(nextCam, true);
         },
 
         mountDirectorPlayer() {
@@ -3316,14 +3332,27 @@ function commandCenter(config) {
                 const video = document.getElementById('director-video');
                 if (!video) return;
                 const url = this.directorPlaybackUrl();
+                video.onplaying = () => {
+                    this.directorAutoSkipCount = 0;
+                };
                 if (cam.stream_type === 'HLS' || cam.stream_type === 'RTSP_BRIDGE') {
                     this.directorHls = createHlsPlayer(video, url, true, () => {
                         if (!this.directorProxyForced && cam.proxy_url) {
                             this.directorProxyForced = true;
                             this.mountDirectorPlayer();
+                        } else {
+                            this.skipBrokenDirectorCam();
                         }
                     });
                 } else if (cam.stream_type === 'MP4') {
+                    video.onerror = () => {
+                        if (!this.directorProxyForced && cam.proxy_url) {
+                            this.directorProxyForced = true;
+                            this.mountDirectorPlayer();
+                        } else {
+                            this.skipBrokenDirectorCam();
+                        }
+                    };
                     video.src = url;
                 }
             });

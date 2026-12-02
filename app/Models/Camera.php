@@ -70,18 +70,38 @@ class Camera extends Model
             return $trimmed;
         }
 
-        $videoId = null;
-        if (preg_match('#(?:youtube\.com|youtube-nocookie\.com)/(?:watch\?(?:[^\#]*&)?v=|live/|shorts/|embed/)([A-Za-z0-9_-]{11})#i', $trimmed, $m)) {
-            $videoId = $m[1];
-        } elseif (preg_match('#youtu\.be/([A-Za-z0-9_-]{11})#i', $trimmed, $m)) {
-            $videoId = $m[1];
+        // Preserve channel live_stream embed URLs untouched
+        if (str_contains(strtolower($trimmed), '/embed/live_stream')) {
+            return $trimmed;
         }
 
+        $videoId = self::extractYouTubeVideoId($trimmed);
         if ($videoId === null) {
             return $trimmed;
         }
 
         return "https://www.youtube.com/embed/{$videoId}?autoplay=1&mute=1&playsinline=1&rel=0";
+    }
+
+    /**
+     * Extract an 11-character YouTube video ID from standard watch/live/shorts/embed/youtu.be URLs.
+     */
+    public static function extractYouTubeVideoId(string $url): ?string
+    {
+        $trimmed = trim($url);
+        if ($trimmed === '' || str_contains(strtolower($trimmed), '/embed/live_stream')) {
+            return null;
+        }
+
+        if (preg_match('#(?:youtube\.com|youtube-nocookie\.com)/(?:watch\?(?:[^\#]*&)?v=|live/|shorts/|embed/)([A-Za-z0-9_-]{11})(?:[^A-Za-z0-9_-]|$)#i', $trimmed, $m)) {
+            return $m[1];
+        }
+
+        if (preg_match('#youtu\.be/([A-Za-z0-9_-]{11})(?:[^A-Za-z0-9_-]|$)#i', $trimmed, $m)) {
+            return $m[1];
+        }
+
+        return null;
     }
 
     /**

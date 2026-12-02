@@ -242,7 +242,7 @@ class CameraRepairService
     }
 
     /**
-     * Probe whether a stream/embed URL is currently reachable.
+     * Probe whether a stream/embed URL is currently reachable (including YouTube oEmbed check).
      */
     public function probeUrl(string $url): bool
     {
@@ -253,10 +253,27 @@ class CameraRepairService
             return false;
         }
 
+        // Verify YouTube embeddability via official oEmbed (401/403/404 = disabled or unavailable)
+        $ytVideoId = Camera::extractYouTubeVideoId($trimmed);
+        if ($ytVideoId !== null) {
+            try {
+                $res = Http::connectTimeout(5)
+                    ->timeout(8)
+                    ->withOptions(['verify' => false])
+                    ->get('https://www.youtube.com/oembed', [
+                        'url' => "https://www.youtube.com/watch?v={$ytVideoId}",
+                        'format' => 'json',
+                    ]);
+
+                return $res->status() === 200;
+            } catch (Throwable) {
+                return false;
+            }
+        }
+
         $isAntiBotPortal = str_contains($lower, 'cctvnusantara.com')
             || str_contains($lower, '99apps.id')
-            || str_contains($lower, 'youtube.com/embed/')
-            || str_contains($lower, 'youtube-nocookie.com/embed/');
+            || str_contains($lower, '/embed/live_stream');
 
         try {
             $response = Http::connectTimeout(5)
