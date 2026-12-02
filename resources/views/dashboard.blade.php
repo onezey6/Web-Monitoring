@@ -2114,7 +2114,19 @@ function commandCenter(config) {
         usersModalOpen: false,
         usersList: [],
         userSaving: false,
-        userForm: { name: '', password: '', role: 'viewer' },
+        userUpdating: false,
+        userModalError: '',
+        userModalSuccess: '',
+        lastCreatedCredential: null,
+        editingUser: null,
+        userForm: { name: '', email: '', password: '', role: 'viewer' },
+        selectedCameras: Array.isArray(config.initialSelectedCameras) ? config.initialSelectedCameras : [],
+        commandSelectionOnly: false,
+        selectorPreviewCam: null,
+        selectorPreviewHls: null,
+        selectorPreviewProxyForced: false,
+        selectorPreviewMjpegTick: 0,
+        selectorPreviewMjpegTimer: null,
         viewMode: 'director',
         directorCam: null,
         directorHls: null,
@@ -2198,16 +2210,24 @@ function commandCenter(config) {
                 const cam = this.mapPointsById[id] || this.cameras.find(c => c.id === id);
                 if (cam) this.openFocus(cam);
             };
+            window.__cctvToggleSelect = (id) => {
+                const cam = this.mapPointsById[id] || this.cameras.find(c => c.id === id);
+                if (cam) this.toggleSelectCamera(cam);
+            };
             window.__cctvEcoMode = () => this.ecoMode;
             window.__cctvNotify = (msg, type = 'info') => this.showToast(msg, type);
-            const urlMode = new URLSearchParams(window.location.search).get('mode');
+            const urlParams = new URLSearchParams(window.location.search);
+            const urlMode = urlParams.get('mode');
+            const urlSelected = urlParams.get('selected') === '1';
             if (urlMode === 'command') {
                 this.commandMode = true;
                 this.viewMode = 'grid';
+                this.commandSelectionOnly = urlSelected && this.selectedCameras.length > 0;
             } else if (urlMode === 'kiosk') {
                 this.commandMode = true;
                 this.kioskMode = true;
                 this.viewMode = 'grid';
+                this.commandSelectionOnly = urlSelected && this.selectedCameras.length > 0;
                 this.startKioskTicker();
             }
             window.addEventListener('online', () => {
@@ -2258,13 +2278,19 @@ function commandCenter(config) {
             }
         },
 
-        enterCommandMode() {
+        enterCommandMode(useSelected = null) {
             this.cleanupFocusPlayer();
             this.cleanupDirectorPlayer();
+            this.closeSelectorPreview();
             this.viewMode = 'grid';
             this.kioskMode = false;
             this.commandMode = true;
-            this.syncCommandUrl('command');
+            const shouldUseSelected = useSelected === true
+                ? this.selectedCameras.length > 0
+                : (useSelected === false ? false : this.selectedCameras.length > 0);
+            this.commandSelectionOnly = shouldUseSelected;
+            this.syncCommandUrl('command', shouldUseSelected);
+            this.fetchCameras(1);
             if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
                 this.enteredFullscreenForCommand = true;
                 document.documentElement.requestFullscreen().catch(() => {
@@ -2273,19 +2299,203 @@ function commandCenter(config) {
             }
         },
 
-        enterKioskMode() {
+        enterKioskMode(useSelected = null) {
             this.cleanupFocusPlayer();
             this.cleanupDirectorPlayer();
+            this.closeSelectorPreview();
             this.viewMode = 'grid';
             this.commandMode = true;
             this.kioskMode = true;
-            this.syncCommandUrl('kiosk');
+            const shouldUseSelected = useSelected === true
+                ? this.selectedCameras.length > 0
+                : (useSelected === false ? false : this.selectedCameras.length > 0);
+            this.commandSelectionOnly = shouldUseSelected;
+            this.syncCommandUrl('kiosk', shouldUseSelected);
             this.startKioskTicker();
+            this.fetchCameras(1);
             if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
                 this.enteredFullscreenForCommand = true;
                 document.documentElement.requestFullscreen().catch(() => {
                     this.enteredFullscreenForCommand = false;
                 });
+            }
+        },
+
+        launchSelectedCommandCenter(asKiosk = false) {
+            if (this.selectedCameras.length === 0) {
+                this.showToast('Pilih minimal 1 kamera CCTV terlebih dahulu.', 'error');
+                return;
+            }
+            if (asKiosk) {
+                this.enterKioskMode(true);
+            } else {
+                this.enterCommandMode(true);
+            }
+        },
+
+        activateSelectedInCommand() {
+            if (this.selectedCameras.length === 0) return;
+            this.commandSelectionOnly = true;
+            this.syncCommandUrl(this.kioskMode ? 'kiosk' : 'command', true);
+            this.fetchCameras(1);
+        },
+
+        openSelectorFromCommand() {
+            this.exitCommandMode();
+            this.switchMode('selector');
+        },
+
+        isCameraSelected(id) {
+            return this.selectedCameras.some(c => Number(c.id) === Number(id));
+        },
+
+        selectedCameraIndex(id) {
+            return this.selectedCameras.findIndex(c => Number(c.id) === Number(id));
+        },
+
+        toggleSelectCamera(cam) {
+            if (!cam || !cam.id) return;
+            const idx = this.selectedCameraIndex(cam.id);
+            if (idx >= 0) {
+                this.selectedCameras.splice(idx, 1);
+                this.persistSelectedCameras();
+                this.showToast(cam.name + ' dilepas dari daftar Command Center.');
+                return;
+            }
+            if (this.selectedCameras.length >= 16) {
+                this.showToast('Maksimal 16 kamera pilihan untuk tampilan Command Center (4×4).', 'error');
+                return;
+            }
+            this.selectedCameras.push({ ...cam });
+            this.persistSelectedCameras();
+            this.showToast(cam.name + ' ditambahkan ke Pantauan Command Center (' + this.selectedCameras.length + '/16).');
+        },
+
+        removeSelectedCamera(id) {
+            this.selectedCameras = this.selectedCameras.filter(c => Number(c.id) !== Number(id));
+            this.persistSelectedCameras();
+        },
+
+        moveSelectedCamera(idx, delta) {
+            const target = idx + delta;
+            if (target < 0 || target >= this.selectedCameras.length) return;
+            const list = [...this.selectedCameras];
+            const [item] = list.splice(idx, 1);
+            list.splice(target, 0, item);
+            this.selectedCameras = list;
+            this.persistSelectedCameras();
+        },
+
+        selectVisibleCameras() {
+            let added = 0;
+            for (const cam of this.cameras) {
+                if (this.selectedCameras.length >= 16) break;
+                if (!this.isCameraSelected(cam.id)) {
+                    this.selectedCameras.push({ ...cam });
+                    added++;
+                }
+            }
+            if (added > 0) {
+                this.persistSelectedCameras();
+                this.showToast(added + ' kamera dari halaman ini ditambahkan (' + this.selectedCameras.length + '/16).');
+            } else {
+                this.showToast('Semua kamera di halaman ini sudah terpilih atau kuota 16 kamera penuh.');
+            }
+        },
+
+        clearSelectedCameras() {
+            this.selectedCameras = [];
+            this.commandSelectionOnly = false;
+            this.persistSelectedCameras();
+            this.showToast('Daftar pilihan CCTV Command Center dikosongkan.');
+        },
+
+        adaptiveGridHint() {
+            const n = this.selectedCameras.length;
+            if (n <= 1) return 'Grid 1×1';
+            if (n === 2) return 'Grid 2×1';
+            if (n === 3) return 'Grid 3×1';
+            if (n === 4) return 'Grid 2×2';
+            if (n <= 6) return 'Grid 3×2';
+            if (n <= 9) return 'Grid 3×3';
+            if (n <= 12) return 'Grid 4×3';
+            return 'Grid 4×4';
+        },
+
+        async persistSelectedCameras() {
+            const ids = this.selectedCameras.map(c => Number(c.id)).filter(n => n > 0).slice(0, 16);
+            await this.persistPreferences({ selected_camera_ids: ids });
+        },
+
+        openSelectorPreview(cam) {
+            if (!cam) return;
+            this.cleanupSelectorPreviewPlayer();
+            this.selectorPreviewCam = cam;
+            this.selectorPreviewProxyForced = Boolean(cam.use_proxy);
+            this.mountSelectorPreviewPlayer();
+        },
+
+        closeSelectorPreview() {
+            this.cleanupSelectorPreviewPlayer();
+            this.selectorPreviewCam = null;
+        },
+
+        selectorPreviewPlaybackUrl() {
+            const cam = this.selectorPreviewCam;
+            if (!cam) return '';
+            const raw = cam.resolved_stream_url || cam.stream_url || '';
+            return resolvePlaybackUrl(raw, cam.proxy_url, this.selectorPreviewProxyForced || Boolean(cam.use_proxy));
+        },
+
+        selectorPreviewMjpegUrl() {
+            const base = this.selectorPreviewPlaybackUrl();
+            if (!base) return '';
+            const sep = base.includes('?') ? '&' : '?';
+            return base + sep + '_prev=' + this.selectorPreviewMjpegTick;
+        },
+
+        toggleSelectorPreviewProxy() {
+            if (!this.selectorPreviewCam) return;
+            this.selectorPreviewProxyForced = !this.selectorPreviewProxyForced;
+            this.mountSelectorPreviewPlayer();
+        },
+
+        mountSelectorPreviewPlayer() {
+            const cam = this.selectorPreviewCam;
+            if (!cam || cam.status === 'Offline') return;
+            this.cleanupSelectorPreviewPlayer();
+            if (cam.stream_type === 'MJPEG') {
+                this.selectorPreviewMjpegTick = Date.now();
+                this.selectorPreviewMjpegTimer = setInterval(() => {
+                    if (this.selectorPreviewCam) this.selectorPreviewMjpegTick = Date.now();
+                }, 2500);
+                return;
+            }
+            this.$nextTick(() => {
+                const video = document.getElementById('selector-preview-video');
+                if (!video) return;
+                const url = this.selectorPreviewPlaybackUrl();
+                if (cam.stream_type === 'HLS' || cam.stream_type === 'RTSP_BRIDGE') {
+                    this.selectorPreviewHls = createHlsPlayer(video, url, true, () => {
+                        if (!this.selectorPreviewProxyForced && cam.proxy_url) {
+                            this.selectorPreviewProxyForced = true;
+                            this.mountSelectorPreviewPlayer();
+                        }
+                    });
+                } else if (cam.stream_type === 'MP4') {
+                    video.src = url;
+                }
+            });
+        },
+
+        cleanupSelectorPreviewPlayer() {
+            if (this.selectorPreviewHls) {
+                try { this.selectorPreviewHls.destroy(); } catch (_) {}
+                this.selectorPreviewHls = null;
+            }
+            if (this.selectorPreviewMjpegTimer) {
+                clearInterval(this.selectorPreviewMjpegTimer);
+                this.selectorPreviewMjpegTimer = null;
             }
         },
 
@@ -2319,16 +2529,21 @@ function commandCenter(config) {
         },
 
         exitCommandMode() {
+            const wasSelectionOnly = this.commandSelectionOnly;
             this.commandMode = false;
             this.kioskMode = false;
+            this.commandSelectionOnly = false;
             if (this.kioskTickerTimer) {
                 clearInterval(this.kioskTickerTimer);
                 this.kioskTickerTimer = null;
             }
-            this.syncCommandUrl(null);
+            this.syncCommandUrl(null, false);
             if (document.fullscreenElement && this.enteredFullscreenForCommand) {
                 this.enteredFullscreenForCommand = false;
                 document.exitFullscreen?.().catch(() => {});
+            }
+            if (wasSelectionOnly) {
+                this.fetchCameras(1);
             }
         },
 
@@ -2336,18 +2551,25 @@ function commandCenter(config) {
             if (!document.fullscreenElement && this.enteredFullscreenForCommand) {
                 this.enteredFullscreenForCommand = false;
                 if (this.commandMode) {
+                    const wasSelectionOnly = this.commandSelectionOnly;
                     this.commandMode = false;
                     this.kioskMode = false;
-                    this.syncCommandUrl(null);
+                    this.commandSelectionOnly = false;
+                    this.syncCommandUrl(null, false);
+                    if (wasSelectionOnly) {
+                        this.fetchCameras(1);
+                    }
                 }
             }
         },
 
-        syncCommandUrl(modeName) {
+        syncCommandUrl(modeName, selectedOnly = false) {
             try {
                 const url = new URL(window.location.href);
                 if (modeName) url.searchParams.set('mode', modeName);
                 else url.searchParams.delete('mode');
+                if (modeName && selectedOnly) url.searchParams.set('selected', '1');
+                else url.searchParams.delete('selected');
                 window.history.replaceState({}, '', url.toString());
             } catch (_) {}
         },
@@ -2475,6 +2697,9 @@ function commandCenter(config) {
             if (mode !== 'director') {
                 this.cleanupDirectorPlayer();
             }
+            if (mode !== 'selector') {
+                this.closeSelectorPreview();
+            }
             this.viewMode = mode;
             if (mode === 'map') {
                 this.$nextTick(() => this.loadRadarMap());
@@ -2540,15 +2765,24 @@ function commandCenter(config) {
         },
 
         cacheKey(page) {
+            const useSelected = this.commandMode && this.commandSelectionOnly && this.selectedCameras.length > 0;
+            if (useSelected) {
+                return JSON.stringify({ selectedIds: this.selectedCameras.map(c => Number(c.id)) });
+            }
             return JSON.stringify({ ...this.filters, grid: this.gridMode, perPage: this.perPageForGrid(), page });
         },
 
         setCategory(tab) {
+            this.commandSelectionOnly = false;
             this.filters.category = tab;
             this.onFilterChanged();
         },
 
         quickSector(sec) {
+            this.commandSelectionOnly = false;
+            if (this.commandMode) {
+                this.syncCommandUrl(this.kioskMode ? 'kiosk' : 'command', false);
+            }
             this.filters.country = 'ALL';
             if (sec === 'Thamrin' || sec === 'Sekitar Monas' || sec === 'Sekitar DPR MPR') {
                 this.filters.category = sec;
@@ -2646,16 +2880,19 @@ function commandCenter(config) {
 
             this.loading = true;
             try {
-                const params = new URLSearchParams({
-                    category: this.filters.category,
-                    source_portal: this.filters.source_portal,
-                    country: this.filters.country,
-                    region: this.filters.region,
-                    status: this.filters.status,
-                    q: this.filters.q,
-                    page: String(page),
-                    per_page: this.perPageForGrid(),
-                });
+                const useSelected = this.commandMode && this.commandSelectionOnly && this.selectedCameras.length > 0;
+                const params = useSelected
+                    ? new URLSearchParams({ ids: this.selectedCameras.map(c => Number(c.id)).join(',') })
+                    : new URLSearchParams({
+                        category: this.filters.category,
+                        source_portal: this.filters.source_portal,
+                        country: this.filters.country,
+                        region: this.filters.region,
+                        status: this.filters.status,
+                        q: this.filters.q,
+                        page: String(page),
+                        per_page: this.perPageForGrid(),
+                    });
                 const res = await fetch(`${this.baseUrl}/api/cameras?` + params.toString(), {
                     headers: { 'Accept': 'application/json' },
                 });
@@ -2875,19 +3112,41 @@ function commandCenter(config) {
         async openUsersModal() {
             if (!this.isAdmin) return;
             this.usersModalOpen = true;
+            this.userModalError = '';
+            this.userModalSuccess = '';
+            this.editingUser = null;
             try {
                 const res = await fetch(`${this.baseUrl}/api/users`, {
                     headers: { 'Accept': 'application/json' },
                 });
                 const json = await res.json();
-                if (res.ok) this.usersList = json.users || [];
-            } catch (_) {}
+                if (res.ok) {
+                    this.usersList = json.users || [];
+                } else {
+                    this.userModalError = json.message || 'Gagal memuat daftar akun.';
+                }
+            } catch (_) {
+                this.userModalError = 'Gagal terhubung ke server saat memuat akun.';
+            }
         },
 
         async createUserAccount() {
             if (!this.isAdmin || this.userSaving) return;
             this.userSaving = true;
+            this.userModalError = '';
+            this.userModalSuccess = '';
+            const submittedPassword = String(this.userForm.password || '');
             try {
+                const payload = {
+                    name: String(this.userForm.name || '').trim(),
+                    password: submittedPassword,
+                    role: String(this.userForm.role || 'viewer'),
+                };
+                const emailTrim = String(this.userForm.email || '').trim();
+                if (emailTrim !== '') {
+                    payload.email = emailTrim;
+                }
+
                 const res = await fetch(`${this.baseUrl}/api/users`, {
                     method: 'POST',
                     headers: {
@@ -2895,22 +3154,114 @@ function commandCenter(config) {
                         'Accept': 'application/json',
                         'X-CSRF-TOKEN': this.csrfToken(),
                     },
-                    body: JSON.stringify(this.userForm),
+                    body: JSON.stringify(payload),
                 });
-                const json = await res.json();
-                if (!res.ok) throw new Error(json.message || 'Gagal menambah akun');
+                const json = await res.json().catch(() => ({}));
+                if (!res.ok) {
+                    const firstErr = json.errors ? Object.values(json.errors).flat().find(Boolean) : null;
+                    throw new Error(firstErr || json.message || 'Gagal menambah akun');
+                }
                 this.usersList.push(json.user);
-                this.userForm = { name: '', password: '', role: 'viewer' };
+                this.lastCreatedCredential = {
+                    name: json.user.name,
+                    email: json.user.email,
+                    password: submittedPassword,
+                    role: json.user.role,
+                };
+                this.userForm = { name: '', email: '', password: '', role: 'viewer' };
+                this.userModalSuccess = json.message;
                 this.showToast(json.message);
             } catch (e) {
-                this.showToast(e.message, 'error');
+                this.userModalError = e.message || 'Gagal menambah akun';
+                this.showToast(this.userModalError, 'error');
             } finally {
                 this.userSaving = false;
             }
         },
 
+        startEditUser(u) {
+            if (!u) return;
+            this.userModalError = '';
+            this.userModalSuccess = '';
+            this.editingUser = {
+                id: u.id,
+                name: u.name,
+                role: u.role || 'viewer',
+                password: '',
+            };
+        },
+
+        cancelEditUser() {
+            this.editingUser = null;
+        },
+
+        async saveEditUser() {
+            if (!this.isAdmin || !this.editingUser || this.userUpdating) return;
+            this.userUpdating = true;
+            this.userModalError = '';
+            this.userModalSuccess = '';
+            const newPassword = String(this.editingUser.password || '');
+            try {
+                const payload = {
+                    name: String(this.editingUser.name || '').trim(),
+                    role: String(this.editingUser.role || 'viewer'),
+                };
+                if (newPassword !== '') {
+                    payload.password = newPassword;
+                }
+
+                const res = await fetch(`${this.baseUrl}/api/users/${this.editingUser.id}`, {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': this.csrfToken(),
+                    },
+                    body: JSON.stringify(payload),
+                });
+                const json = await res.json().catch(() => ({}));
+                if (!res.ok) {
+                    const firstErr = json.errors ? Object.values(json.errors).flat().find(Boolean) : null;
+                    throw new Error(firstErr || json.message || 'Gagal memperbarui akun');
+                }
+
+                this.usersList = this.usersList.map(item => item.id === json.user.id ? json.user : item);
+                if (newPassword !== '') {
+                    this.lastCreatedCredential = {
+                        name: json.user.name,
+                        email: json.user.email,
+                        password: newPassword,
+                        role: json.user.role,
+                    };
+                }
+                this.editingUser = null;
+                this.userModalSuccess = json.message;
+                this.showToast(json.message);
+            } catch (e) {
+                this.userModalError = e.message || 'Gagal memperbarui akun';
+                this.showToast(this.userModalError, 'error');
+            } finally {
+                this.userUpdating = false;
+            }
+        },
+
+        async copyLastCredential() {
+            if (!this.lastCreatedCredential) return;
+            const text = 'Username: ' + this.lastCreatedCredential.name
+                + '\nPassword: ' + this.lastCreatedCredential.password
+                + '\nRole: ' + this.lastCreatedCredential.role;
+            try {
+                await navigator.clipboard.writeText(text);
+                this.showToast('Kredensial login berhasil disalin ke clipboard.');
+            } catch (_) {
+                this.showToast('Silakan salin username & password secara manual dari kotak kredensial.');
+            }
+        },
+
         async deleteUserAccount(u) {
             if (!this.isAdmin || !u) return;
+            this.userModalError = '';
+            this.userModalSuccess = '';
             try {
                 const res = await fetch(`${this.baseUrl}/api/users/${u.id}`, {
                     method: 'DELETE',
@@ -2919,12 +3270,17 @@ function commandCenter(config) {
                         'X-CSRF-TOKEN': this.csrfToken(),
                     },
                 });
-                const json = await res.json();
+                const json = await res.json().catch(() => ({}));
                 if (!res.ok) throw new Error(json.message || 'Gagal menghapus akun');
                 this.usersList = this.usersList.filter(item => item.id !== u.id);
+                if (this.editingUser && this.editingUser.id === u.id) {
+                    this.editingUser = null;
+                }
+                this.userModalSuccess = json.message;
                 this.showToast(json.message);
             } catch (e) {
-                this.showToast(e.message, 'error');
+                this.userModalError = e.message || 'Gagal menghapus akun';
+                this.showToast(this.userModalError, 'error');
             }
         },
 
@@ -2989,13 +3345,17 @@ function commandCenter(config) {
                     const safeName = String(p.name || '').replace(/[<>&"']/g, '');
                     const safeLoc = String(p.region || p.location || '').replace(/[<>&"']/g, '');
                     marker.bindPopup(
-                        '<div style="min-width:200px">' +
+                        '<div style="min-width:205px">' +
                         '<div style="font-family:monospace;font-size:11px;color:#00F0FF">' + p.camera_code + ' • ' + p.status + '</div>' +
                         '<div style="font-weight:700;font-size:13px;margin:3px 0">' + safeName + '</div>' +
                         '<div style="font-size:11px;opacity:0.8;margin-bottom:8px">' + safeLoc + '</div>' +
+                        '<div style="display:flex;gap:6px">' +
                         '<button type="button" onclick="window.__cctvOpenSpotlight(' + p.id + ')" ' +
-                        'style="width:100%;padding:6px 10px;border-radius:6px;background:#00F0FF;color:#05080F;font-weight:700;font-size:11px;border:none;cursor:pointer;">' +
-                        'BUKA LIVE FEED</button></div>'
+                        'style="flex:1;padding:6px 8px;border-radius:6px;background:#00F0FF;color:#05080F;font-weight:700;font-size:11px;border:none;cursor:pointer;">' +
+                        'LIVE FEED</button>' +
+                        '<button type="button" onclick="window.__cctvToggleSelect(' + p.id + ')" ' +
+                        'style="flex:1;padding:6px 8px;border-radius:6px;background:#10B981;color:#05080F;font-weight:700;font-size:11px;border:none;cursor:pointer;">' +
+                        '+ COMMAND</button></div></div>'
                     );
                     this.leafletLayer.addLayer(marker);
                     bounds.push([p.latitude, p.longitude]);
@@ -3138,6 +3498,11 @@ function commandCenter(config) {
         handleGlobalKeydown(event) {
             const tag = (event.target?.tagName || '').toLowerCase();
             if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+            if (this.selectorPreviewCam && event.key === 'Escape') {
+                event.preventDefault();
+                this.closeSelectorPreview();
+                return;
+            }
             if (this.commandMode && event.key === 'Escape') {
                 event.preventDefault();
                 this.exitCommandMode();

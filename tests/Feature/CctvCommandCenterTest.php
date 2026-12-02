@@ -795,4 +795,138 @@ class CctvCommandCenterTest extends TestCase
             ->assertJsonPath('data.0.camera_code', 'CAM-ON-01')
             ->assertJsonPath('data.1.camera_code', 'CAM-OFF-99');
     }
+
+    public function test_created_viewer_account_can_login_and_admin_can_reset_password_and_role(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+
+        $created = $this->actingAs($admin)->postJson('/api/users', [
+            'name' => 'pantau_ruang1',
+            'password' => 'pantau2026',
+            'role' => 'viewer',
+        ])->assertCreated()->json('user');
+
+        $this->assertSame('pantau_ruang1', $created['name']);
+        $this->assertSame('viewer', $created['role']);
+
+        // Duplicate username is rejected cleanly
+        $this->actingAs($admin)->postJson('/api/users', [
+            'name' => 'PANTAU_RUANG1',
+            'password' => 'lain1234',
+            'role' => 'viewer',
+        ])->assertStatus(422);
+
+        // Log out admin and test real AJAX login with newly created viewer account
+        $this->actingAs($admin)->post('/logout')->assertRedirect('/login');
+        $this->assertGuest();
+
+        $this->postJson('/login', [
+            'email' => 'pantau_ruang1',
+            'password' => 'pantau2026',
+        ])->assertOk()->assertJsonPath('ok', true);
+
+        $this->assertAuthenticated();
+        $this->assertSame('viewer', auth()->user()->role);
+        $this->get('/cctv')->assertOk()->assertSee('MODE VIEWER');
+
+        // Log out viewer and let admin reset viewer password
+        $this->post('/logout')->assertRedirect('/login');
+
+        $this->actingAs($admin)->putJson("/api/users/{$created['id']}", [
+            'name' => 'pantau_ruang1',
+            'password' => 'baru9999',
+            'role' => 'viewer',
+        ])->assertOk();
+
+        // Admin cannot demote their own currently logged-in account
+        $this->actingAs($admin)->putJson("/api/users/{$admin->id}", [
+            'role' => 'viewer',
+        ])->assertStatus(422);
+
+        $this->actingAs($admin)->post('/logout');
+
+        // Old password fails, new password succeeds
+        $this->postJson('/login', [
+            'email' => 'pantau_ruang1',
+            'password' => 'pantau2026',
+        ])->assertStatus(422);
+
+        $this->postJson('/login', [
+            'email' => 'pantau_ruang1',
+            'password' => 'baru9999',
+        ])->assertOk()->assertJsonPath('ok', true);
+    }
+
+    public function test_selected_cameras_for_command_center_persist_and_filter_in_exact_order(): void
+    {
+        $viewer = User::factory()->create(['role' => 'viewer', 'name' => 'viewer_cmd']);
+
+        $c1 = Camera::create([
+            'camera_code' => 'CAM-SEL-01',
+            'fingerprint' => hash('sha256', 'sel-1'),
+            'name' => 'Monas Utara',
+            'normalized_name' => 'monas utara',
+            'category' => 'Publik',
+            'region' => 'Sekitar Monas',
+            'source_portal' => 'Manual',
+            'stream_type' => 'HLS',
+            'stream_url' => 'https://example.com/sel1.m3u8',
+            'backup_urls' => [],
+            'location' => 'Monas',
+            'status' => 'Online',
+        ]);
+
+        $c2 = Camera::create([
+            'camera_code' => 'CAM-SEL-02',
+            'fingerprint' => hash('sha256', 'sel-2'),
+            'name' => 'Thamrin Selatan',
+            'normalized_name' => 'thamrin selatan',
+            'category' => 'Publik',
+            'region' => 'Thamrin',
+            'source_portal' => 'Manual',
+            'stream_type' => 'HLS',
+            'stream_url' => 'https://example.com/sel2.m3u8',
+            'backup_urls' => [],
+            'location' => 'Thamrin',
+            'status' => 'Online',
+        ]);
+
+        $c3 = Camera::create([
+            'camera_code' => 'CAM-SEL-03',
+            'fingerprint' => hash('sha256', 'sel-3'),
+            'name' => 'Braga Bandung',
+            'normalized_name' => 'braga bandung',
+            'category' => 'Publik',
+            'region' => 'Kota Bandung',
+            'source_portal' => 'Manual',
+            'stream_type' => 'HLS',
+            'stream_url' => 'https://example.com/sel3.m3u8',
+            'backup_urls' => [],
+            'location' => 'Bandung',
+            'status' => 'Online',
+        ]);
+
+        // Viewer saves custom cross-region selection order (c3 first, then c1)
+        $this->actingAs($viewer)
+            ->postJson('/preferences', [
+                'selected_camera_ids' => [$c3->id, $c1->id, 999999],
+            ])
+            ->assertOk()
+            ->assertJsonPath('preference.selected_camera_ids', [$c3->id, $c1->id]);
+
+        // API returns exact selected cameras preserving operator order
+        $this->actingAs($viewer)
+            ->getJson("/api/cameras?ids={$c3->id},{$c1->id}")
+            ->assertOk()
+            ->assertJsonCount(2, 'data')
+            ->assertJsonPath('data.0.camera_code', 'CAM-SEL-03')
+            ->assertJsonPath('data.1.camera_code', 'CAM-SEL-01');
+
+        // Dashboard renders quick-select mode for viewer
+        $this->actingAs($viewer)
+            ->get('/cctv')
+            ->assertOk()
+            ->assertSee('PILIH CCTV')
+            ->assertSee('Aksi Cepat Pilih Kamera CCTV');
+    }
 }
