@@ -24,6 +24,7 @@ Route::middleware('auth')->group(function (): void {
         // Read & operational monitoring endpoints (accessible to both Admin and Viewer)
         Route::get('/cameras', [CameraController::class, 'index'])->name('api.cameras.index');
         Route::get('/cameras/map-points', [CameraController::class, 'mapPoints'])->name('api.cameras.map');
+        Route::post('/cameras/select-filtered', [CameraController::class, 'selectFiltered'])->name('api.cameras.select_filtered');
         Route::post('/cameras/health-check', [CameraController::class, 'checkHealthBatch'])->name('api.cameras.health');
         Route::get('/cameras/{camera}/incidents', [CameraController::class, 'incidents'])->name('api.cameras.incidents');
         Route::get('/incidents/recent', [CameraController::class, 'recentIncidents'])->name('api.incidents.recent');

@@ -62,20 +62,7 @@ class CameraController extends Controller
         $internationalRegions = $regionCounts->whereIn('region', self::FOREIGN_REGIONS)->values();
 
         $savedSelectedIds = array_values(array_unique(array_map('intval', $preference->selected_camera_ids ?? [])));
-        $initialSelectedCameras = [];
-        if ($savedSelectedIds !== []) {
-            $byId = Camera::query()
-                ->withCount('incidents')
-                ->whereIn('id', $savedSelectedIds)
-                ->get()
-                ->keyBy('id');
-
-            foreach ($savedSelectedIds as $camId) {
-                if ($byId->has($camId)) {
-                    $initialSelectedCameras[] = $this->serializeCamera($byId->get($camId));
-                }
-            }
-        }
+        $initialSelectedCameras = $this->fetchSerializedCamerasByOrderedIds($savedSelectedIds);
 
         return view('dashboard', [
             'preference' => $preference,
@@ -92,44 +79,39 @@ class CameraController extends Controller
 
     public function index(Request $request): JsonResponse
     {
+        $perPage = min(max((int) $request->integer('per_page', 12), 1), 48);
+        $page = max((int) $request->integer('page', 1), 1);
         $rawIds = trim($request->string('ids')->toString());
-        $requestedIds = [];
-        if ($rawIds !== '') {
-            foreach (explode(',', $rawIds) as $part) {
-                $intId = (int) trim($part);
-                if ($intId > 0) {
-                    $requestedIds[] = $intId;
-                }
-            }
-            $requestedIds = array_slice(array_values(array_unique($requestedIds)), 0, 16);
-        }
+        $category = $request->string('category')->toString();
 
-        if ($requestedIds !== []) {
-            $foundById = Camera::query()
-                ->withCount('incidents')
-                ->whereIn('id', $requestedIds)
-                ->get()
-                ->keyBy('id');
+        $requestedIds = $this->parseCameraIdList($rawIds);
 
-            $ordered = [];
-            foreach ($requestedIds as $camId) {
-                if ($foundById->has($camId)) {
-                    $ordered[] = $this->serializeCamera($foundById->get($camId));
-                }
-            }
+        if ($requestedIds !== [] || $category === 'Pilihan') {
+            $targetIds = $requestedIds !== []
+                ? $requestedIds
+                : $this->getUserSelectedCameraIds($request);
 
-            $items = collect($ordered);
+            $matchingCameras = $this->fetchCamerasByOrderedIds(
+                $targetIds,
+                $requestedIds === [] ? $request : null
+            );
+
+            $total = count($matchingCameras);
+            $lastPage = max((int) ceil($total / $perPage), 1);
+            $currentPage = min($page, $lastPage);
+            $slice = array_slice($matchingCameras, ($currentPage - 1) * $perPage, $perPage);
+
+            $items = collect($slice)->map(fn (Camera $cam): array => $this->serializeCamera($cam));
             $meta = [
-                'current_page' => 1,
-                'last_page' => 1,
-                'per_page' => max(count($ordered), 1),
-                'total' => count($ordered),
+                'current_page' => $currentPage,
+                'last_page' => $lastPage,
+                'per_page' => $perPage,
+                'total' => $total,
                 'next_code' => $this->cameraCodeService->previewNextCode(),
             ];
         } else {
             $query = $this->buildFilteredQuery($request)->withCount('incidents');
 
-            $perPage = min(max((int) $request->integer('per_page', 12), 1), 48);
             $paginator = $query
                 ->orderByRaw("CASE WHEN status = 'Online' THEN 0 ELSE 1 END")
                 ->orderByDesc('is_pinned')
@@ -180,32 +162,102 @@ class CameraController extends Controller
 
     public function mapPoints(Request $request): JsonResponse
     {
-        $points = $this->buildFilteredQuery($request)
-            ->whereNotNull('latitude')
-            ->whereNotNull('longitude')
-            ->limit(1500)
-            ->get()
-            ->map(fn (Camera $cam): array => [
-                'id' => $cam->id,
-                'camera_code' => $cam->camera_code,
-                'name' => $cam->name,
-                'category' => $cam->category,
-                'region' => $cam->region,
-                'source_portal' => $cam->source_portal,
-                'stream_type' => $cam->stream_type,
-                'stream_url' => $cam->stream_url,
-                'resolved_stream_url' => $cam->resolved_stream_url,
-                'proxy_url' => route('proxy.stream', ['camera' => $cam->id]),
-                'backup_urls' => $cam->backup_urls ?? [],
-                'use_proxy' => $cam->use_proxy,
-                'latitude' => $cam->latitude,
-                'longitude' => $cam->longitude,
-                'location' => $cam->location,
-                'status' => $cam->status,
-                'is_pinned' => $cam->is_pinned,
-            ]);
+        $requestedIds = $this->parseCameraIdList(trim($request->string('ids')->toString()));
+        $category = $request->string('category')->toString();
+
+        if ($requestedIds !== [] || $category === 'Pilihan') {
+            $targetIds = $requestedIds !== []
+                ? $requestedIds
+                : $this->getUserSelectedCameraIds($request);
+
+            $cameras = collect($this->fetchCamerasByOrderedIds(
+                $targetIds,
+                $requestedIds === [] ? $request : null
+            ))
+                ->filter(fn (Camera $cam): bool => $cam->latitude !== null && $cam->longitude !== null)
+                ->take(1500)
+                ->values();
+        } else {
+            $cameras = $this->buildFilteredQuery($request)
+                ->whereNotNull('latitude')
+                ->whereNotNull('longitude')
+                ->limit(1500)
+                ->get();
+        }
+
+        $points = $cameras->map(fn (Camera $cam): array => [
+            'id' => $cam->id,
+            'camera_code' => $cam->camera_code,
+            'name' => $cam->name,
+            'category' => $cam->category,
+            'region' => $cam->region,
+            'source_portal' => $cam->source_portal,
+            'stream_type' => $cam->stream_type,
+            'stream_url' => $cam->stream_url,
+            'resolved_stream_url' => $cam->resolved_stream_url,
+            'proxy_url' => route('proxy.stream', ['camera' => $cam->id]),
+            'backup_urls' => $cam->backup_urls ?? [],
+            'use_proxy' => $cam->use_proxy,
+            'latitude' => $cam->latitude,
+            'longitude' => $cam->longitude,
+            'location' => $cam->location,
+            'status' => $cam->status,
+            'is_pinned' => $cam->is_pinned,
+        ]);
 
         return response()->json(['points' => $points]);
+    }
+
+    public function selectFiltered(Request $request): JsonResponse
+    {
+        $onlyOnline = $request->boolean('only_online', false);
+        $query = $this->buildFilteredQuery($request);
+
+        if ($onlyOnline) {
+            $query->where('status', 'Online');
+        }
+
+        $matchedIds = $query
+            ->orderByRaw("CASE WHEN status = 'Online' THEN 0 ELSE 1 END")
+            ->orderByDesc('is_pinned')
+            ->orderByDesc('id')
+            ->pluck('id')
+            ->map(fn ($id): int => (int) $id)
+            ->all();
+
+        $pref = UserPreference::firstOrCreate(
+            ['user_id' => $request->user()->id],
+            [
+                'active_theme' => 'dark',
+                'default_grid' => '4x4',
+                'custom_presets' => [],
+                'selected_camera_ids' => [],
+            ]
+        );
+
+        $existingIds = array_values(array_unique(array_map('intval', $pref->selected_camera_ids ?? [])));
+        $existingSet = array_flip($existingIds);
+        $added = 0;
+
+        foreach ($matchedIds as $camId) {
+            if (! isset($existingSet[$camId])) {
+                $existingIds[] = $camId;
+                $existingSet[$camId] = true;
+                $added++;
+            }
+        }
+
+        $pref->update(['selected_camera_ids' => $existingIds]);
+        $serialized = $this->fetchSerializedCamerasByOrderedIds($existingIds);
+
+        return response()->json([
+            'added' => $added,
+            'total_selected' => count($serialized),
+            'selected_cameras' => $serialized,
+            'message' => $added > 0
+                ? "{$added} kamera ditambahkan ke CCTV Pilihan (total ".count($serialized).' kamera).'
+                : 'Semua kamera dari filter/sektor ini sudah ada di CCTV Pilihan (total '.count($serialized).' kamera).',
+        ]);
     }
 
     public function store(StoreCameraRequest $request): JsonResponse
@@ -429,11 +481,95 @@ class CameraController extends Controller
         ]);
     }
 
-    private function buildFilteredQuery(Request $request): Builder
+    /**
+     * @return list<int>
+     */
+    private function parseCameraIdList(string $rawIds): array
+    {
+        if ($rawIds === '') {
+            return [];
+        }
+
+        $ids = [];
+        foreach (explode(',', $rawIds) as $part) {
+            $intId = (int) trim($part);
+            if ($intId > 0) {
+                $ids[] = $intId;
+            }
+        }
+
+        return array_values(array_unique($ids));
+    }
+
+    /**
+     * @return list<int>
+     */
+    private function getUserSelectedCameraIds(Request $request): array
+    {
+        $pref = UserPreference::query()->where('user_id', $request->user()?->id)->first();
+        if (! $pref || ! is_array($pref->selected_camera_ids)) {
+            return [];
+        }
+
+        return array_values(array_unique(array_filter(
+            array_map('intval', $pref->selected_camera_ids),
+            fn (int $id): bool => $id > 0
+        )));
+    }
+
+    /**
+     * @param  list<int>  $orderedIds
+     * @return list<Camera>
+     */
+    private function fetchCamerasByOrderedIds(array $orderedIds, ?Request $filterRequest = null): array
+    {
+        if ($orderedIds === []) {
+            return [];
+        }
+
+        $foundById = collect();
+        foreach (array_chunk($orderedIds, 500) as $chunk) {
+            $query = $filterRequest !== null
+                ? $this->buildFilteredQuery($filterRequest, true)
+                : Camera::query();
+
+            $chunkRows = $query
+                ->withCount('incidents')
+                ->whereIn('id', $chunk)
+                ->get();
+
+            foreach ($chunkRows as $row) {
+                $foundById->put($row->id, $row);
+            }
+        }
+
+        $ordered = [];
+        foreach ($orderedIds as $camId) {
+            if ($foundById->has($camId)) {
+                $ordered[] = $foundById->get($camId);
+            }
+        }
+
+        return $ordered;
+    }
+
+    /**
+     * @param  list<int>  $orderedIds
+     * @return list<array<string, mixed>>
+     */
+    private function fetchSerializedCamerasByOrderedIds(array $orderedIds): array
+    {
+        return array_map(
+            fn (Camera $cam): array => $this->serializeCamera($cam),
+            $this->fetchCamerasByOrderedIds($orderedIds)
+        );
+    }
+
+    private function buildFilteredQuery(Request $request, bool $ignoreCategory = false): Builder
     {
         $query = Camera::query();
 
-        $category = $request->string('category')->toString();
+        $category = $ignoreCategory ? '' : $request->string('category')->toString();
         if ($category === 'Publik' || $category === 'Kantor') {
             $query->where('category', $category);
         } elseif ($category === 'Favorit') {

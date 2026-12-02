@@ -128,7 +128,7 @@
                         class="px-2 py-1 rounded-md border border-emerald-400/50 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-200 font-mono text-[10px] font-semibold transition-colors">
                     Pilih CCTV
                 </button>
-                <div x-show="!commandSelectionOnly && meta.last_page > 1" class="inline-flex items-center rounded-md border border-slate-700 bg-slate-900/80 overflow-hidden font-mono text-[10px]">
+                <div x-show="meta.last_page > 1" class="inline-flex items-center rounded-md border border-slate-700 bg-slate-900/80 overflow-hidden font-mono text-[10px]">
                     <button type="button" @click.prevent="goToPage(meta.current_page - 1)" :disabled="meta.current_page <= 1"
                             class="px-1.5 py-1 text-slate-300 hover:bg-cyan-500/20 disabled:opacity-35">&lsaquo;</button>
                     <span class="px-1.5 py-1 text-cyan-300 border-x border-slate-700" x-text="meta.current_page + '/' + meta.last_page"></span>
@@ -590,14 +590,16 @@
                     <div class="flex flex-wrap items-center gap-2">
                         {{-- Category Tabs --}}
                         <div class="inline-flex flex-wrap rounded-lg bg-slate-200/80 dark:bg-slate-900/90 p-1 gap-0.5">
-                            <template x-for="tab in ['Semua', 'Publik', 'Kantor', 'Favorit', 'Sekitar Monas', 'Sekitar DPR MPR', 'Thamrin']" :key="tab">
+                            <template x-for="tab in ['Semua', 'Publik', 'Kantor', 'Favorit', 'Pilihan', 'Sekitar Monas', 'Sekitar DPR MPR', 'Thamrin']" :key="tab">
                                 <button type="button"
                                         @click.prevent="setCategory(tab)"
                                         class="px-2.5 py-1.5 rounded-md text-xs font-semibold transition-all"
                                         :class="filters.category === tab
-                                            ? 'bg-cyan-600 text-white dark:bg-cyan-500 dark:text-slate-950 shadow'
-                                            : 'text-slate-600 dark:text-slate-300 hover:text-cyan-500'">
-                                    <span x-text="['Semua', 'Favorit', 'Sekitar Monas', 'Sekitar DPR MPR', 'Thamrin'].includes(tab) ? tab : 'CCTV ' + tab"></span>
+                                            ? (tab === 'Pilihan' ? 'bg-emerald-600 text-white dark:bg-emerald-500 dark:text-slate-950 shadow' : 'bg-cyan-600 text-white dark:bg-cyan-500 dark:text-slate-950 shadow')
+                                            : (tab === 'Pilihan' ? 'text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/15' : 'text-slate-600 dark:text-slate-300 hover:text-cyan-500')">
+                                    <span x-text="tab === 'Pilihan'
+                                        ? ('CCTV Pilihan (' + selectedCameras.length + ')')
+                                        : (['Semua', 'Favorit', 'Sekitar Monas', 'Sekitar DPR MPR', 'Thamrin'].includes(tab) ? tab : 'CCTV ' + tab)"></span>
                                 </button>
                             </template>
                         </div>
@@ -722,6 +724,14 @@
                 {{-- Quick-Jump Tactical Sector Pills --}}
                 <div class="pt-2 border-t border-slate-200/70 dark:border-slate-800/80 flex items-center gap-1.5 overflow-x-auto pb-0.5">
                     <span class="font-mono text-[10px] uppercase tracking-wider text-slate-400 shrink-0 mr-1">SEKTOR CEPAT:</span>
+                    <button type="button"
+                            @click.prevent="showSelectedInCurrentView()"
+                            class="shrink-0 px-2.5 py-1 rounded-full font-mono text-[11px] border transition-all cursor-pointer"
+                            :class="filters.category === 'Pilihan'
+                                ? 'bg-emerald-500 border-emerald-400 text-slate-950 font-bold shadow'
+                                : 'border-emerald-500/50 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20'">
+                        <span x-text="'CCTV Pilihan (' + selectedCameras.length + ')'"></span>
+                    </button>
                     <template x-for="sec in ['ALL', 'Sekitar Monas', 'Sekitar DPR MPR', 'Thamrin', 'Kota Bandung', 'DKI Jakarta', 'Kota Depok', 'Kota Malang', 'Batam', 'Surabaya', 'Bali']" :key="sec">
                         <button type="button"
                                 @click.prevent="quickSector(sec)"
@@ -929,6 +939,11 @@
                                             :class="filters.region === 'Kota Bandung' && filters.category === 'Semua' ? 'bg-amber-500 text-slate-950 border-amber-400 font-bold' : 'bg-slate-100 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-amber-500/60'">
                                         Kota Bandung
                                     </button>
+                                    <button type="button" @click.prevent="setCategory('Pilihan')"
+                                            class="px-2.5 py-1.5 rounded-lg border text-left transition-all cursor-pointer truncate"
+                                            :class="filters.category === 'Pilihan' ? 'bg-emerald-500 text-slate-950 border-emerald-400 font-bold' : 'bg-emerald-500/10 border-emerald-500/40 text-emerald-700 dark:text-emerald-300 hover:border-emerald-400'">
+                                        CCTV Pilihan (<span x-text="selectedCameras.length"></span>)
+                                    </button>
                                     <button type="button" @click.prevent="setCategory('Favorit')"
                                             class="px-2.5 py-1.5 rounded-lg border text-left transition-all cursor-pointer truncate"
                                             :class="filters.category === 'Favorit' ? 'bg-amber-500 text-slate-950 border-amber-400 font-bold' : 'bg-slate-100 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-amber-500/60'">
@@ -1030,15 +1045,29 @@
                                     <h2 class="text-sm sm:text-base font-bold text-slate-900 dark:text-white">Aksi Cepat Pilih Kamera CCTV</h2>
                                 </div>
                                 <p class="text-[11px] font-mono text-slate-500 dark:text-slate-400 mt-0.5">
-                                    Pilih hingga 16 kamera lintas sektor/daerah, pratinjau langsung, lalu tampilkan sekaligus di Command Center.
+                                    Pilih kamera sebanyak yang Anda butuhkan (tanpa batas) dari sektor/fitur mana saja, lalu tampilkan sekaligus di Grid, Director, Peta, atau Command Center.
                                 </p>
                             </div>
                             <div class="flex flex-wrap items-center gap-1.5 font-mono text-xs">
                                 <button type="button"
+                                        @click.prevent="selectAllFiltered(true)"
+                                        :disabled="bulkSelecting || filters.category === 'Pilihan'"
+                                        title="Tambahkan semua kamera Online yang sesuai filter/sektor aktif (lintas semua halaman)"
+                                        class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold disabled:opacity-40 transition-colors cursor-pointer">
+                                    <span x-text="bulkSelecting ? 'Memilih...' : '+ Pilih Semua Online (Filter Ini)'"></span>
+                                </button>
+                                <button type="button"
+                                        @click.prevent="selectAllFiltered(false)"
+                                        :disabled="bulkSelecting || filters.category === 'Pilihan'"
+                                        title="Tambahkan seluruh kamera yang sesuai filter/sektor aktif"
+                                        class="px-2.5 py-1.5 rounded-lg border border-cyan-500/45 bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-700 dark:text-cyan-300 font-semibold disabled:opacity-40 transition-colors cursor-pointer">
+                                    + Pilih Semua Sektor
+                                </button>
+                                <button type="button"
                                         @click.prevent="selectVisibleCameras()"
-                                        :disabled="cameras.length === 0 || selectedCameras.length >= 16"
+                                        :disabled="cameras.length === 0"
                                         class="px-2.5 py-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 font-semibold disabled:opacity-40 transition-colors cursor-pointer">
-                                    + Pilih Halaman Ini
+                                    + Halaman Ini
                                 </button>
                                 <span class="px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 text-[11px]"
                                       x-text="'Hal ' + meta.current_page + '/' + meta.last_page + ' · ' + meta.total + ' kamera'"></span>
@@ -1125,10 +1154,10 @@
                         <div class="flex items-center justify-between gap-2 pb-3 border-b border-slate-200 dark:border-slate-800">
                             <div>
                                 <p class="font-mono text-xs font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
-                                    PANTAUAN COMMAND CENTER
+                                    CCTV PILIHAN (TANPA BATAS)
                                 </p>
                                 <p class="font-mono text-[11px] text-slate-500 dark:text-slate-400"
-                                   x-text="selectedCameras.length + ' / 16 kamera terpilih · ' + adaptiveGridHint()"></p>
+                                   x-text="selectedCameras.length + ' kamera terpilih · ' + adaptiveGridHint()"></p>
                             </div>
                             <button type="button"
                                     x-show="selectedCameras.length > 0"
@@ -1138,6 +1167,13 @@
                             </button>
                         </div>
 
+                        <div x-show="selectedCameras.length > 6">
+                            <input type="text"
+                                   x-model="selectedQueueSearch"
+                                   placeholder="Cari di daftar pilihan Anda..."
+                                   class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs font-mono focus:border-emerald-400 focus:outline-none">
+                        </div>
+
                         <div x-show="selectedCameras.length === 0"
                              class="rounded-xl border border-dashed border-slate-300 dark:border-slate-700 p-6 text-center space-y-1.5">
                             <svg class="w-8 h-8 mx-auto text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6">
@@ -1145,16 +1181,16 @@
                             </svg>
                             <p class="text-xs font-semibold text-slate-700 dark:text-slate-200">Belum Ada CCTV Dipilih</p>
                             <p class="text-[11px] text-slate-500 dark:text-slate-400">
-                                Klik <strong>+ Pilih</strong> pada kamera di sebelah kiri untuk menyusun layar Command Center sesuai pilihan Anda.
+                                Klik <strong>+ Pilih</strong> atau <strong>+ Pilih Semua Online (Filter Ini)</strong> di sebelah kiri untuk menyusun daftar CCTV pilihan Anda tanpa batas.
                             </p>
                         </div>
 
-                        <div x-show="selectedCameras.length > 0" class="max-h-[46vh] overflow-y-auto space-y-2 pr-1">
-                            <template x-for="(scam, sIdx) in selectedCameras" :key="'sel-item-' + scam.id">
+                        <div x-show="selectedCameras.length > 0" class="max-h-[42vh] overflow-y-auto space-y-2 pr-1">
+                            <template x-for="scam in filteredSelectedCameras()" :key="'sel-item-' + scam.id">
                                 <div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-white/80 dark:bg-slate-950/75 px-3 py-2 flex items-center justify-between gap-2">
                                     <div class="min-w-0 flex items-center gap-2">
-                                        <span class="w-5 h-5 rounded-md bg-emerald-500/20 border border-emerald-500/40 text-emerald-600 dark:text-emerald-300 font-mono text-[10px] font-bold flex items-center justify-center shrink-0"
-                                              x-text="sIdx + 1"></span>
+                                        <span class="w-6 h-5 rounded-md bg-emerald-500/20 border border-emerald-500/40 text-emerald-600 dark:text-emerald-300 font-mono text-[10px] font-bold flex items-center justify-center shrink-0"
+                                              x-text="selectedCameraIndex(scam.id) + 1"></span>
                                         <div class="min-w-0">
                                             <p class="text-xs font-semibold text-slate-900 dark:text-white truncate" x-text="scam.name"></p>
                                             <p class="text-[10px] font-mono text-slate-500 dark:text-slate-400 truncate"
@@ -1169,9 +1205,9 @@
                                                 <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
                                             </svg>
                                         </button>
-                                        <button type="button" @click.prevent="moveSelectedCamera(sIdx, -1)" :disabled="sIdx === 0" title="Geser Naik"
+                                        <button type="button" @click.prevent="moveSelectedCamera(selectedCameraIndex(scam.id), -1)" :disabled="selectedCameraIndex(scam.id) === 0" title="Geser Naik"
                                                 class="px-1.5 py-1 rounded border border-slate-300 dark:border-slate-700 text-slate-500 dark:text-slate-300 disabled:opacity-30 hover:border-cyan-400 cursor-pointer">&uarr;</button>
-                                        <button type="button" @click.prevent="moveSelectedCamera(sIdx, 1)" :disabled="sIdx === selectedCameras.length - 1" title="Geser Turun"
+                                        <button type="button" @click.prevent="moveSelectedCamera(selectedCameraIndex(scam.id), 1)" :disabled="selectedCameraIndex(scam.id) === selectedCameras.length - 1" title="Geser Turun"
                                                 class="px-1.5 py-1 rounded border border-slate-300 dark:border-slate-700 text-slate-500 dark:text-slate-300 disabled:opacity-30 hover:border-cyan-400 cursor-pointer">&darr;</button>
                                         <button type="button" @click.prevent="removeSelectedCamera(scam.id)" title="Hapus dari pilihan"
                                                 class="px-1.5 py-1 rounded border border-rose-500/40 text-rose-400 hover:bg-rose-500/15 cursor-pointer">&times;</button>
@@ -1190,6 +1226,20 @@
                                 </svg>
                                 <span x-text="'Tampilkan di Command Center (' + selectedCameras.length + ')'"></span>
                             </button>
+                            <div class="grid grid-cols-2 gap-1.5">
+                                <button type="button"
+                                        @click.prevent="viewSelectedInMode('grid')"
+                                        :disabled="selectedCameras.length === 0"
+                                        class="py-2 px-2.5 rounded-xl border border-cyan-500/50 bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-700 dark:text-cyan-300 font-semibold text-[11px] disabled:opacity-40 transition-all cursor-pointer">
+                                    Tampil di Grid
+                                </button>
+                                <button type="button"
+                                        @click.prevent="viewSelectedInMode('director')"
+                                        :disabled="selectedCameras.length === 0"
+                                        class="py-2 px-2.5 rounded-xl border border-amber-500/50 bg-amber-500/15 hover:bg-amber-500/25 text-amber-700 dark:text-amber-300 font-semibold text-[11px] disabled:opacity-40 transition-all cursor-pointer">
+                                    Tampil di Director
+                                </button>
+                            </div>
                             <button type="button"
                                     @click.prevent="launchSelectedCommandCenter(true)"
                                     :disabled="selectedCameras.length === 0"
@@ -1197,7 +1247,7 @@
                                 Tampilkan di TV Wall 24H
                             </button>
                             <p class="text-[10px] text-center text-slate-500 dark:text-slate-400">
-                                Pilihan tersimpan otomatis pada akun Anda.
+                                Pilihan tersimpan otomatis &amp; langsung tersedia di tab <strong>CCTV Pilihan</strong> (Grid, Director, Peta, Command Center).
                             </p>
                         </div>
                     </div>
@@ -2059,9 +2109,13 @@
                 class="px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-cyan-400 transition-colors cursor-pointer">
             Atur
         </button>
+        <button type="button" @click.prevent="viewSelectedInMode('grid')"
+                class="px-2.5 py-1 rounded-lg border border-cyan-500/50 bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-600 dark:text-cyan-300 font-semibold transition-colors cursor-pointer">
+            Tampil Grid
+        </button>
         <button type="button" @click.prevent="launchSelectedCommandCenter(false)"
                 class="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold shadow transition-colors cursor-pointer">
-            Buka Command Center
+            Command Center
         </button>
     </div>
 
@@ -2122,6 +2176,8 @@ function commandCenter(config) {
         userForm: { name: '', email: '', password: '', role: 'viewer' },
         selectedCameras: Array.isArray(config.initialSelectedCameras) ? config.initialSelectedCameras : [],
         commandSelectionOnly: false,
+        bulkSelecting: false,
+        selectedQueueSearch: '',
         selectorPreviewCam: null,
         selectorPreviewHls: null,
         selectorPreviewProxyForced: false,
@@ -2345,6 +2401,43 @@ function commandCenter(config) {
             this.switchMode('selector');
         },
 
+        viewSelectedInMode(mode = 'grid') {
+            if (this.selectedCameras.length === 0) {
+                this.showToast('Pilih minimal 1 kamera CCTV terlebih dahulu.', 'error');
+                return;
+            }
+            this.commandSelectionOnly = false;
+            this.filters.country = 'ALL';
+            this.filters.region = 'ALL';
+            this.filters.source_portal = 'ALL';
+            this.filters.status = 'ALL';
+            this.filters.q = '';
+            this.filters.category = 'Pilihan';
+            this.queryCache = {};
+            this.switchMode(mode);
+            this.onFilterChanged();
+        },
+
+        showSelectedInCurrentView() {
+            if (this.selectedCameras.length === 0) {
+                this.showToast('Belum ada CCTV yang dipilih. Pilih kamera dulu di tab PILIH CCTV.', 'error');
+                this.switchMode('selector');
+                return;
+            }
+            const targetMode = this.viewMode === 'selector' ? 'grid' : this.viewMode;
+            this.viewSelectedInMode(targetMode);
+        },
+
+        filteredSelectedCameras() {
+            const q = (this.selectedQueueSearch || '').trim().toLowerCase();
+            if (!q) return this.selectedCameras;
+            return this.selectedCameras.filter(c =>
+                (c.name || '').toLowerCase().includes(q)
+                || (c.region || '').toLowerCase().includes(q)
+                || (c.camera_code || '').toLowerCase().includes(q)
+            );
+        },
+
         isCameraSelected(id) {
             return this.selectedCameras.some(c => Number(c.id) === Number(id));
         },
@@ -2359,16 +2452,12 @@ function commandCenter(config) {
             if (idx >= 0) {
                 this.selectedCameras.splice(idx, 1);
                 this.persistSelectedCameras();
-                this.showToast(cam.name + ' dilepas dari daftar Command Center.');
-                return;
-            }
-            if (this.selectedCameras.length >= 16) {
-                this.showToast('Maksimal 16 kamera pilihan untuk tampilan Command Center (4×4).', 'error');
+                this.showToast(cam.name + ' dilepas dari CCTV Pilihan (total ' + this.selectedCameras.length + ').');
                 return;
             }
             this.selectedCameras.push({ ...cam });
             this.persistSelectedCameras();
-            this.showToast(cam.name + ' ditambahkan ke Pantauan Command Center (' + this.selectedCameras.length + '/16).');
+            this.showToast(cam.name + ' ditambahkan ke CCTV Pilihan (total ' + this.selectedCameras.length + ').');
         },
 
         removeSelectedCamera(id) {
@@ -2389,7 +2478,6 @@ function commandCenter(config) {
         selectVisibleCameras() {
             let added = 0;
             for (const cam of this.cameras) {
-                if (this.selectedCameras.length >= 16) break;
                 if (!this.isCameraSelected(cam.id)) {
                     this.selectedCameras.push({ ...cam });
                     added++;
@@ -2397,17 +2485,51 @@ function commandCenter(config) {
             }
             if (added > 0) {
                 this.persistSelectedCameras();
-                this.showToast(added + ' kamera dari halaman ini ditambahkan (' + this.selectedCameras.length + '/16).');
+                this.showToast(added + ' kamera dari halaman ini ditambahkan (total ' + this.selectedCameras.length + ' kamera).');
             } else {
-                this.showToast('Semua kamera di halaman ini sudah terpilih atau kuota 16 kamera penuh.');
+                this.showToast('Semua kamera di halaman ini sudah ada di CCTV Pilihan.');
+            }
+        },
+
+        async selectAllFiltered(onlyOnline = true) {
+            if (this.bulkSelecting) return;
+            this.bulkSelecting = true;
+            try {
+                const res = await fetch(`${this.baseUrl}/api/cameras/select-filtered`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': this.csrfToken(),
+                    },
+                    body: JSON.stringify({
+                        ...this.filters,
+                        only_online: Boolean(onlyOnline),
+                    }),
+                });
+                const json = await res.json().catch(() => ({}));
+                if (!res.ok) throw new Error(json.message || 'Gagal memilih semua kamera dari filter ini.');
+                if (Array.isArray(json.selected_cameras)) {
+                    this.selectedCameras = json.selected_cameras;
+                }
+                this.queryCache = {};
+                this.showToast(json.message || ('Total ' + this.selectedCameras.length + ' kamera terpilih.'));
+            } catch (e) {
+                this.showToast(e.message || 'Gagal memilih kamera massal.', 'error');
+            } finally {
+                this.bulkSelecting = false;
             }
         },
 
         clearSelectedCameras() {
             this.selectedCameras = [];
+            this.selectedQueueSearch = '';
             this.commandSelectionOnly = false;
             this.persistSelectedCameras();
-            this.showToast('Daftar pilihan CCTV Command Center dikosongkan.');
+            this.showToast('Daftar CCTV Pilihan dikosongkan.');
+            if (this.filters.category === 'Pilihan') {
+                this.fetchCameras(1);
+            }
         },
 
         adaptiveGridHint() {
@@ -2419,11 +2541,14 @@ function commandCenter(config) {
             if (n <= 6) return 'Grid 3×2';
             if (n <= 9) return 'Grid 3×3';
             if (n <= 12) return 'Grid 4×3';
-            return 'Grid 4×4';
+            if (n <= 16) return 'Grid 4×4';
+            const pages = Math.ceil(n / 16);
+            return 'Grid 4×4 (' + pages + ' Halaman Wall)';
         },
 
         async persistSelectedCameras() {
-            const ids = this.selectedCameras.map(c => Number(c.id)).filter(n => n > 0).slice(0, 16);
+            this.queryCache = {};
+            const ids = this.selectedCameras.map(c => Number(c.id)).filter(n => n > 0);
             await this.persistPreferences({ selected_camera_ids: ids });
         },
 
@@ -2767,9 +2892,9 @@ function commandCenter(config) {
         cacheKey(page) {
             const useSelected = this.commandMode && this.commandSelectionOnly && this.selectedCameras.length > 0;
             if (useSelected) {
-                return JSON.stringify({ selectedIds: this.selectedCameras.map(c => Number(c.id)) });
+                return JSON.stringify({ selectedMode: true, count: this.selectedCameras.length, perPage: 16, page });
             }
-            return JSON.stringify({ ...this.filters, grid: this.gridMode, perPage: this.perPageForGrid(), page });
+            return JSON.stringify({ ...this.filters, selectedCount: this.filters.category === 'Pilihan' ? this.selectedCameras.length : 0, grid: this.gridMode, perPage: this.perPageForGrid(), page });
         },
 
         setCategory(tab) {
@@ -2882,7 +3007,11 @@ function commandCenter(config) {
             try {
                 const useSelected = this.commandMode && this.commandSelectionOnly && this.selectedCameras.length > 0;
                 const params = useSelected
-                    ? new URLSearchParams({ ids: this.selectedCameras.map(c => Number(c.id)).join(',') })
+                    ? new URLSearchParams({
+                        category: 'Pilihan',
+                        page: String(page),
+                        per_page: '16',
+                    })
                     : new URLSearchParams({
                         category: this.filters.category,
                         source_portal: this.filters.source_portal,

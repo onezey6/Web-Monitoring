@@ -112,7 +112,7 @@ class AuthController extends Controller
             'custom_presets.*.category' => ['nullable', 'string', 'max:50'],
             'custom_presets.*.region' => ['nullable', 'string', 'max:100'],
             'custom_presets.*.q' => ['nullable', 'string', 'max:100'],
-            'selected_camera_ids' => ['nullable', 'array', 'max:16'],
+            'selected_camera_ids' => ['nullable', 'array'],
             'selected_camera_ids.*' => ['integer', 'min:1'],
         ]);
 
@@ -134,14 +134,18 @@ class AuthController extends Controller
         if ($request->has('selected_camera_ids') && is_array($request->input('selected_camera_ids'))) {
             $orderedUnique = array_values(array_unique(array_map('intval', $validated['selected_camera_ids'] ?? [])));
             if ($orderedUnique !== []) {
-                $existingIds = Camera::query()->whereIn('id', $orderedUnique)->pluck('id')->all();
-                $existingMap = array_flip($existingIds);
+                $existingMap = [];
+                foreach (array_chunk($orderedUnique, 500) as $chunk) {
+                    foreach (Camera::query()->whereIn('id', $chunk)->pluck('id')->all() as $validId) {
+                        $existingMap[(int) $validId] = true;
+                    }
+                }
                 $orderedUnique = array_values(array_filter(
                     $orderedUnique,
                     fn (int $id): bool => isset($existingMap[$id])
                 ));
             }
-            $updates['selected_camera_ids'] = array_slice($orderedUnique, 0, 16);
+            $updates['selected_camera_ids'] = $orderedUnique;
         }
 
         $pref->update($updates);
