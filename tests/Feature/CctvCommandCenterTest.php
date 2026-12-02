@@ -1114,4 +1114,95 @@ class CctvCommandCenterTest extends TestCase
         // Artisan command --all-youtube succeeds cleanly
         $this->artisan('cctv:repair-offline', ['--all-youtube' => true])->assertSuccessful();
     }
+
+    public function test_youtube_oembed_detection_and_live_first_camera_sorting(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+
+        // Preserve channel live_stream embed URLs untouched
+        $channelUrl = 'https://www.youtube-nocookie.com/embed/live_stream?channel=UCE4GB42V5snV_ptZ_hP4c3A&autoplay=1&mute=1';
+        $this->assertSame($channelUrl, Camera::normalizeEmbedUrl($channelUrl));
+        $this->assertNull(Camera::extractYouTubeVideoId($channelUrl));
+
+        // 1. Disabled YouTube embed (highest ID — would previously appear first!)
+        $ytDisabled = Camera::create([
+            'camera_code' => 'CAM-SORT-YT-OFF',
+            'fingerprint' => hash('sha256', 'sort-yt-off'),
+            'name' => 'YouTube Disabled Owner',
+            'normalized_name' => 'youtube disabled owner',
+            'category' => 'Publik',
+            'region' => 'Kudus',
+            'source_portal' => 'cctvnusantara',
+            'stream_type' => 'Embed',
+            'stream_url' => 'https://www.youtube.com/embed/sSBny-F9N-o',
+            'backup_urls' => [],
+            'location' => 'Kudus',
+            'status' => 'Online',
+        ]);
+
+        // 2. Embeddable YouTube (Online, checked)
+        $ytOk = Camera::create([
+            'camera_code' => 'CAM-SORT-YT-ON',
+            'fingerprint' => hash('sha256', 'sort-yt-on'),
+            'name' => 'YouTube Embeddable Live',
+            'normalized_name' => 'youtube embeddable live',
+            'category' => 'Publik',
+            'region' => 'Sleman',
+            'source_portal' => 'cctvnusantara',
+            'stream_type' => 'Embed',
+            'stream_url' => 'https://www.youtube.com/embed/8X7gHBhD1Tw',
+            'backup_urls' => [],
+            'location' => 'Sleman',
+            'status' => 'Online',
+        ]);
+
+        // 3. Verified Live HLS camera (lower ID, should jump to #1!)
+        $hlsLive = Camera::create([
+            'camera_code' => 'CAM-SORT-HLS-LIVE',
+            'fingerprint' => hash('sha256', 'sort-hls-live'),
+            'name' => 'Monas Verified HLS Live',
+            'normalized_name' => 'monas verified hls live',
+            'category' => 'Publik',
+            'region' => 'Sekitar Monas',
+            'source_portal' => 'jakcctv',
+            'stream_type' => 'HLS',
+            'stream_url' => 'https://live-hls.example.com/monas.m3u8',
+            'backup_urls' => [],
+            'location' => 'Monas',
+            'status' => 'Online',
+        ]);
+
+        Http::fake([
+            'www.youtube.com/oembed*sSBny-F9N-o*' => Http::sequence()
+                ->push('Unauthorized', 401)
+                ->push(['title' => 'Now Enabled'], 200),
+            'www.youtube.com/oembed*8X7gHBhD1Tw*' => Http::response(['title' => 'Merapi Live'], 200),
+            'live-hls.example.com/*' => Http::response('#EXTM3U', 200),
+        ]);
+
+        // Run health check -> disabled YouTube becomes Offline, live HLS & good YouTube stay Online
+        $this->actingAs($admin)
+            ->postJson('/api/cameras/health-check')
+            ->assertOk()
+            ->assertJsonPath('result.online', 2)
+            ->assertJsonPath('result.offline', 1);
+
+        $this->assertSame('Offline', $ytDisabled->fresh()->status);
+        $this->assertSame('Online', $ytOk->fresh()->status);
+        $this->assertSame('Online', $hlsLive->fresh()->status);
+
+        // Live HLS comes first, embeddable YouTube second, disabled Offline YouTube LAST
+        $this->actingAs($admin)
+            ->getJson('/api/cameras')
+            ->assertOk()
+            ->assertJsonPath('data.0.camera_code', 'CAM-SORT-HLS-LIVE')
+            ->assertJsonPath('data.1.camera_code', 'CAM-SORT-YT-ON')
+            ->assertJsonPath('data.2.camera_code', 'CAM-SORT-YT-OFF');
+
+        // When previously offline camera recovers to Online (2nd stub returns 200), it moves back up into the live section
+        $this->actingAs($admin)
+            ->postJson('/api/cameras/repair-offline', ['camera_id' => $ytDisabled->id])
+            ->assertOk()
+            ->assertJsonPath('camera.status', 'Online');
+    }
 }
