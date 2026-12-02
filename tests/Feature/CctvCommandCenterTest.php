@@ -929,4 +929,100 @@ class CctvCommandCenterTest extends TestCase
             ->assertSee('PILIH CCTV')
             ->assertSee('Aksi Cepat Pilih Kamera CCTV');
     }
+
+    public function test_unlimited_cctv_pilihan_bulk_select_pagination_and_map_points(): void
+    {
+        $viewer = User::factory()->create(['role' => 'viewer', 'name' => 'viewer_unlimited']);
+
+        // Create 20 online Monas cameras + 1 offline Monas camera + 2 Bandung cameras (with GPS)
+        for ($i = 1; $i <= 20; $i++) {
+            Camera::create([
+                'camera_code' => sprintf('CAM-UNLIM-%03d', $i),
+                'fingerprint' => hash('sha256', "unlim-monas-{$i}"),
+                'name' => "Monas Titik {$i}",
+                'normalized_name' => "monas titik {$i}",
+                'category' => 'Publik',
+                'region' => 'Sekitar Monas',
+                'source_portal' => 'Manual',
+                'stream_type' => 'HLS',
+                'stream_url' => "https://example.com/unlim-{$i}.m3u8",
+                'backup_urls' => [],
+                'latitude' => -6.175 + ($i * 0.0001),
+                'longitude' => 106.827 + ($i * 0.0001),
+                'location' => 'Monas',
+                'status' => 'Online',
+            ]);
+        }
+
+        Camera::create([
+            'camera_code' => 'CAM-UNLIM-OFF',
+            'fingerprint' => hash('sha256', 'unlim-monas-off'),
+            'name' => 'Monas Offline',
+            'normalized_name' => 'monas offline',
+            'category' => 'Publik',
+            'region' => 'Sekitar Monas',
+            'source_portal' => 'Manual',
+            'stream_type' => 'HLS',
+            'stream_url' => 'https://example.com/unlim-off.m3u8',
+            'backup_urls' => [],
+            'location' => 'Monas',
+            'status' => 'Offline',
+        ]);
+
+        Camera::create([
+            'camera_code' => 'CAM-UNLIM-BDG',
+            'fingerprint' => hash('sha256', 'unlim-bdg-1'),
+            'name' => 'Braga Unlimited 1',
+            'normalized_name' => 'braga unlimited 1',
+            'category' => 'Publik',
+            'region' => 'Kota Bandung',
+            'source_portal' => 'Manual',
+            'stream_type' => 'HLS',
+            'stream_url' => 'https://example.com/unlim-bdg.m3u8',
+            'backup_urls' => [],
+            'latitude' => -6.9175,
+            'longitude' => 107.6191,
+            'location' => 'Bandung',
+            'status' => 'Online',
+        ]);
+
+        // Bulk-select all online Monas cameras (20 cameras — exceeds old 16 cap!)
+        $this->actingAs($viewer)
+            ->postJson('/api/cameras/select-filtered', [
+                'category' => 'Sekitar Monas',
+                'only_online' => true,
+            ])
+            ->assertOk()
+            ->assertJsonPath('added', 20)
+            ->assertJsonPath('total_selected', 20);
+
+        // Append Bandung online camera as well -> 21 total selected
+        $this->actingAs($viewer)
+            ->postJson('/api/cameras/select-filtered', [
+                'region' => 'Kota Bandung',
+                'only_online' => true,
+            ])
+            ->assertOk()
+            ->assertJsonPath('added', 1)
+            ->assertJsonPath('total_selected', 21);
+
+        // Category 'Pilihan' paginates cleanly across 2 pages (16 + 5)
+        $this->actingAs($viewer)
+            ->getJson('/api/cameras?category=Pilihan&per_page=16&page=1')
+            ->assertOk()
+            ->assertJsonPath('meta.total', 21)
+            ->assertJsonPath('meta.last_page', 2)
+            ->assertJsonCount(16, 'data');
+
+        $this->actingAs($viewer)
+            ->getJson('/api/cameras?category=Pilihan&per_page=16&page=2')
+            ->assertOk()
+            ->assertJsonCount(5, 'data');
+
+        // Radar map plots all 21 selected GPS cameras
+        $this->actingAs($viewer)
+            ->getJson('/api/cameras/map-points?category=Pilihan')
+            ->assertOk()
+            ->assertJsonCount(21, 'points');
+    }
 }

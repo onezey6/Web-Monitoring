@@ -2178,6 +2178,7 @@ function commandCenter(config) {
         commandSelectionOnly: false,
         bulkSelecting: false,
         selectedQueueSearch: '',
+        _persistSelectionPromise: null,
         selectorPreviewCam: null,
         selectorPreviewHls: null,
         selectorPreviewProxyForced: false,
@@ -2549,7 +2550,12 @@ function commandCenter(config) {
         async persistSelectedCameras() {
             this.queryCache = {};
             const ids = this.selectedCameras.map(c => Number(c.id)).filter(n => n > 0);
-            await this.persistPreferences({ selected_camera_ids: ids });
+            const p = this.persistPreferences({ selected_camera_ids: ids });
+            this._persistSelectionPromise = p;
+            await p;
+            if (this._persistSelectionPromise === p) {
+                this._persistSelectionPromise = null;
+            }
         },
 
         openSelectorPreview(cam) {
@@ -2899,6 +2905,10 @@ function commandCenter(config) {
 
         setCategory(tab) {
             this.commandSelectionOnly = false;
+            if (tab === 'Pilihan' && this.viewMode === 'selector' && this.selectedCameras.length > 0) {
+                this.viewSelectedInMode('grid');
+                return;
+            }
             this.filters.category = tab;
             this.onFilterChanged();
         },
@@ -3006,6 +3016,9 @@ function commandCenter(config) {
             this.loading = true;
             try {
                 const useSelected = this.commandMode && this.commandSelectionOnly && this.selectedCameras.length > 0;
+                if ((useSelected || this.filters.category === 'Pilihan') && this._persistSelectionPromise) {
+                    await this._persistSelectionPromise;
+                }
                 const params = useSelected
                     ? new URLSearchParams({
                         category: 'Pilihan',
