@@ -3761,19 +3761,30 @@ function commandCenter(config) {
                 this.mapPointsById = {};
                 this.leafletLayer.clearLayers();
 
+                const makeCctvIcon = (borderColor, glowColor) => L.divIcon({
+                    className: 'cctv-map-marker',
+                    iconSize: [28, 28],
+                    iconAnchor: [14, 14],
+                    popupAnchor: [0, -14],
+                    html: '<div style="width:28px;height:28px;border-radius:9999px;background:rgba(5,10,20,0.92);border:2px solid ' + borderColor + ';box-shadow:0 0 10px ' + glowColor + ',0 2px 6px rgba(0,0,0,0.65);display:flex;align-items:center;justify-content:center;">' +
+                          '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="' + borderColor + '" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">' +
+                          '<path d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/>' +
+                          '</svg></div>',
+                });
+                const icons = {
+                    online: makeCctvIcon('#00F0FF', 'rgba(0,240,255,0.55)'),
+                    pinned: makeCctvIcon('#F59E0B', 'rgba(245,158,11,0.6)'),
+                    offline: makeCctvIcon('#EF4444', 'rgba(239,68,68,0.55)'),
+                };
+
                 const bounds = [];
                 for (const p of pts) {
                     this.mapPointsById[p.id] = p;
-                    const color = p.status === 'Offline' ? '#EF4444' : (p.is_pinned ? '#F59E0B' : '#00F0FF');
-                    const marker = L.circleMarker([p.latitude, p.longitude], {
-                        radius: 7,
-                        color,
-                        fillColor: color,
-                        fillOpacity: 0.8,
-                        weight: 2,
-                    });
+                    const icon = p.status === 'Offline' ? icons.offline : (p.is_pinned ? icons.pinned : icons.online);
+                    const marker = L.marker([p.latitude, p.longitude], { icon });
                     const safeName = String(p.name || '').replace(/[<>&"']/g, '');
                     const safeLoc = String(p.region || p.location || '').replace(/[<>&"']/g, '');
+                    marker.bindTooltip(safeName, { direction: 'top', offset: [0, -14] });
                     marker.bindPopup(
                         '<div style="min-width:205px">' +
                         '<div style="font-family:monospace;font-size:11px;color:#00F0FF">' + p.camera_code + ' • ' + p.status + '</div>' +
