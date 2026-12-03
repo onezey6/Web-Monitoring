@@ -606,7 +606,7 @@
             </section>
 
             {{-- FILTER BAR, VIEW SWITCHER, & QUICK SECTORS --}}
-            <section x-show="!commandMode" class="hud-glass border border-slate-300/80 dark:border-cyan-500/25 rounded-xl p-3 sm:p-3.5 space-y-2.5">
+            <section x-show="!commandMode" class="relative z-30 hud-glass border border-slate-300/80 dark:border-cyan-500/25 rounded-xl p-3 sm:p-3.5 space-y-2.5">
                 <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
                     <div class="flex flex-wrap items-center gap-2">
                         {{-- Category Tabs --}}
@@ -725,14 +725,14 @@
 
                                 <div x-show="open" x-cloak
                                      x-transition
-                                     class="absolute left-0 top-full mt-1.5 {{ $sel['width'] }} rounded-xl border border-slate-300 dark:border-cyan-500/40 bg-white dark:bg-slate-950 shadow-2xl p-2 z-40 space-y-1.5">
+                                     class="absolute left-0 top-full mt-1.5 {{ $sel['width'] }} rounded-xl border border-slate-300 dark:border-cyan-500/40 bg-white dark:bg-slate-950 shadow-2xl p-2 z-50 space-y-1.5">
                                     <input type="text"
                                            x-ref="comboInput"
                                            x-model="query"
                                            @keydown.enter.prevent="pickFirst()"
                                            placeholder="{{ $sel['placeholder'] }}"
                                            class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-2.5 py-1.5 text-xs font-mono text-slate-900 dark:text-white focus:border-cyan-500 focus:outline-none">
-                                    <div class="max-h-56 overflow-y-auto space-y-0.5 font-mono text-[11px]">
+                                    <div class="max-h-56 overflow-y-auto overscroll-contain space-y-0.5 font-mono text-[11px]">
                                         <button type="button"
                                                 @click.prevent="pick('ALL')"
                                                 class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-cyan-500/15 text-cyan-600 dark:text-cyan-300 font-semibold">
