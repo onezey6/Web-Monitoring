@@ -51,7 +51,7 @@
             background: #05080F;
             font-family: 'Space Grotesk', system-ui, sans-serif;
         }
-        html.dark .leaflet-tile-pane {
+        html.dark #tactical-map.map-style-classic .leaflet-tile-pane {
             filter: invert(100%) hue-rotate(180deg) brightness(92%) contrast(92%) saturate(85%);
         }
         [x-cloak] { display: none !important; }

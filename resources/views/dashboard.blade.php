@@ -1355,11 +1355,31 @@
 
             {{-- VIEW MODE 1: INTERACTIVE TACTICAL RADAR MAP --}}
             <section x-show="viewMode === 'map'" x-cloak class="hud-glass hud-bracket border border-cyan-500/35 rounded-xl overflow-hidden shadow-2xl">
-                <div class="px-4 py-2.5 border-b border-slate-200 dark:border-cyan-500/20 flex items-center justify-between text-xs font-mono">
-                    <span class="text-cyan-600 dark:text-hudcyan font-semibold">RADAR GEOSPASIAL // KLIK PIN UNTUK BUKA LIVE FEED</span>
-                    <span class="text-slate-500 dark:text-slate-400" x-text="mapPointsCount + ' titik GPS terplot'"></span>
+                <div class="px-4 py-2.5 border-b border-slate-200 dark:border-cyan-500/20 flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
+                    <div class="flex items-center gap-2">
+                        <span class="text-cyan-600 dark:text-hudcyan font-semibold">RADAR GEOSPASIAL // KLIK PIN UNTUK BUKA LIVE FEED</span>
+                        <span class="text-slate-500 dark:text-slate-400" x-text="'(' + mapPointsCount + ' titik GPS)'"></span>
+                    </div>
+                    <div class="inline-flex flex-wrap items-center gap-1">
+                        <template x-for="st in [
+                            { id: 'google', label: 'Google Maps' },
+                            { id: 'hybrid', label: 'Satelit Hybrid' },
+                            { id: 'dark', label: 'Dark Modern' },
+                            { id: 'classic', label: 'Radar Lama' }
+                        ]" :key="st.id">
+                            <button type="button"
+                                    @click.prevent="setMapStyle(st.id)"
+                                    class="px-2.5 py-1 rounded-md border text-[11px] transition-all cursor-pointer"
+                                    :class="mapStyle === st.id
+                                        ? 'bg-cyan-500 text-slate-950 border-cyan-400 font-bold shadow'
+                                        : 'border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-cyan-500/60 hover:text-cyan-400'"
+                                    x-text="st.label"></button>
+                        </template>
+                    </div>
                 </div>
-                <div id="tactical-map" class="w-full h-[65vh] min-h-[460px] z-10"></div>
+                <div id="tactical-map"
+                     :class="mapStyle === 'classic' ? 'map-style-classic' : ''"
+                     class="w-full h-[65vh] min-h-[460px] z-10"></div>
             </section>
 
             {{-- VIEW MODE 3: COMMAND CENTER FOCUS WORKSTATION --}}
@@ -2349,6 +2369,7 @@ function commandCenter(config) {
         leafletMap: null,
         leafletLayer: null,
         leafletTile: null,
+        mapStyle: ['google', 'hybrid', 'dark', 'classic'].includes(localStorage.getItem('cctv_map_style')) ? localStorage.getItem('cctv_map_style') : 'google',
         mapPointsById: {},
         mapPointsCount: 0,
         toast: { visible: false, message: '', type: 'info' },
@@ -3676,11 +3697,38 @@ function commandCenter(config) {
             }
         },
 
+        setMapStyle(style) {
+            if (!['google', 'hybrid', 'dark', 'classic'].includes(style)) return;
+            this.mapStyle = style;
+            localStorage.setItem('cctv_map_style', style);
+            this.updateMapTileLayer();
+        },
+
         updateMapTileLayer() {
             if (!this.leafletMap || !window.L) return;
             if (this.leafletTile) this.leafletMap.removeLayer(this.leafletTile);
-            const tileUrl = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
-            this.leafletTile = L.tileLayer(tileUrl, { attribution: '&copy; OpenStreetMap contributors', maxZoom: 19 });
+
+            const configs = {
+                google: {
+                    url: 'https://mt{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}',
+                    opts: { subdomains: ['0', '1', '2', '3'], attribution: '&copy; Google Maps', maxZoom: 20 },
+                },
+                hybrid: {
+                    url: 'https://mt{s}.google.com/vt/lyrs=y&x={x}&y={y}&z={z}',
+                    opts: { subdomains: ['0', '1', '2', '3'], attribution: '&copy; Google Satellite Hybrid', maxZoom: 20 },
+                },
+                dark: {
+                    url: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
+                    opts: { subdomains: 'abcd', attribution: '&copy; OpenStreetMap &copy; CARTO', maxZoom: 20 },
+                },
+                classic: {
+                    url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                    opts: { attribution: '&copy; OpenStreetMap contributors', maxZoom: 19 },
+                },
+            };
+
+            const selected = configs[this.mapStyle] || configs.google;
+            this.leafletTile = L.tileLayer(selected.url, selected.opts);
             this.leafletTile.addTo(this.leafletMap);
         },
 
