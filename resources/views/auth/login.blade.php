@@ -49,10 +49,27 @@
         background: rgba(244, 63, 94, 0.22) !important;
     }
 
+    @keyframes creditMarquee {
+        from { transform: translateX(0); }
+        to { transform: translateX(-50%); }
+    }
+    .credit-marquee-track {
+        animation: creditMarquee 16s linear infinite;
+        will-change: transform;
+    }
+    .credit-marquee {
+        -webkit-mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
+        mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
+    }
+
     @media (prefers-reduced-motion: reduce) {
         .dual-ring-cw-l, .dual-ring-ccw-l, .dual-ring-cw-r, .dual-ring-ccw-r,
         .dual-orbit-cw, .dual-orbit-ccw, .dual-sonar {
             animation: none !important;
+        }
+        .credit-marquee-track {
+            animation: none !important;
+            justify-content: center;
         }
     }
 </style>
@@ -603,8 +620,15 @@
         </div>
     </div>
 
-    <p class="relative z-10 mt-6 text-[11px] font-mono text-slate-500 dark:text-slate-400">
-        PROTECTED BY CSRF + BCRYPT + AUTH MIDDLEWARE
-    </p>
+    <div class="relative z-10 mt-6 flex flex-col items-center gap-2">
+        <div class="credit-marquee w-[min(90vw,720px)] overflow-hidden rounded-full border border-slate-300/70 bg-white/60 py-1.5 dark:border-cyan-500/25 dark:bg-cyan-500/5">
+            <div class="credit-marquee-track flex w-max font-mono text-[10px] uppercase tracking-[0.3em] text-cyan-600 dark:text-cyan-400/80">
+                <span class="shrink-0 px-6">Created by xZeyyOne</span>
+                <span class="shrink-0 px-6" aria-hidden="true">Created by xZeyyOne</span>
+                <span class="shrink-0 px-6" aria-hidden="true">Created by xZeyyOne</span>
+                <span class="shrink-0 px-6" aria-hidden="true">Created by xZeyyOne</span>
+            </div>
+        </div>
+    </div>
 </div>
 @endsection
