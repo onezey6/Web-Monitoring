@@ -224,11 +224,12 @@
     }
 
     .ember-eyes {
-        position: absolute;
-        inset: 0;
+        position: relative;
+        flex: 1 1 auto;
+        min-height: 0;
         display: grid;
         place-items: center;
-        padding: 26px;
+        padding: 4px 0;
         z-index: 0;
     }
 
@@ -693,7 +694,7 @@
              return 'GERAKKAN KURSOR · KLIK SANDI UNTUK MODE PRIVASI';
          },
          get clockText() {
-             return this.now.toLocaleTimeString('id-ID', {
+             return this.now.toLocaleTimeString('en-GB', {
                  timeZone: 'Asia/Jakarta',
                  hour12: false,
                  hour: '2-digit',
@@ -987,7 +988,6 @@
                             <input id="password"
                                    x-ref="passInput"
                                    name="password"
-                                   type="password"
                                    :type="showPassword ? 'text' : 'password'"
                                    required
                                    autocomplete="current-password"
