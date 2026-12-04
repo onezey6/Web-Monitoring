@@ -551,7 +551,6 @@
                            autocomplete="username"
                            @focus="focusUser()"
                            @blur="userFocused = false"
-                           placeholder="zey / viewer / email@domain"
                            class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white/90 dark:bg-slate-950/80 px-3.5 py-2.5 text-sm font-mono text-slate-900 dark:text-white placeholder-slate-400 focus:border-cyan-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/20 transition-all">
                 </div>
 
@@ -568,7 +567,6 @@
                                autocomplete="current-password"
                                @focus="passFocused = true; userFocused = false"
                                @blur="setTimeout(() => { if (document.activeElement !== $refs.passInput) passFocused = false }, 120)"
-                               placeholder="••••••••••••"
                                class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white/90 dark:bg-slate-950/80 px-3.5 py-2.5 pr-11 text-sm font-mono text-slate-900 dark:text-white placeholder-slate-400 focus:border-cyan-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/20 transition-all">
                         <button type="button"
                                 @click="togglePasswordVisibility()"
