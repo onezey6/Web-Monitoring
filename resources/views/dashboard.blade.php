@@ -42,13 +42,13 @@
                 <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
                 TV WALL 24H
             </span>
-            <span class="text-orange-300 font-bold" x-text="commandSelectionOnly ? ('PANTAUAN PILIHAN (' + selectedCameras.length + ')') : (filters.region !== 'ALL' ? filters.region : (filters.category !== 'Semua' ? filters.category : 'SEMUA SEKTOR'))"></span>
+            <span class="text-cyan-300 font-bold" x-text="commandSelectionOnly ? ('PANTAUAN PILIHAN (' + selectedCameras.length + ')') : (filters.region !== 'ALL' ? filters.region : (filters.category !== 'Semua' ? filters.category : 'SEMUA SEKTOR'))"></span>
             <span class="hidden sm:inline text-slate-400" x-text="'· ' + (kpi.online || 0) + ' / ' + (kpi.total_unique || 0) + ' ONLINE'"></span>
         </div>
         <div class="flex items-center gap-3 font-mono">
             <span class="text-sm sm:text-base font-extrabold text-white tracking-wider" x-text="liveClock"></span>
             <button type="button" @click.prevent="openSelectorFromCommand()"
-                    class="px-2 py-1 rounded border border-orange-500/50 bg-orange-500/15 hover:bg-orange-500/25 text-orange-200 text-[10px] font-bold transition-colors">
+                    class="px-2 py-1 rounded border border-cyan-500/50 bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-200 text-[10px] font-bold transition-colors">
                 Pilih CCTV
             </button>
             <button type="button" @click.prevent="togglePatrol()"
@@ -66,19 +66,19 @@
     <div x-show="commandMode && !kioskMode" x-cloak
          class="shrink-0 mx-2 mt-2 grid grid-cols-2 lg:grid-cols-4 gap-2 z-40">
         {{-- Gauge 1: Total Jaringan & Active Wall --}}
-        <div class="rounded-xl hud-glass border border-orange-400/35 px-3 py-2 shadow-[0_0_20px_rgba(6,182,212,0.14)]">
+        <div class="rounded-xl hud-glass border border-cyan-400/35 px-3 py-2 shadow-[0_0_20px_rgba(6,182,212,0.14)]">
             <div class="flex items-center justify-between gap-2 text-[10px] font-mono">
-                <span class="inline-flex items-center gap-1.5 font-bold text-orange-300 tracking-wider">
+                <span class="inline-flex items-center gap-1.5 font-bold text-cyan-300 tracking-wider">
                     <span class="relative flex h-2 w-2">
                         <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
                         <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-400"></span>
                     </span>
                     COMMAND CENTER
                 </span>
-                <span class="text-orange-200 font-bold" x-text="cameras.length + ' / ' + (kpi.total_unique || 0) + ' CAM'"></span>
+                <span class="text-cyan-200 font-bold" x-text="cameras.length + ' / ' + (kpi.total_unique || 0) + ' CAM'"></span>
             </div>
             <div class="mt-1.5 h-1.5 rounded-full bg-slate-800/90 overflow-hidden">
-                <div class="h-full rounded-full bg-gradient-to-r from-orange-400 to-blue-500 transition-all duration-500"
+                <div class="h-full rounded-full bg-gradient-to-r from-cyan-400 to-blue-500 transition-all duration-500"
                      :style="'width:' + Math.min(100, Math.max(18, Math.round((cameras.length / 16) * 100))) + '%'"></div>
             </div>
         </div>
@@ -91,7 +91,7 @@
                       x-text="(kpi.total_unique ? Math.round((kpi.online / kpi.total_unique) * 100) : 100) + '% ONLINE'"></span>
             </div>
             <div class="mt-1.5 h-1.5 rounded-full bg-slate-800/90 overflow-hidden">
-                <div class="h-full rounded-full bg-gradient-to-r from-emerald-400 to-orange-400 transition-all duration-500"
+                <div class="h-full rounded-full bg-gradient-to-r from-emerald-400 to-cyan-400 transition-all duration-500"
                      :style="'width:' + (kpi.total_unique ? Math.round((kpi.online / kpi.total_unique) * 100) : 100) + '%'"></div>
             </div>
         </div>
@@ -106,7 +106,7 @@
                     <span x-text="patrolEnabled ? ('PATROL ' + patrolCountdown + 's') : 'PATROL OFF'"></span>
                 </button>
                 <button type="button" @click.prevent="cycleStreamRefresh()"
-                        class="text-orange-300 hover:text-orange-200 font-semibold"
+                        class="text-cyan-300 hover:text-cyan-200 font-semibold"
                         x-text="streamRefreshMinutes > 0 ? ('REFRESH ' + streamRefreshMinutes + 'm') : 'REFRESH OFF'"></button>
             </div>
             <div class="mt-1.5 h-1.5 rounded-full bg-slate-800/90 overflow-hidden">
@@ -130,13 +130,13 @@
                 </button>
                 <div x-show="meta.last_page > 1" class="inline-flex items-center rounded-md border border-slate-700 bg-slate-900/80 overflow-hidden font-mono text-[10px]">
                     <button type="button" @click.prevent="goToPage(meta.current_page - 1)" :disabled="meta.current_page <= 1"
-                            class="px-1.5 py-1 text-slate-300 hover:bg-orange-500/20 disabled:opacity-35">&lsaquo;</button>
-                    <span class="px-1.5 py-1 text-orange-300 border-x border-slate-700" x-text="meta.current_page + '/' + meta.last_page"></span>
+                            class="px-1.5 py-1 text-slate-300 hover:bg-cyan-500/20 disabled:opacity-35">&lsaquo;</button>
+                    <span class="px-1.5 py-1 text-cyan-300 border-x border-slate-700" x-text="meta.current_page + '/' + meta.last_page"></span>
                     <button type="button" @click.prevent="goToPage(meta.current_page + 1)" :disabled="meta.current_page >= meta.last_page"
-                            class="px-1.5 py-1 text-slate-300 hover:bg-orange-500/20 disabled:opacity-35">&rsaquo;</button>
+                            class="px-1.5 py-1 text-slate-300 hover:bg-cyan-500/20 disabled:opacity-35">&rsaquo;</button>
                 </div>
                 <button type="button" @click.prevent="refreshAllStreams()" title="Segarkan Semua Video"
-                        class="p-1.5 rounded-md border border-orange-500/40 bg-orange-500/10 hover:bg-orange-500/25 text-orange-200 transition-colors">
+                        class="p-1.5 rounded-md border border-cyan-500/40 bg-cyan-500/10 hover:bg-cyan-500/25 text-cyan-200 transition-colors">
                     <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
                     </svg>
@@ -150,19 +150,19 @@
     </div>
 
     {{-- TOP TACTICAL TELEMETRY HEADER --}}
-    <header x-show="!commandMode" class="sticky top-0 z-30 hud-glass border-b border-slate-300/80 dark:border-orange-500/25">
+    <header x-show="!commandMode" class="sticky top-0 z-30 hud-glass border-b border-slate-300/80 dark:border-cyan-500/25">
         <div class="w-full px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
             <div class="flex items-center gap-3 min-w-0">
                 <button type="button"
                         @click.prevent="toggleRail()"
                         title="Lipat / Buka Command Rail"
-                        class="hidden lg:inline-flex p-2 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-orange-400 hover:border-orange-500 transition-colors">
+                        class="hidden lg:inline-flex p-2 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-cyan-400 hover:border-cyan-500 transition-colors">
                     <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h10M4 18h16" />
                     </svg>
                 </button>
-                <div class="w-9 h-9 rounded-lg bg-orange-500/10 border border-orange-500/40 flex items-center justify-center shrink-0">
-                    <svg class="w-5 h-5 text-orange-600 dark:text-hudcyan" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                <div class="w-9 h-9 rounded-lg bg-cyan-500/10 border border-cyan-500/40 flex items-center justify-center shrink-0">
+                    <svg class="w-5 h-5 text-cyan-600 dark:text-hudcyan" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
                     </svg>
                 </div>
@@ -191,7 +191,7 @@
 
                 <button x-show="isAdmin" type="button"
                         @click.prevent="openCreateModal()"
-                        class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-orange-600 hover:bg-orange-500 dark:bg-orange-500 dark:hover:bg-orange-400 text-white dark:text-slate-950 font-semibold text-xs transition-all">
+                        class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-cyan-600 hover:bg-cyan-500 dark:bg-cyan-500 dark:hover:bg-cyan-400 text-white dark:text-slate-950 font-semibold text-xs transition-all">
                     <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
                     </svg>
@@ -201,7 +201,7 @@
                 <button x-show="isAdmin" type="button"
                         @click.prevent="syncSources()"
                         :disabled="syncing"
-                        class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-orange-500/40 text-orange-700 dark:text-hudcyan hover:bg-orange-500/10 font-mono text-xs transition-all disabled:opacity-50">
+                        class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-cyan-500/40 text-cyan-700 dark:text-hudcyan hover:bg-cyan-500/10 font-mono text-xs transition-all disabled:opacity-50">
                     <svg class="w-4 h-4" :class="syncing ? 'animate-spin' : ''" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
                     </svg>
@@ -210,7 +210,7 @@
 
                 <button x-show="isAdmin" type="button"
                         @click.prevent="bulkModalOpen = true"
-                        class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-orange-500 text-xs font-medium transition-all">
+                        class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-cyan-500 text-xs font-medium transition-all">
                     Import Cepat
                 </button>
 
@@ -233,7 +233,7 @@
                 <button type="button"
                         @click.prevent="enterCommandMode()"
                         title="Masuk Mode Pantauan Command Center (?mode=command)"
-                        class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-orange-600/90 hover:bg-orange-500 text-white font-mono font-semibold text-xs transition-all shadow">
+                        class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-600/90 hover:bg-emerald-500 text-white font-mono font-semibold text-xs transition-all shadow">
                     <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
                     </svg>
@@ -246,14 +246,14 @@
                 <button type="button"
                         @click.prevent="enterKioskMode()"
                         title="Mode TV Wall / Kiosk 24 Jam + Running Text (?mode=kiosk)"
-                        class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-orange-600/90 hover:bg-orange-500 text-white font-mono font-semibold text-xs transition-all shadow">
+                        class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-cyan-600/90 hover:bg-cyan-500 text-white font-mono font-semibold text-xs transition-all shadow">
                     <span>TV Wall 24H</span>
                 </button>
 
                 <button type="button"
                         @click.prevent="toggleVideoWall()"
                         title="Fullscreen Video Wall"
-                        class="p-2 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-200 hover:border-orange-500 transition-all">
+                        class="p-2 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-200 hover:border-cyan-500 transition-all">
                     <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" />
                     </svg>
@@ -262,7 +262,7 @@
                 <button type="button"
                         @click.prevent="toggleTheme()"
                         title="Ganti Tema Dark / Light"
-                        class="p-2 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-orange-400 hover:border-orange-500 transition-all">
+                        class="p-2 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-cyan-400 hover:border-cyan-500 transition-all">
                     <svg x-show="theme === 'dark'" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
                     </svg>
@@ -287,7 +287,7 @@
             <div class="flex md:hidden items-center gap-2">
                 <button x-show="isAdmin" type="button"
                         @click.prevent="openCreateModal()"
-                        class="inline-flex items-center gap-1 px-2.5 py-2 rounded-lg bg-orange-600 text-white text-xs font-semibold">
+                        class="inline-flex items-center gap-1 px-2.5 py-2 rounded-lg bg-cyan-600 text-white text-xs font-semibold">
                     <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
                     </svg>
@@ -317,9 +317,9 @@
                 <button type="button" @click.prevent="switchMode('director'); mobileDrawerOpen = false"
                         class="px-2.5 py-2 rounded-lg border border-amber-500/50 text-amber-400 text-xs font-mono font-semibold">Director Deck</button>
                 <button type="button" @click.prevent="switchMode('grid'); mobileDrawerOpen = false"
-                        class="px-2.5 py-2 rounded-lg border border-orange-500/40 text-xs font-mono">Grid Wall</button>
+                        class="px-2.5 py-2 rounded-lg border border-cyan-500/40 text-xs font-mono">Grid Wall</button>
                 <button type="button" @click.prevent="switchMode('map'); mobileDrawerOpen = false"
-                        class="px-2.5 py-2 rounded-lg border border-orange-500/40 text-xs font-mono">Peta Radar</button>
+                        class="px-2.5 py-2 rounded-lg border border-cyan-500/40 text-xs font-mono">Peta Radar</button>
                 <button type="button" @click.prevent="switchMode('selector'); mobileDrawerOpen = false"
                         class="px-2.5 py-2 rounded-lg border border-emerald-500/50 text-emerald-400 text-xs font-mono font-semibold">
                     Pilih CCTV <span x-show="selectedCameras.length > 0" x-text="'(' + selectedCameras.length + ')'"></span>
@@ -330,7 +330,7 @@
                 Mode Command Center (Fullscreen)
             </button>
             <button type="button" @click.prevent="enterKioskMode(); mobileDrawerOpen = false"
-                    class="w-full text-left px-3 py-2 rounded-lg bg-orange-600/20 border border-orange-500/50 text-orange-300 text-xs font-mono font-semibold">
+                    class="w-full text-left px-3 py-2 rounded-lg bg-cyan-600/20 border border-cyan-500/50 text-cyan-300 text-xs font-mono font-semibold">
                 Mode TV Wall 24 Jam (Running Text)
             </button>
             <button x-show="isAdmin" type="button" @click.prevent="openUsersModal(); mobileDrawerOpen = false"
@@ -338,7 +338,7 @@
                 Kelola Akun (Admin & Viewer)
             </button>
             <button x-show="isAdmin" type="button" @click.prevent="syncSources(); mobileDrawerOpen = false" :disabled="syncing"
-                    class="w-full text-left px-3 py-2 rounded-lg border border-orange-500/40 text-orange-700 dark:text-hudcyan text-xs font-mono">
+                    class="w-full text-left px-3 py-2 rounded-lg border border-cyan-500/40 text-cyan-700 dark:text-hudcyan text-xs font-mono">
                 Sinkronkan Sumber CCTV
             </button>
             <button type="button" @click.prevent="runHealthCheck(); mobileDrawerOpen = false"
@@ -374,7 +374,7 @@
 
     <div class="flex-1 flex min-h-0">
         {{-- LEFT COMMAND RAIL (Desktop Collapsible NOC Sidebar) --}}
-        <aside class="flex-col shrink-0 hud-glass border-r border-slate-300/80 dark:border-orange-500/20 transition-all duration-200 py-4 px-2.5 space-y-2"
+        <aside class="flex-col shrink-0 hud-glass border-r border-slate-300/80 dark:border-cyan-500/20 transition-all duration-200 py-4 px-2.5 space-y-2"
                :class="[commandMode ? 'hidden' : 'hidden lg:flex', railExpanded ? 'w-56' : 'w-16']">
             <button type="button" @click.prevent="switchMode('director')"
                     title="Broadcast Director Deck"
@@ -392,7 +392,7 @@
                     title="Grid Monitoring Wall"
                     class="flex items-center gap-3 px-2.5 py-2.5 rounded-lg text-xs font-mono transition-all"
                     :class="viewMode === 'grid' && filters.category !== 'Favorit' && filters.category !== 'Sekitar Monas'
-                        ? 'bg-orange-500/15 text-orange-700 dark:text-hudcyan border border-orange-500/40'
+                        ? 'bg-cyan-500/15 text-cyan-700 dark:text-hudcyan border border-cyan-500/40'
                         : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200/60 dark:hover:bg-slate-800/60'">
                 <svg class="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
@@ -404,7 +404,7 @@
                     title="Peta Taktis Radar GPS"
                     class="flex items-center gap-3 px-2.5 py-2.5 rounded-lg text-xs font-mono transition-all"
                     :class="viewMode === 'map'
-                        ? 'bg-orange-500/15 text-orange-700 dark:text-hudcyan border border-orange-500/40'
+                        ? 'bg-cyan-500/15 text-cyan-700 dark:text-hudcyan border border-cyan-500/40'
                         : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200/60 dark:hover:bg-slate-800/60'">
                 <svg class="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
@@ -440,7 +440,7 @@
                     title="Sektor Sekitar Monas"
                     class="flex items-center gap-3 px-2.5 py-2.5 rounded-lg text-xs font-mono transition-all"
                     :class="viewMode === 'grid' && filters.category === 'Sekitar Monas'
-                        ? 'bg-orange-500/15 text-orange-700 dark:text-hudcyan border border-orange-500/40'
+                        ? 'bg-cyan-500/15 text-cyan-700 dark:text-hudcyan border border-cyan-500/40'
                         : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200/60 dark:hover:bg-slate-800/60'">
                 <svg class="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
@@ -453,7 +453,7 @@
                     title="Sektor Cepat Thamrin"
                     class="flex items-center gap-3 px-2.5 py-2.5 rounded-lg text-xs font-mono transition-all"
                     :class="viewMode === 'grid' && filters.category === 'Thamrin'
-                        ? 'bg-orange-500/15 text-orange-700 dark:text-hudcyan border border-orange-500/40'
+                        ? 'bg-cyan-500/15 text-cyan-700 dark:text-hudcyan border border-cyan-500/40'
                         : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200/60 dark:hover:bg-slate-800/60'">
                 <svg class="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
@@ -466,7 +466,7 @@
                     title="Sektor Cepat Sekitar DPR MPR"
                     class="flex items-center gap-3 px-2.5 py-2.5 rounded-lg text-xs font-mono transition-all"
                     :class="viewMode === 'grid' && filters.category === 'Sekitar DPR MPR'
-                        ? 'bg-orange-500/15 text-orange-700 dark:text-hudcyan border border-orange-500/40'
+                        ? 'bg-cyan-500/15 text-cyan-700 dark:text-hudcyan border border-cyan-500/40'
                         : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200/60 dark:hover:bg-slate-800/60'">
                 <svg class="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
@@ -510,7 +510,7 @@
             <div class="space-y-1.5">
                 <button type="button" @click.prevent="refreshAllStreams()"
                         title="Segarkan Semua Stream CCTV Sekarang"
-                        class="w-full flex items-center gap-3 px-2.5 py-2 rounded-lg text-xs font-mono transition-all text-orange-600 dark:text-orange-300 hover:bg-orange-500/10 border border-orange-500/30">
+                        class="w-full flex items-center gap-3 px-2.5 py-2 rounded-lg text-xs font-mono transition-all text-cyan-600 dark:text-cyan-300 hover:bg-cyan-500/10 border border-cyan-500/30">
                     <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
                     </svg>
@@ -520,7 +520,7 @@
                     <template x-for="m in [0, 1, 3, 5]" :key="m">
                         <button type="button" @click.prevent="setStreamRefresh(m)"
                                 class="py-1 rounded font-mono text-[10px] border transition-colors"
-                                :class="streamRefreshMinutes === m ? 'border-orange-400 bg-orange-500/20 text-orange-300 font-bold' : 'border-slate-700 text-slate-400 hover:border-orange-500/40'"
+                                :class="streamRefreshMinutes === m ? 'border-cyan-400 bg-cyan-500/20 text-cyan-300 font-bold' : 'border-slate-700 text-slate-400 hover:border-cyan-500/40'"
                                 x-text="m === 0 ? 'Off' : (m + 'm')"></button>
                     </template>
                 </div>
@@ -573,12 +573,12 @@
 
             {{-- COMPACT 1-ROW TELEMETRY KPI STRIP --}}
             <section x-show="!commandMode && viewMode !== 'director'"
-                     class="hud-glass border border-slate-300/80 dark:border-orange-500/25 rounded-xl px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
+                     class="hud-glass border border-slate-300/80 dark:border-cyan-500/25 rounded-xl px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
                 <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5">
                     <div class="flex items-center gap-1.5">
                         <span class="text-slate-500 dark:text-slate-400">KAMERA:</span>
                         <span class="font-bold text-slate-900 dark:text-white" x-text="kpi.total_unique"></span>
-                        <span class="hidden sm:inline text-[10px] text-orange-600 dark:text-hudcyan" x-text="'(' + kpi.with_gps + ' GPS)'"></span>
+                        <span class="hidden sm:inline text-[10px] text-cyan-600 dark:text-hudcyan" x-text="'(' + kpi.with_gps + ' GPS)'"></span>
                     </div>
                     <div class="flex items-center gap-1.5">
                         <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
@@ -592,21 +592,21 @@
                     </div>
                     <div class="hidden md:flex items-center gap-1.5">
                         <span class="text-slate-500 dark:text-slate-400">CADANGAN:</span>
-                        <span class="font-bold text-orange-600 dark:text-hudcyan" x-text="kpi.backup_streams"></span>
+                        <span class="font-bold text-cyan-600 dark:text-hudcyan" x-text="kpi.backup_streams"></span>
                     </div>
                 </div>
                 <div class="flex items-center gap-2">
-                    <span class="hidden xl:inline text-[10px] text-slate-400">Shortcut: <kbd class="px-1 rounded bg-slate-800 text-orange-300">/</kbd> Cari · <kbd class="px-1 rounded bg-slate-800 text-orange-300">1-4</kbd> Sektor · <kbd class="px-1 rounded bg-slate-800 text-orange-300">F</kbd> Layar Penuh</span>
+                    <span class="hidden xl:inline text-[10px] text-slate-400">Shortcut: <kbd class="px-1 rounded bg-slate-800 text-cyan-300">/</kbd> Cari · <kbd class="px-1 rounded bg-slate-800 text-cyan-300">1-4</kbd> Sektor · <kbd class="px-1 rounded bg-slate-800 text-cyan-300">F</kbd> Layar Penuh</span>
                     <button type="button"
                             @click.prevent="filterExpanded = !filterExpanded"
-                            class="px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-700 hover:border-orange-500 text-[11px] text-slate-600 dark:text-slate-300 transition-colors">
+                            class="px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-700 hover:border-cyan-500 text-[11px] text-slate-600 dark:text-slate-300 transition-colors">
                         <span x-text="filterExpanded ? 'Tutup Filter ▴' : 'Filter & Pencarian ▾'"></span>
                     </button>
                 </div>
             </section>
 
             {{-- FILTER BAR, VIEW SWITCHER, & QUICK SECTORS --}}
-            <section x-show="!commandMode" class="relative z-30 hud-glass border border-slate-300/80 dark:border-orange-500/25 rounded-xl p-3 sm:p-3.5 space-y-2.5">
+            <section x-show="!commandMode" class="relative z-30 hud-glass border border-slate-300/80 dark:border-cyan-500/25 rounded-xl p-3 sm:p-3.5 space-y-2.5">
                 <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
                     <div class="flex flex-wrap items-center gap-2">
                         {{-- Category Tabs --}}
@@ -616,8 +616,8 @@
                                         @click.prevent="setCategory(tab)"
                                         class="px-2.5 py-1.5 rounded-md text-xs font-semibold transition-all"
                                         :class="filters.category === tab
-                                            ? (tab === 'Pilihan' ? 'bg-orange-600 text-white dark:bg-orange-500 dark:text-slate-950 shadow' : 'bg-orange-600 text-white dark:bg-orange-500 dark:text-slate-950 shadow')
-                                            : (tab === 'Pilihan' ? 'text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/15' : 'text-slate-600 dark:text-slate-300 hover:text-orange-500')">
+                                            ? (tab === 'Pilihan' ? 'bg-emerald-600 text-white dark:bg-emerald-500 dark:text-slate-950 shadow' : 'bg-cyan-600 text-white dark:bg-cyan-500 dark:text-slate-950 shadow')
+                                            : (tab === 'Pilihan' ? 'text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/15' : 'text-slate-600 dark:text-slate-300 hover:text-cyan-500')">
                                     <span x-text="tab === 'Pilihan'
                                         ? ('CCTV Pilihan (' + selectedCameras.length + ')')
                                         : (['Semua', 'Favorit', 'Sekitar Monas', 'Sekitar DPR MPR', 'Thamrin'].includes(tab) ? tab : 'CCTV ' + tab)"></span>
@@ -634,17 +634,17 @@
                             </button>
                             <button type="button" @click.prevent="switchMode('grid')"
                                     class="px-2.5 py-1.5 text-xs font-mono transition-colors border-l border-amber-500/25"
-                                    :class="viewMode === 'grid' ? 'bg-orange-600 text-white dark:bg-orange-500 dark:text-slate-950 font-bold' : 'text-slate-500 dark:text-slate-300'">
+                                    :class="viewMode === 'grid' ? 'bg-cyan-600 text-white dark:bg-cyan-500 dark:text-slate-950 font-bold' : 'text-slate-500 dark:text-slate-300'">
                                 GRID
                             </button>
                             <button type="button" @click.prevent="switchMode('map')"
                                     class="px-2.5 py-1.5 text-xs font-mono transition-colors border-l border-amber-500/25"
-                                    :class="viewMode === 'map' ? 'bg-orange-600 text-white dark:bg-orange-500 dark:text-slate-950 font-bold' : 'text-slate-500 dark:text-slate-300'">
+                                    :class="viewMode === 'map' ? 'bg-cyan-600 text-white dark:bg-cyan-500 dark:text-slate-950 font-bold' : 'text-slate-500 dark:text-slate-300'">
                                 PETA RADAR
                             </button>
                             <button type="button" @click.prevent="switchMode('selector')"
                                     class="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-mono transition-colors border-l border-amber-500/25"
-                                    :class="viewMode === 'selector' ? 'bg-orange-600 text-white dark:bg-orange-500 dark:text-slate-950 font-bold' : 'text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/10'">
+                                    :class="viewMode === 'selector' ? 'bg-emerald-600 text-white dark:bg-emerald-500 dark:text-slate-950 font-bold' : 'text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/10'">
                                 <span>PILIH CCTV</span>
                                 <span x-show="selectedCameras.length > 0" x-cloak
                                       class="px-1.5 py-0.5 rounded text-[10px] font-bold"
@@ -662,7 +662,7 @@
                                    x-model="filters.q"
                                    @input.debounce.350ms="onFilterChanged()"
                                    placeholder="Cari nama, kode CAM, lokasi... (Tekan /)"
-                                   class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white/80 dark:bg-slate-900/80 pl-8 pr-3 py-1.5 text-xs font-mono focus:border-orange-500 focus:outline-none">
+                                   class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white/80 dark:bg-slate-900/80 pl-8 pr-3 py-1.5 text-xs font-mono focus:border-cyan-500 focus:outline-none">
                             <svg class="w-4 h-4 text-slate-400 absolute left-2.5 top-2" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
                             </svg>
@@ -716,32 +716,32 @@
                                  @keydown.escape.window="close()">
                                 <button type="button"
                                         @click.prevent="toggle()"
-                                        class="inline-flex items-center justify-between gap-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white/80 dark:bg-slate-900/80 px-2.5 py-1.5 text-xs font-mono text-slate-700 dark:text-slate-200 hover:border-orange-500 focus:border-orange-500 focus:outline-none max-w-[190px]">
+                                        class="inline-flex items-center justify-between gap-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white/80 dark:bg-slate-900/80 px-2.5 py-1.5 text-xs font-mono text-slate-700 dark:text-slate-200 hover:border-cyan-500 focus:border-cyan-500 focus:outline-none max-w-[190px]">
                                     <span class="truncate" x-text="currentLabel()"></span>
-                                    <svg class="w-3.5 h-3.5 text-slate-400 shrink-0 transition-transform" :class="open ? 'rotate-180 text-orange-400' : ''" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                    <svg class="w-3.5 h-3.5 text-slate-400 shrink-0 transition-transform" :class="open ? 'rotate-180 text-cyan-400' : ''" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                                         <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
                                     </svg>
                                 </button>
 
                                 <div x-show="open" x-cloak
                                      x-transition
-                                     class="absolute left-0 top-full mt-1.5 {{ $sel['width'] }} rounded-xl border border-slate-300 dark:border-orange-500/40 bg-white dark:bg-slate-950 shadow-2xl p-2 z-50 space-y-1.5">
+                                     class="absolute left-0 top-full mt-1.5 {{ $sel['width'] }} rounded-xl border border-slate-300 dark:border-cyan-500/40 bg-white dark:bg-slate-950 shadow-2xl p-2 z-50 space-y-1.5">
                                     <input type="text"
                                            x-ref="comboInput"
                                            x-model="query"
                                            @keydown.enter.prevent="pickFirst()"
                                            placeholder="{{ $sel['placeholder'] }}"
-                                           class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-2.5 py-1.5 text-xs font-mono text-slate-900 dark:text-white focus:border-orange-500 focus:outline-none">
+                                           class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-2.5 py-1.5 text-xs font-mono text-slate-900 dark:text-white focus:border-cyan-500 focus:outline-none">
                                     <div class="max-h-56 overflow-y-auto overscroll-contain space-y-0.5 font-mono text-[11px]">
                                         <button type="button"
                                                 @click.prevent="pick('ALL')"
-                                                class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-orange-500/15 text-orange-600 dark:text-orange-300 font-semibold">
+                                                class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-cyan-500/15 text-cyan-600 dark:text-cyan-300 font-semibold">
                                             {{ $sel['defaultLabel'] }}
                                         </button>
                                         <template x-for="opt in filtered()" :key="opt.value">
                                             <button type="button"
                                                     @click.prevent="pick(opt.value)"
-                                                    class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-orange-500/15 text-slate-700 dark:text-slate-200 flex items-center justify-between gap-2">
+                                                    class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-cyan-500/15 text-slate-700 dark:text-slate-200 flex items-center justify-between gap-2">
                                                 <span class="truncate" x-text="opt.label"></span>
                                                 <span class="text-[9px] text-slate-400 shrink-0" x-text="opt.group"></span>
                                             </button>
@@ -755,7 +755,7 @@
                         @endforeach
 
                         <select x-model="filters.status" @change="onFilterChanged()"
-                                class="rounded-lg border border-slate-300 dark:border-slate-700 bg-white/80 dark:bg-slate-900/80 px-2.5 py-1.5 text-xs font-mono focus:border-orange-500 focus:outline-none">
+                                class="rounded-lg border border-slate-300 dark:border-slate-700 bg-white/80 dark:bg-slate-900/80 px-2.5 py-1.5 text-xs font-mono focus:border-cyan-500 focus:outline-none">
                             <option value="ALL">Semua Status</option>
                             <option value="Online">Hanya Online</option>
                             <option value="Offline">Hanya Offline</option>
@@ -768,7 +768,7 @@
                                         :title="g === '1+5' ? 'Layout L-Shape: 1 Kamera Utama Besar + 5 Samping' : ('Grid ' + g)"
                                         class="px-2 py-1.5 text-[11px] font-mono transition-colors"
                                         :class="gridMode === g
-                                            ? 'bg-orange-600 text-white dark:bg-orange-500 dark:text-slate-950 font-bold'
+                                            ? 'bg-cyan-600 text-white dark:bg-cyan-500 dark:text-slate-950 font-bold'
                                             : 'text-slate-600 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-slate-800'"
                                         x-text="g"></button>
                             </template>
@@ -778,7 +778,7 @@
                                 x-model="customPerPage"
                                 @change="setPerPage($event.target.value)"
                                 title="Jumlah Kamera per Halaman"
-                                class="rounded-lg border border-slate-300 dark:border-slate-700 bg-white/80 dark:bg-slate-900/80 px-2.5 py-1.5 text-xs font-mono focus:border-orange-500 focus:outline-none">
+                                class="rounded-lg border border-slate-300 dark:border-slate-700 bg-white/80 dark:bg-slate-900/80 px-2.5 py-1.5 text-xs font-mono focus:border-cyan-500 focus:outline-none">
                             <option value="8">8 Kamera / Hal</option>
                             <option value="12">12 Kamera / Hal</option>
                             <option value="16">16 Kamera / Hal</option>
@@ -787,7 +787,7 @@
                         <button type="button"
                                 @click.prevent="forceRefresh()"
                                 title="Refresh Data dari Server"
-                                class="p-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-orange-500">
+                                class="p-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-cyan-500">
                             <svg class="w-4 h-4" :class="loading ? 'animate-spin' : ''" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
                             </svg>
@@ -802,7 +802,7 @@
                             @click.prevent="showSelectedInCurrentView()"
                             class="shrink-0 px-2.5 py-1 rounded-full font-mono text-[11px] border transition-all cursor-pointer"
                             :class="filters.category === 'Pilihan'
-                                ? 'bg-orange-500 border-orange-400 text-slate-950 font-bold shadow'
+                                ? 'bg-emerald-500 border-emerald-400 text-slate-950 font-bold shadow'
                                 : 'border-emerald-500/50 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20'">
                         <span x-text="'CCTV Pilihan (' + selectedCameras.length + ')'"></span>
                     </button>
@@ -811,8 +811,8 @@
                                 @click.prevent="quickSector(sec)"
                                 class="shrink-0 px-2.5 py-1 rounded-full font-mono text-[11px] border transition-all"
                                 :class="((sec === 'Thamrin' || sec === 'Sekitar Monas' || sec === 'Sekitar DPR MPR') ? filters.category === sec : (filters.region === sec && filters.category === 'Semua'))
-                                    ? 'bg-orange-500/20 border-orange-400 text-orange-700 dark:text-hudcyan font-semibold'
-                                    : 'border-slate-300/70 dark:border-slate-700/80 text-slate-600 dark:text-slate-400 hover:border-orange-500/60 hover:text-orange-400'"
+                                    ? 'bg-cyan-500/20 border-cyan-400 text-cyan-700 dark:text-hudcyan font-semibold'
+                                    : 'border-slate-300/70 dark:border-slate-700/80 text-slate-600 dark:text-slate-400 hover:border-cyan-500/60 hover:text-cyan-400'"
                                 x-text="sec === 'ALL' ? 'Reset Sektor' : sec"></button>
                     </template>
                 </div>
@@ -835,7 +835,7 @@
                         <input type="text" x-model="presetNameInput" maxlength="40" placeholder="Nama board (mis: Jalur VIP)"
                                class="rounded-lg border border-slate-300 dark:border-slate-700 bg-white/80 dark:bg-slate-900/80 px-2 py-0.5 text-[11px] w-40 focus:border-emerald-500 focus:outline-none">
                         <button type="button" @click.prevent="saveSelectedBoardPreset()" :disabled="presetSaving"
-                                class="px-2.5 py-0.5 rounded-lg bg-orange-600 hover:bg-orange-500 text-white text-[11px] font-semibold disabled:opacity-50">
+                                class="px-2.5 py-0.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-semibold disabled:opacity-50">
                             + Simpan Board (<span x-text="selectedCameras.length"></span>)
                         </button>
                     </div>
@@ -930,7 +930,7 @@
                                 </button>
                                 <button type="button" @click.prevent="toggleSelectCamera(directorCam)"
                                         class="px-2.5 py-1 rounded-md border transition-colors cursor-pointer font-semibold"
-                                        :class="directorCam && isCameraSelected(directorCam.id) ? 'bg-orange-500 text-slate-950 border-orange-400' : 'bg-emerald-500/15 hover:bg-emerald-500/25 border-emerald-500/40 text-emerald-300'">
+                                        :class="directorCam && isCameraSelected(directorCam.id) ? 'bg-emerald-500 text-slate-950 border-emerald-400' : 'bg-emerald-500/15 hover:bg-emerald-500/25 border-emerald-500/40 text-emerald-300'">
                                     <span x-text="directorCam && isCameraSelected(directorCam.id) ? '✓ Di Command' : '+ Pilih Command'"></span>
                                 </button>
                                 <button x-show="isAdmin" type="button" @click.prevent="togglePinCamera(directorCam)"
@@ -939,7 +939,7 @@
                                     <span x-text="directorCam && directorCam.is_pinned ? 'Favorit ★' : 'Pin Favorit'"></span>
                                 </button>
                                 <button type="button" @click.prevent="openFocus(directorCam)"
-                                        class="px-2.5 py-1 rounded-md bg-orange-500/15 hover:bg-orange-500/25 border border-orange-500/40 text-orange-300 transition-colors cursor-pointer">
+                                        class="px-2.5 py-1 rounded-md bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/40 text-cyan-300 transition-colors cursor-pointer">
                                     Log Insiden
                                 </button>
                                 <button type="button" @click.prevent="fullscreenDirector()"
@@ -1040,7 +1040,7 @@
                                     </button>
                                     <button type="button" @click.prevent="setCategory('Pilihan')"
                                             class="px-2.5 py-1.5 rounded-lg border text-left transition-all cursor-pointer truncate"
-                                            :class="filters.category === 'Pilihan' ? 'bg-orange-500 text-slate-950 border-orange-400 font-bold' : 'bg-emerald-500/10 border-emerald-500/40 text-emerald-700 dark:text-emerald-300 hover:border-orange-400'">
+                                            :class="filters.category === 'Pilihan' ? 'bg-emerald-500 text-slate-950 border-emerald-400 font-bold' : 'bg-emerald-500/10 border-emerald-500/40 text-emerald-700 dark:text-emerald-300 hover:border-emerald-400'">
                                         CCTV Pilihan (<span x-text="selectedCameras.length"></span>)
                                     </button>
                                     <button type="button" @click.prevent="setCategory('Favorit')"
@@ -1061,16 +1061,16 @@
                         <div class="space-y-2 pt-3 border-t border-slate-200 dark:border-slate-800 font-mono text-xs">
                             <div class="grid grid-cols-2 gap-1.5">
                                 <button type="button" @click.prevent="switchMode('grid')"
-                                        class="px-2.5 py-2 rounded-lg bg-slate-100 dark:bg-slate-900 hover:border-orange-500 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 transition-colors cursor-pointer">
+                                        class="px-2.5 py-2 rounded-lg bg-slate-100 dark:bg-slate-900 hover:border-cyan-500 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 transition-colors cursor-pointer">
                                     Grid Wall
                                 </button>
                                 <button type="button" @click.prevent="switchMode('map')"
-                                        class="px-2.5 py-2 rounded-lg bg-slate-100 dark:bg-slate-900 hover:border-orange-500 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 transition-colors cursor-pointer">
+                                        class="px-2.5 py-2 rounded-lg bg-slate-100 dark:bg-slate-900 hover:border-cyan-500 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 transition-colors cursor-pointer">
                                     Peta Radar
                                 </button>
                             </div>
                             <a href="{{ route('api.incidents.export') }}"
-                               class="block w-full text-center px-3 py-2 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-700 dark:text-amber-300 font-semibold transition-colors">
+                               class="block w-full text-center px-3 py-2 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-700 dark:text-emerald-300 font-semibold transition-colors">
                                 Export Laporan Insiden (CSV)
                             </a>
                             <button type="button" @click.prevent="togglePatrol()"
@@ -1107,7 +1107,7 @@
                                  :class="directorCam && directorCam.id === cam.id
                                      ? 'bg-amber-500/15 border-2 border-amber-400 shadow-[0_0_15px_rgba(245,158,11,0.2)]'
                                      : (isCameraSelected(cam.id)
-                                         ? 'bg-emerald-500/10 border-emerald-500/60 hover:border-orange-400'
+                                         ? 'bg-emerald-500/10 border-emerald-500/60 hover:border-emerald-400'
                                          : 'bg-slate-100/90 dark:bg-slate-900/80 border-slate-200 dark:border-slate-800 hover:border-amber-500/60')">
                                 <div class="flex items-center justify-between gap-1 font-mono text-[10px]">
                                     <span class="font-bold"
@@ -1118,8 +1118,8 @@
                                             :title="isCameraSelected(cam.id) ? 'Lepas dari Command Center' : 'Pilih untuk Command Center'"
                                             class="px-1.5 py-0.5 rounded border text-[9px] font-bold transition-colors"
                                             :class="isCameraSelected(cam.id)
-                                                ? 'bg-orange-500 text-slate-950 border-orange-400'
-                                                : 'border-slate-300 dark:border-slate-700 text-slate-500 dark:text-slate-300 hover:border-orange-400 hover:text-emerald-400'"
+                                                ? 'bg-emerald-500 text-slate-950 border-emerald-400'
+                                                : 'border-slate-300 dark:border-slate-700 text-slate-500 dark:text-slate-300 hover:border-emerald-400 hover:text-emerald-400'"
                                             x-text="isCameraSelected(cam.id) ? '✓ CMD' : '+ CMD'"></button>
                                 </div>
                                 <div>
@@ -1152,14 +1152,14 @@
                                         @click.prevent="selectAllFiltered(true)"
                                         :disabled="bulkSelecting || filters.category === 'Pilihan'"
                                         title="Tambahkan semua kamera Online yang sesuai filter/sektor aktif (lintas semua halaman)"
-                                        class="px-2.5 py-1.5 rounded-lg bg-orange-600 hover:bg-orange-500 text-white font-semibold disabled:opacity-40 transition-colors cursor-pointer">
+                                        class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold disabled:opacity-40 transition-colors cursor-pointer">
                                     <span x-text="bulkSelecting ? 'Memilih...' : '+ Pilih Semua Online (Filter Ini)'"></span>
                                 </button>
                                 <button type="button"
                                         @click.prevent="selectAllFiltered(false)"
                                         :disabled="bulkSelecting || filters.category === 'Pilihan'"
                                         title="Tambahkan seluruh kamera yang sesuai filter/sektor aktif"
-                                        class="px-2.5 py-1.5 rounded-lg border border-orange-500/45 bg-orange-500/10 hover:bg-orange-500/20 text-orange-700 dark:text-orange-300 font-semibold disabled:opacity-40 transition-colors cursor-pointer">
+                                        class="px-2.5 py-1.5 rounded-lg border border-cyan-500/45 bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-700 dark:text-cyan-300 font-semibold disabled:opacity-40 transition-colors cursor-pointer">
                                     + Pilih Semua Sektor
                                 </button>
                                 <button type="button"
@@ -1189,7 +1189,7 @@
                                 <div class="rounded-xl border p-3 flex flex-col justify-between gap-2.5 transition-all duration-200"
                                      :class="isCameraSelected(cam.id)
                                          ? 'bg-emerald-500/10 border-emerald-400 shadow-[0_0_16px_rgba(16,185,129,0.18)]'
-                                         : 'bg-white/85 dark:bg-slate-900/80 border-slate-200 dark:border-slate-800 hover:border-orange-500/60'">
+                                         : 'bg-white/85 dark:bg-slate-900/80 border-slate-200 dark:border-slate-800 hover:border-cyan-500/60'">
                                     <div class="space-y-1.5">
                                         <div class="flex items-center justify-between gap-1.5 font-mono text-[10px]">
                                             <span class="inline-flex items-center gap-1 font-bold"
@@ -1200,7 +1200,7 @@
                                             </span>
                                             <div class="flex items-center gap-1">
                                                 <span x-show="isCameraSelected(cam.id)"
-                                                      class="px-1.5 py-0.5 rounded bg-orange-500 text-slate-950 font-bold"
+                                                      class="px-1.5 py-0.5 rounded bg-emerald-500 text-slate-950 font-bold"
                                                       x-text="'#' + (selectedCameraIndex(cam.id) + 1)"></span>
                                                 <span class="px-1.5 py-0.5 rounded bg-slate-200/80 dark:bg-slate-800 text-slate-600 dark:text-slate-300"
                                                       x-text="cam.stream_type"></span>
@@ -1216,14 +1216,14 @@
                                                 @click.prevent="toggleSelectCamera(cam)"
                                                 class="flex-1 py-1.5 px-2.5 rounded-lg border font-bold transition-all cursor-pointer"
                                                 :class="isCameraSelected(cam.id)
-                                                    ? 'bg-orange-500 hover:bg-orange-400 text-slate-950 border-orange-400'
-                                                    : 'bg-slate-100 dark:bg-slate-950 hover:border-orange-400 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700'">
+                                                    ? 'bg-emerald-500 hover:bg-emerald-400 text-slate-950 border-emerald-400'
+                                                    : 'bg-slate-100 dark:bg-slate-950 hover:border-emerald-400 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700'">
                                             <span x-text="isCameraSelected(cam.id) ? '✓ Terpilih' : '+ Pilih'"></span>
                                         </button>
                                         <button type="button"
                                                 @click.prevent="openSelectorPreview(cam)"
                                                 title="Pratinjau Live Kamera Ini"
-                                                class="py-1.5 px-2.5 rounded-lg border border-orange-500/40 bg-orange-500/10 hover:bg-orange-500/20 text-orange-700 dark:text-orange-300 font-semibold transition-colors cursor-pointer">
+                                                class="py-1.5 px-2.5 rounded-lg border border-cyan-500/40 bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-700 dark:text-cyan-300 font-semibold transition-colors cursor-pointer">
                                             Lihat
                                         </button>
                                     </div>
@@ -1237,11 +1237,11 @@
                                   x-text="'Halaman ' + meta.current_page + ' dari ' + meta.last_page"></span>
                             <div class="flex items-center gap-1.5">
                                 <button type="button" @click.prevent="goToPage(meta.current_page - 1)" :disabled="meta.current_page <= 1"
-                                        class="px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-700 disabled:opacity-40 hover:border-orange-400 cursor-pointer">
+                                        class="px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-700 disabled:opacity-40 hover:border-emerald-400 cursor-pointer">
                                     &lsaquo; Prev
                                 </button>
                                 <button type="button" @click.prevent="goToPage(meta.current_page + 1)" :disabled="meta.current_page >= meta.last_page"
-                                        class="px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-700 disabled:opacity-40 hover:border-orange-400 cursor-pointer">
+                                        class="px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-700 disabled:opacity-40 hover:border-emerald-400 cursor-pointer">
                                     Next &rsaquo;
                                 </button>
                             </div>
@@ -1249,7 +1249,7 @@
                     </div>
 
                     {{-- Right 4 cols: Selected Command Center Queue Dock --}}
-                    <div class="xl:col-span-4 xl:sticky xl:top-20 hud-glass hud-bracket border border-orange-500/40 rounded-2xl p-4 space-y-3.5 shadow-xl">
+                    <div class="xl:col-span-4 xl:sticky xl:top-20 hud-glass hud-bracket border border-cyan-500/40 rounded-2xl p-4 space-y-3.5 shadow-xl">
                         <div class="flex items-center justify-between gap-2 pb-3 border-b border-slate-200 dark:border-slate-800">
                             <div>
                                 <p class="font-mono text-xs font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
@@ -1270,7 +1270,7 @@
                             <input type="text"
                                    x-model="selectedQueueSearch"
                                    placeholder="Cari di daftar pilihan Anda..."
-                                   class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs font-mono focus:border-orange-400 focus:outline-none">
+                                   class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs font-mono focus:border-emerald-400 focus:outline-none">
                         </div>
 
                         <div x-show="selectedCameras.length === 0"
@@ -1298,16 +1298,16 @@
                                     </div>
                                     <div class="flex items-center gap-1 shrink-0 font-mono text-[10px]">
                                         <button type="button" @click.prevent="openSelectorPreview(scam)" title="Pratinjau Live"
-                                                class="p-1 rounded border border-orange-500/30 text-orange-500 hover:bg-orange-500/15 cursor-pointer">
+                                                class="p-1 rounded border border-cyan-500/30 text-cyan-500 hover:bg-cyan-500/15 cursor-pointer">
                                             <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                                                 <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
                                                 <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
                                             </svg>
                                         </button>
                                         <button type="button" @click.prevent="moveSelectedCamera(selectedCameraIndex(scam.id), -1)" :disabled="selectedCameraIndex(scam.id) === 0" title="Geser Naik"
-                                                class="px-1.5 py-1 rounded border border-slate-300 dark:border-slate-700 text-slate-500 dark:text-slate-300 disabled:opacity-30 hover:border-orange-400 cursor-pointer">&uarr;</button>
+                                                class="px-1.5 py-1 rounded border border-slate-300 dark:border-slate-700 text-slate-500 dark:text-slate-300 disabled:opacity-30 hover:border-cyan-400 cursor-pointer">&uarr;</button>
                                         <button type="button" @click.prevent="moveSelectedCamera(selectedCameraIndex(scam.id), 1)" :disabled="selectedCameraIndex(scam.id) === selectedCameras.length - 1" title="Geser Turun"
-                                                class="px-1.5 py-1 rounded border border-slate-300 dark:border-slate-700 text-slate-500 dark:text-slate-300 disabled:opacity-30 hover:border-orange-400 cursor-pointer">&darr;</button>
+                                                class="px-1.5 py-1 rounded border border-slate-300 dark:border-slate-700 text-slate-500 dark:text-slate-300 disabled:opacity-30 hover:border-cyan-400 cursor-pointer">&darr;</button>
                                         <button type="button" @click.prevent="removeSelectedCamera(scam.id)" title="Hapus dari pilihan"
                                                 class="px-1.5 py-1 rounded border border-rose-500/40 text-rose-400 hover:bg-rose-500/15 cursor-pointer">&times;</button>
                                     </div>
@@ -1319,7 +1319,7 @@
                             <button type="button"
                                     @click.prevent="launchSelectedCommandCenter(false)"
                                     :disabled="selectedCameras.length === 0"
-                                    class="w-full py-2.5 px-3 rounded-xl bg-orange-600 hover:bg-orange-500 text-white font-bold text-xs shadow-lg disabled:opacity-40 transition-all cursor-pointer flex items-center justify-center gap-2">
+                                    class="w-full py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-lg disabled:opacity-40 transition-all cursor-pointer flex items-center justify-center gap-2">
                                 <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
                                 </svg>
@@ -1329,7 +1329,7 @@
                                 <button type="button"
                                         @click.prevent="viewSelectedInMode('grid')"
                                         :disabled="selectedCameras.length === 0"
-                                        class="py-2 px-2.5 rounded-xl border border-orange-500/50 bg-orange-500/15 hover:bg-orange-500/25 text-orange-700 dark:text-orange-300 font-semibold text-[11px] disabled:opacity-40 transition-all cursor-pointer">
+                                        class="py-2 px-2.5 rounded-xl border border-cyan-500/50 bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-700 dark:text-cyan-300 font-semibold text-[11px] disabled:opacity-40 transition-all cursor-pointer">
                                     Tampil di Grid
                                 </button>
                                 <button type="button"
@@ -1342,7 +1342,7 @@
                             <button type="button"
                                     @click.prevent="launchSelectedCommandCenter(true)"
                                     :disabled="selectedCameras.length === 0"
-                                    class="w-full py-2 px-3 rounded-xl bg-orange-600/90 hover:bg-orange-500 text-white font-semibold text-xs disabled:opacity-40 transition-all cursor-pointer">
+                                    class="w-full py-2 px-3 rounded-xl bg-cyan-600/90 hover:bg-cyan-500 text-white font-semibold text-xs disabled:opacity-40 transition-all cursor-pointer">
                                 Tampilkan di TV Wall 24H
                             </button>
                             <p class="text-[10px] text-center text-slate-500 dark:text-slate-400">
@@ -1354,10 +1354,10 @@
             </section>
 
             {{-- VIEW MODE 1: INTERACTIVE TACTICAL RADAR MAP --}}
-            <section x-show="viewMode === 'map'" x-cloak class="hud-glass hud-bracket border border-orange-500/35 rounded-xl overflow-hidden shadow-2xl">
-                <div class="px-4 py-2.5 border-b border-slate-200 dark:border-orange-500/20 flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
+            <section x-show="viewMode === 'map'" x-cloak class="hud-glass hud-bracket border border-cyan-500/35 rounded-xl overflow-hidden shadow-2xl">
+                <div class="px-4 py-2.5 border-b border-slate-200 dark:border-cyan-500/20 flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
                     <div class="flex items-center gap-2">
-                        <span class="text-orange-600 dark:text-hudcyan font-semibold">RADAR GEOSPASIAL // KLIK PIN UNTUK BUKA LIVE FEED</span>
+                        <span class="text-cyan-600 dark:text-hudcyan font-semibold">RADAR GEOSPASIAL // KLIK PIN UNTUK BUKA LIVE FEED</span>
                         <span class="text-slate-500 dark:text-slate-400" x-text="'(' + mapPointsCount + ' titik GPS)'"></span>
                     </div>
                     <div class="inline-flex flex-wrap items-center gap-1">
@@ -1371,8 +1371,8 @@
                                     @click.prevent="setMapStyle(st.id)"
                                     class="px-2.5 py-1 rounded-md border text-[11px] transition-all cursor-pointer"
                                     :class="mapStyle === st.id
-                                        ? 'bg-orange-500 text-slate-950 border-orange-400 font-bold shadow'
-                                        : 'border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-orange-500/60 hover:text-orange-400'"
+                                        ? 'bg-cyan-500 text-slate-950 border-cyan-400 font-bold shadow'
+                                        : 'border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-cyan-500/60 hover:text-cyan-400'"
                                     x-text="st.label"></button>
                         </template>
                     </div>
@@ -1384,16 +1384,16 @@
 
             {{-- VIEW MODE 3: COMMAND CENTER FOCUS WORKSTATION --}}
             <section x-show="viewMode === 'focus'" x-cloak class="space-y-4">
-                <div class="hud-glass hud-bracket border border-orange-500/40 rounded-xl p-3 sm:p-4 shadow-2xl">
+                <div class="hud-glass hud-bracket border border-cyan-500/40 rounded-xl p-3 sm:p-4 shadow-2xl">
                     {{-- Focus Top Control Bar --}}
-                    <div class="pb-3 mb-3 border-b border-slate-200 dark:border-orange-500/20 flex flex-wrap items-center justify-between gap-2.5">
+                    <div class="pb-3 mb-3 border-b border-slate-200 dark:border-cyan-500/20 flex flex-wrap items-center justify-between gap-2.5">
                         <div class="flex items-center gap-2 min-w-0">
                             <button type="button" @click.prevent="closeFocus()"
-                                    class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-mono text-slate-600 dark:text-slate-300 hover:border-orange-500 hover:text-orange-400 transition-colors shrink-0">
+                                    class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-mono text-slate-600 dark:text-slate-300 hover:border-cyan-500 hover:text-cyan-400 transition-colors shrink-0">
                                 <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18" /></svg>
                                 <span>Kembali ke Grid</span>
                             </button>
-                            <span class="font-mono text-xs font-bold px-2 py-0.5 rounded bg-orange-500/15 text-orange-600 dark:text-hudcyan border border-orange-500/40 shrink-0"
+                            <span class="font-mono text-xs font-bold px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-600 dark:text-hudcyan border border-cyan-500/40 shrink-0"
                                   x-text="focusCam?.camera_code || 'NO CAM'"></span>
                             <span x-show="focusCam"
                                   class="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold px-2 py-0.5 rounded-full shrink-0"
@@ -1409,12 +1409,12 @@
                         <div class="flex items-center gap-1.5 shrink-0">
                             <button type="button" @click.prevent="stepFocus(-1)"
                                     title="Kamera Sebelumnya (Tombol Panah Kiri)"
-                                    class="px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-mono hover:border-orange-500 transition-colors">
+                                    class="px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-mono hover:border-cyan-500 transition-colors">
                                 &larr; Prev
                             </button>
                             <button type="button" @click.prevent="stepFocus(1)"
                                     title="Kamera Berikutnya (Tombol Panah Kanan)"
-                                    class="px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-mono hover:border-orange-500 transition-colors">
+                                    class="px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-mono hover:border-cyan-500 transition-colors">
                                 Next &rarr;
                             </button>
                         </div>
@@ -1423,7 +1423,7 @@
                     <div class="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
                         {{-- Main Tactical Stage (~68% width) --}}
                         <div class="xl:col-span-8 space-y-3">
-                            <div class="relative aspect-video bg-slate-950 rounded-xl overflow-hidden border border-orange-500/30">
+                            <div class="relative aspect-video bg-slate-950 rounded-xl overflow-hidden border border-cyan-500/30">
                                 <div x-show="focusCam && focusCam.status === 'Offline'"
                                      class="absolute inset-0 z-20 tv-static bg-slate-950/90 flex flex-col items-center justify-center p-4 text-center">
                                     <p class="font-mono text-sm text-hudcrimson font-bold tracking-wider">NO SIGNAL // STREAM OFFLINE</p>
@@ -1448,7 +1448,7 @@
                                 </template>
 
                                 <div x-show="focusCam" class="pointer-events-none absolute top-3 left-3 z-10 flex items-center gap-2">
-                                    <span class="font-mono text-[11px] font-bold px-2 py-0.5 rounded bg-slate-950/80 text-orange-300 border border-orange-500/40"
+                                    <span class="font-mono text-[11px] font-bold px-2 py-0.5 rounded bg-slate-950/80 text-cyan-300 border border-cyan-500/40"
                                           x-text="focusCam?.stream_type"></span>
                                     <span x-show="focusProxyForced || focusCam?.use_proxy"
                                           class="font-mono text-[11px] px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40">
@@ -1463,7 +1463,7 @@
                             <div x-show="focusCam" class="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800">
                                 <div class="text-xs font-mono text-slate-600 dark:text-slate-300 space-y-0.5">
                                     <div x-text="(focusCam?.region || '-') + ' — ' + (focusCam?.location || '-')"></div>
-                                    <div class="text-[11px] text-orange-600 dark:text-orange-400"
+                                    <div class="text-[11px] text-cyan-600 dark:text-cyan-400"
                                          x-text="focusCam?.latitude ? ('GPS: ' + focusCam.latitude + ', ' + focusCam.longitude) : 'GPS: Belum tersedia'"></div>
                                 </div>
                                 <div class="flex flex-wrap items-center gap-1.5">
@@ -1473,7 +1473,7 @@
                                         <span x-text="focusCam && isCameraSelected(focusCam.id) ? '✓ Di Command' : '+ Command'"></span>
                                     </button>
                                     <button type="button" @click.prevent="captureFocusSnapshot()"
-                                            class="px-2.5 py-1.5 rounded-lg border border-orange-500/40 text-orange-700 dark:text-hudcyan hover:bg-orange-500/10 text-xs font-mono transition-colors">
+                                            class="px-2.5 py-1.5 rounded-lg border border-cyan-500/40 text-cyan-700 dark:text-hudcyan hover:bg-cyan-500/10 text-xs font-mono transition-colors">
                                         Snapshot PNG
                                     </button>
                                     <button x-show="isAdmin" type="button" @click.prevent="togglePinCamera(focusCam)"
@@ -1483,21 +1483,21 @@
                                     </button>
                                     <button type="button" @click.prevent="toggleFocusProxy()"
                                             class="px-2.5 py-1.5 rounded-lg border text-xs font-mono transition-colors"
-                                            :class="(focusProxyForced || focusCam?.use_proxy) ? 'border-amber-500/60 bg-amber-500/15 text-amber-300' : 'border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-orange-500'">
+                                            :class="(focusProxyForced || focusCam?.use_proxy) ? 'border-amber-500/60 bg-amber-500/15 text-amber-300' : 'border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-cyan-500'">
                                         <span x-text="(focusProxyForced || focusCam?.use_proxy) ? 'Proxy: ON' : 'Paksa Proxy'"></span>
                                     </button>
                                     <button x-show="isAdmin" type="button" @click.prevent="toggleCameraStatus(focusCam)"
-                                            class="px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-mono text-slate-600 dark:text-slate-300 hover:border-orange-500 transition-colors">
+                                            class="px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-mono text-slate-600 dark:text-slate-300 hover:border-cyan-500 transition-colors">
                                         <span x-text="focusCam?.status === 'Online' ? 'Set Offline' : 'Set Online'"></span>
                                     </button>
                                     <button type="button"
                                             x-show="focusCam?.latitude && focusCam?.longitude"
                                             @click.prevent="focusOnRadarMap(focusCam)"
-                                            class="px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-mono text-slate-600 dark:text-slate-300 hover:border-orange-500 transition-colors">
+                                            class="px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-mono text-slate-600 dark:text-slate-300 hover:border-cyan-500 transition-colors">
                                         Lihat di Peta
                                     </button>
                                     <button type="button" @click.prevent="toggleVideoWall()"
-                                            class="px-2.5 py-1.5 rounded-lg bg-orange-500/15 border border-orange-500/40 text-orange-700 dark:text-hudcyan text-xs font-mono hover:bg-orange-500/25 transition-colors">
+                                            class="px-2.5 py-1.5 rounded-lg bg-cyan-500/15 border border-cyan-500/40 text-cyan-700 dark:text-hudcyan text-xs font-mono hover:bg-cyan-500/25 transition-colors">
                                         Fullscreen
                                     </button>
                                 </div>
@@ -1509,26 +1509,26 @@
                             {{-- Quick-Switch Watchlist --}}
                             <div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 p-3 space-y-2.5">
                                 <div class="flex items-center justify-between">
-                                    <span class="font-mono text-[11px] font-bold uppercase tracking-wider text-orange-600 dark:text-hudcyan">// Pindah Kamera Cepat</span>
+                                    <span class="font-mono text-[11px] font-bold uppercase tracking-wider text-cyan-600 dark:text-hudcyan">// Pindah Kamera Cepat</span>
                                     <span class="font-mono text-[10px] text-slate-400" x-text="focusSwitchList().length + ' kamera'"></span>
                                 </div>
                                 <input type="text"
                                        x-model="focusSearch"
                                        placeholder="Cari cepat di daftar fokus..."
-                                       class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950/80 px-2.5 py-1.5 text-xs focus:border-orange-500 focus:outline-none">
+                                       class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950/80 px-2.5 py-1.5 text-xs focus:border-cyan-500 focus:outline-none">
                                 <div class="max-h-60 overflow-y-auto space-y-1.5 pr-1">
                                     <template x-for="item in focusSwitchList()" :key="item.id">
                                         <button type="button"
                                                 @click.prevent="openFocus(item)"
                                                 class="w-full text-left px-2.5 py-2 rounded-lg border transition-colors flex items-center justify-between gap-2"
                                                 :class="focusCam && focusCam.id === item.id
-                                                    ? 'border-orange-400 bg-orange-500/15'
-                                                    : 'border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 hover:border-orange-500/40'">
+                                                    ? 'border-cyan-400 bg-cyan-500/15'
+                                                    : 'border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 hover:border-cyan-500/40'">
                                             <div class="min-w-0">
                                                 <div class="flex items-center gap-1.5">
                                                     <span class="w-1.5 h-1.5 rounded-full shrink-0"
                                                           :class="item.status === 'Online' ? 'bg-emerald-500' : 'bg-rose-500'"></span>
-                                                    <span class="font-mono text-[10px] text-orange-600 dark:text-orange-400" x-text="item.camera_code"></span>
+                                                    <span class="font-mono text-[10px] text-cyan-600 dark:text-cyan-400" x-text="item.camera_code"></span>
                                                     <span class="font-mono text-[9px] px-1 rounded bg-slate-200 dark:bg-slate-800 text-slate-500 dark:text-slate-400" x-text="item.stream_type"></span>
                                                 </div>
                                                 <p class="text-xs font-medium text-slate-900 dark:text-white truncate mt-0.5" x-text="item.name"></p>
@@ -1562,7 +1562,7 @@
                                               rows="2"
                                               required
                                               placeholder="Catat kejadian langsung saat memantau kamera ini..."
-                                              class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs focus:border-orange-500 focus:outline-none"></textarea>
+                                              class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs focus:border-cyan-500 focus:outline-none"></textarea>
                                     <button type="submit"
                                             :disabled="focusIncidentSaving"
                                             class="w-full py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-xs disabled:opacity-50 transition-colors">
@@ -1577,7 +1577,7 @@
                                         <div class="p-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 text-[11px]">
                                             <div class="flex items-center justify-between font-mono text-[10px]">
                                                 <span class="uppercase font-bold"
-                                                      :class="log.severity === 'critical' ? 'text-rose-500' : (log.severity === 'warning' ? 'text-amber-500' : 'text-orange-400')"
+                                                      :class="log.severity === 'critical' ? 'text-rose-500' : (log.severity === 'warning' ? 'text-amber-500' : 'text-cyan-400')"
                                                       x-text="log.severity"></span>
                                                 <span class="text-slate-400" x-text="log.captured_at"></span>
                                             </div>
@@ -1600,8 +1600,8 @@
                 </div>
 
                 <div x-show="!loading && cameras.length === 0" x-cloak
-                     class="hud-glass hud-bracket border border-slate-300/80 dark:border-orange-500/25 rounded-xl p-10 text-center">
-                    <svg class="w-12 h-12 mx-auto text-orange-500/60 mb-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
+                     class="hud-glass hud-bracket border border-slate-300/80 dark:border-cyan-500/25 rounded-xl p-10 text-center">
+                    <svg class="w-12 h-12 mx-auto text-cyan-500/60 mb-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
                     </svg>
                     <h2 class="text-base font-semibold text-slate-800 dark:text-white">Tidak Ada Kamera Sesuai Filter</h2>
@@ -1643,15 +1643,15 @@
 
                 {{-- Command Center Bottom Quick Sector Switcher Bar (Opsi C) --}}
                 <div x-show="commandMode && !kioskMode" x-cloak
-                     class="shrink-0 mt-2 rounded-xl hud-glass border border-orange-500/30 px-3 py-1.5 flex items-center gap-1.5 overflow-x-auto">
-                    <span class="font-mono text-[10px] font-bold text-orange-300 shrink-0 mr-1 tracking-wider">PINDAH SEKTOR:</span>
+                     class="shrink-0 mt-2 rounded-xl hud-glass border border-cyan-500/30 px-3 py-1.5 flex items-center gap-1.5 overflow-x-auto">
+                    <span class="font-mono text-[10px] font-bold text-cyan-300 shrink-0 mr-1 tracking-wider">PINDAH SEKTOR:</span>
                     <button x-show="selectedCameras.length > 0"
                             type="button"
                             @click.prevent="activateSelectedInCommand()"
                             class="shrink-0 px-2.5 py-1 rounded-full font-mono text-[11px] transition-all border"
                             :class="commandSelectionOnly
-                                ? 'bg-orange-500 text-slate-950 font-bold border-orange-400 shadow-[0_0_12px_rgba(16,185,129,0.45)]'
-                                : 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300 hover:border-orange-400'">
+                                ? 'bg-emerald-500 text-slate-950 font-bold border-emerald-400 shadow-[0_0_12px_rgba(16,185,129,0.45)]'
+                                : 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300 hover:border-emerald-400'">
                         <span x-text="'Pilihan Saya (' + selectedCameras.length + ')'"></span>
                     </button>
                     <template x-for="sec in ['ALL', 'Sekitar Monas', 'Sekitar DPR MPR', 'Thamrin', 'Kota Bandung', 'DKI Jakarta', 'Kota Depok', 'Kota Malang', 'Batam', 'Surabaya', 'Bali']" :key="'cmd-' + sec">
@@ -1661,16 +1661,16 @@
                                 :class="!commandSelectionOnly && ((sec === 'ALL' && filters.category === 'Semua' && filters.region === 'ALL')
                                     || ((sec === 'Sekitar Monas' || sec === 'Sekitar DPR MPR' || sec === 'Thamrin') && filters.category === sec)
                                     || (filters.region === sec))
-                                    ? 'bg-orange-500 text-slate-950 font-bold border-orange-400 shadow-[0_0_12px_rgba(6,182,212,0.45)]'
-                                    : 'bg-slate-900/80 border-slate-700 text-slate-300 hover:border-orange-400/60 hover:text-orange-200'"
+                                    ? 'bg-cyan-500 text-slate-950 font-bold border-cyan-400 shadow-[0_0_12px_rgba(6,182,212,0.45)]'
+                                    : 'bg-slate-900/80 border-slate-700 text-slate-300 hover:border-cyan-400/60 hover:text-cyan-200'"
                                 x-text="sec === 'ALL' ? 'Semua' : sec"></button>
                     </template>
                 </div>
 
                 {{-- Pagination --}}
-                <div x-show="!commandMode && meta.last_page > 1" x-cloak class="mt-5 flex flex-col sm:flex-row items-center justify-between gap-3 hud-glass border border-slate-300/80 dark:border-orange-500/25 rounded-xl px-4 py-3">
+                <div x-show="!commandMode && meta.last_page > 1" x-cloak class="mt-5 flex flex-col sm:flex-row items-center justify-between gap-3 hud-glass border border-slate-300/80 dark:border-cyan-500/25 rounded-xl px-4 py-3">
                     <span class="font-mono text-xs text-slate-500 dark:text-slate-400">
-                        Halaman <span class="text-orange-500 font-bold" x-text="meta.current_page"></span> dari <span x-text="meta.last_page"></span> (<span x-text="meta.total"></span> kamera)
+                        Halaman <span class="text-cyan-500 font-bold" x-text="meta.current_page"></span> dari <span x-text="meta.last_page"></span> (<span x-text="meta.total"></span> kamera)
                     </span>
 
                     <div class="flex flex-wrap items-center justify-center gap-1.5">
@@ -1678,13 +1678,13 @@
                                 :disabled="meta.current_page <= 1"
                                 @click.prevent="goToPage(1)"
                                 title="Halaman Pertama"
-                                class="px-2 py-1 rounded border border-slate-300 dark:border-slate-700 text-xs font-mono disabled:opacity-40 hover:border-orange-500 transition-colors">
+                                class="px-2 py-1 rounded border border-slate-300 dark:border-slate-700 text-xs font-mono disabled:opacity-40 hover:border-cyan-500 transition-colors">
                             &laquo;
                         </button>
                         <button type="button"
                                 :disabled="meta.current_page <= 1"
                                 @click.prevent="goToPage(meta.current_page - 1)"
-                                class="px-2.5 py-1 rounded border border-slate-300 dark:border-slate-700 text-xs font-mono disabled:opacity-40 hover:border-orange-500 transition-colors">
+                                class="px-2.5 py-1 rounded border border-slate-300 dark:border-slate-700 text-xs font-mono disabled:opacity-40 hover:border-cyan-500 transition-colors">
                             Prev
                         </button>
 
@@ -1696,8 +1696,8 @@
                                         @click.prevent="goToPage(p)"
                                         class="min-w-[30px] px-2 py-1 rounded border text-xs font-mono transition-all"
                                         :class="meta.current_page === p
-                                            ? 'bg-orange-600 border-orange-500 text-white dark:bg-orange-500 dark:text-slate-950 font-bold shadow'
-                                            : 'border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-orange-500'"
+                                            ? 'bg-cyan-600 border-cyan-500 text-white dark:bg-cyan-500 dark:text-slate-950 font-bold shadow'
+                                            : 'border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-cyan-500'"
                                         x-text="p"></button>
                             </span>
                         </template>
@@ -1705,14 +1705,14 @@
                         <button type="button"
                                 :disabled="meta.current_page >= meta.last_page"
                                 @click.prevent="goToPage(meta.current_page + 1)"
-                                class="px-2.5 py-1 rounded border border-slate-300 dark:border-slate-700 text-xs font-mono disabled:opacity-40 hover:border-orange-500 transition-colors">
+                                class="px-2.5 py-1 rounded border border-slate-300 dark:border-slate-700 text-xs font-mono disabled:opacity-40 hover:border-cyan-500 transition-colors">
                             Next
                         </button>
                         <button type="button"
                                 :disabled="meta.current_page >= meta.last_page"
                                 @click.prevent="goToPage(meta.last_page)"
                                 title="Halaman Terakhir"
-                                class="px-2 py-1 rounded border border-slate-300 dark:border-slate-700 text-xs font-mono disabled:opacity-40 hover:border-orange-500 transition-colors">
+                                class="px-2 py-1 rounded border border-slate-300 dark:border-slate-700 text-xs font-mono disabled:opacity-40 hover:border-cyan-500 transition-colors">
                             &raquo;
                         </button>
 
@@ -1722,9 +1722,9 @@
                                    :max="meta.last_page"
                                    x-model.number="jumpPage"
                                    placeholder="Hal"
-                                   class="w-14 rounded border border-slate-300 dark:border-slate-700 bg-white/80 dark:bg-slate-900/80 px-2 py-1 text-xs font-mono text-center focus:border-orange-500 focus:outline-none">
+                                   class="w-14 rounded border border-slate-300 dark:border-slate-700 bg-white/80 dark:bg-slate-900/80 px-2 py-1 text-xs font-mono text-center focus:border-cyan-500 focus:outline-none">
                             <button type="submit"
-                                    class="px-2 py-1 rounded bg-orange-600 hover:bg-orange-500 dark:bg-orange-500 dark:text-slate-950 text-white text-xs font-mono font-semibold">
+                                    class="px-2 py-1 rounded bg-cyan-600 hover:bg-cyan-500 dark:bg-cyan-500 dark:text-slate-950 text-white text-xs font-mono font-semibold">
                                 Go
                             </button>
                         </form>
@@ -1737,11 +1737,11 @@
     {{-- MODAL: UNIVERSAL INPUT / EDIT KAMERA --}}
     <div x-show="formModalOpen" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm">
         <div @click.outside="formModalOpen = false"
-             class="w-full max-w-xl hud-glass hud-bracket border border-orange-500/40 rounded-xl p-5 sm:p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
+             class="w-full max-w-xl hud-glass hud-bracket border border-cyan-500/40 rounded-xl p-5 sm:p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
             <div class="flex items-center justify-between mb-4">
                 <div>
                     <h2 class="text-base font-bold text-slate-900 dark:text-white" x-text="editingId ? 'Edit Kamera ' + form.camera_code : 'Tambah Kamera Universal'"></h2>
-                    <p class="text-xs font-mono text-orange-600 dark:text-hudcyan" x-text="'KODE: ' + (editingId ? form.camera_code : nextCode)"></p>
+                    <p class="text-xs font-mono text-cyan-600 dark:text-hudcyan" x-text="'KODE: ' + (editingId ? form.camera_code : nextCode)"></p>
                 </div>
                 <button type="button" @click="formModalOpen = false" class="p-1.5 text-slate-400 hover:text-rose-500">
                     <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -1806,7 +1806,7 @@
                      class="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs space-y-1.5">
                     <p class="font-mono font-semibold text-amber-600 dark:text-amber-300">RTSP_BRIDGE TERDETEKSI (go2rtc.yaml)</p>
                     <p class="text-slate-600 dark:text-slate-300">Tambahkan baris berikut di <code class="font-mono">go2rtc.yaml</code> agar kamera kantor diputar via <span x-text="go2rtcBaseUrl"></span>:</p>
-                    <pre class="font-mono text-[11px] bg-slate-950 text-orange-300 p-2 rounded overflow-x-auto" x-text="'streams:\n  ' + (editingId ? form.camera_code : nextCode).toLowerCase() + ':\n    - ' + form.stream_url"></pre>
+                    <pre class="font-mono text-[11px] bg-slate-950 text-cyan-300 p-2 rounded overflow-x-auto" x-text="'streams:\n  ' + (editingId ? form.camera_code : nextCode).toLowerCase() + ':\n    - ' + form.stream_url"></pre>
                 </div>
 
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -1828,7 +1828,7 @@
                 </div>
 
                 <label class="inline-flex items-center gap-2 text-xs cursor-pointer pt-1">
-                    <input type="checkbox" x-model="form.use_proxy" class="rounded border-slate-300 dark:border-slate-700 text-orange-500">
+                    <input type="checkbox" x-model="form.use_proxy" class="rounded border-slate-300 dark:border-slate-700 text-cyan-500">
                     <span>Lewatkan Proxy Server Laravel (CORS / Mixed Content)</span>
                 </label>
 
@@ -1838,7 +1838,7 @@
                         Batal
                     </button>
                     <button type="submit" :disabled="saving"
-                            class="px-4 py-2 rounded-lg bg-orange-600 hover:bg-orange-500 dark:bg-orange-500 dark:text-slate-950 text-white font-semibold text-xs disabled:opacity-50">
+                            class="px-4 py-2 rounded-lg bg-cyan-600 hover:bg-cyan-500 dark:bg-cyan-500 dark:text-slate-950 text-white font-semibold text-xs disabled:opacity-50">
                         <span x-text="saving ? 'Menyimpan...' : (editingId ? 'Simpan Perubahan' : 'Simpan Kamera')"></span>
                     </button>
                 </div>
@@ -1849,7 +1849,7 @@
     {{-- MODAL: IMPORT CEPAT JSON / BULK URL --}}
     <div x-show="bulkModalOpen" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm">
         <div @click.outside="bulkModalOpen = false"
-             class="w-full max-w-xl hud-glass hud-bracket border border-orange-500/40 rounded-xl p-5 sm:p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
+             class="w-full max-w-xl hud-glass hud-bracket border border-cyan-500/40 rounded-xl p-5 sm:p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
             <div class="flex items-center justify-between mb-4">
                 <h2 class="text-base font-bold text-slate-900 dark:text-white">Import Cepat JSON / Bulk URL</h2>
                 <button type="button" @click="bulkModalOpen = false" class="p-1.5 text-slate-400 hover:text-rose-500">
@@ -1888,14 +1888,14 @@
                 </div>
 
                 <label class="inline-flex items-center gap-2 text-xs cursor-pointer">
-                    <input type="checkbox" x-model="bulk.use_proxy" class="rounded border-slate-300 dark:border-slate-700 text-orange-500">
+                    <input type="checkbox" x-model="bulk.use_proxy" class="rounded border-slate-300 dark:border-slate-700 text-cyan-500">
                     <span>Aktifkan Proxy Server Laravel untuk semua item</span>
                 </label>
 
                 <div class="pt-3 flex justify-end gap-2 border-t border-slate-200 dark:border-slate-800">
                     <button type="button" @click="bulkModalOpen = false" class="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-xs">Batal</button>
                     <button type="submit" :disabled="bulkSaving"
-                            class="px-4 py-2 rounded-lg bg-orange-600 hover:bg-orange-500 dark:bg-orange-500 dark:text-slate-950 text-white font-semibold text-xs disabled:opacity-50">
+                            class="px-4 py-2 rounded-lg bg-cyan-600 hover:bg-cyan-500 dark:bg-cyan-500 dark:text-slate-950 text-white font-semibold text-xs disabled:opacity-50">
                         <span x-text="bulkSaving ? 'Mengimpor...' : 'Jalankan Import & Deduplikasi'"></span>
                     </button>
                 </div>
@@ -1906,7 +1906,7 @@
     {{-- MODAL: LOG DEDUPLIKASI & STATUS PORTAL --}}
     <div x-show="dedupModalOpen" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm">
         <div @click.outside="dedupModalOpen = false"
-             class="w-full max-w-2xl hud-glass hud-bracket border border-orange-500/40 rounded-xl p-5 sm:p-6 shadow-2xl max-h-[90vh] overflow-y-auto space-y-4">
+             class="w-full max-w-2xl hud-glass hud-bracket border border-cyan-500/40 rounded-xl p-5 sm:p-6 shadow-2xl max-h-[90vh] overflow-y-auto space-y-4">
             <div class="flex items-center justify-between">
                 <div>
                     <h2 class="text-base font-bold text-slate-900 dark:text-white">Log Deduplikasi & Status Portal</h2>
@@ -1919,7 +1919,7 @@
                 </button>
             </div>
 
-            <div class="rounded-lg border border-orange-500/30 bg-orange-500/10 px-3.5 py-2.5 text-xs font-mono text-orange-700 dark:text-hudcyan"
+            <div class="rounded-lg border border-cyan-500/30 bg-cyan-500/10 px-3.5 py-2.5 text-xs font-mono text-cyan-700 dark:text-hudcyan"
                  x-text="syncSummary.message"></div>
 
             <div class="space-y-2">
@@ -1929,7 +1929,7 @@
                         <div class="rounded-lg border border-slate-300 dark:border-slate-800 p-2.5 text-xs">
                             <div class="flex items-center justify-between font-mono font-semibold">
                                 <span x-text="p.portal"></span>
-                                <span class="text-orange-600 dark:text-hudcyan" x-text="'+' + p.created + ' baru / ' + p.merged + ' dup'"></span>
+                                <span class="text-cyan-600 dark:text-hudcyan" x-text="'+' + p.created + ' baru / ' + p.merged + ' dup'"></span>
                             </div>
                             <p x-show="p.error" class="mt-1 text-[11px] text-amber-600 dark:text-amber-400" x-text="p.error"></p>
                         </div>
@@ -1946,7 +1946,7 @@
                     <template x-for="(log, idx) in (syncSummary.dedup_logs || [])" :key="idx">
                         <div class="rounded border border-slate-200 dark:border-slate-800 px-3 py-2 text-xs flex items-center justify-between gap-2">
                             <div>
-                                <span class="font-mono font-semibold text-orange-600 dark:text-hudcyan" x-text="log.camera_code"></span>
+                                <span class="font-mono font-semibold text-cyan-600 dark:text-hudcyan" x-text="log.camera_code"></span>
                                 <span class="mx-1 text-slate-400">-</span>
                                 <span x-text="log.camera_name"></span>
                                 <p class="text-[11px] text-slate-500 font-mono" x-text="'Digabung dari ' + log.merged_portal + ' (' + log.reason + ')'"></p>
@@ -1981,7 +1981,7 @@
                         <button type="button" @click="incidentForm.severity = sev"
                                 class="py-1.5 rounded-lg border font-mono text-xs uppercase transition-all"
                                 :class="incidentForm.severity === sev
-                                    ? (sev === 'critical' ? 'bg-rose-500/20 border-rose-500 text-rose-400 font-bold' : (sev === 'warning' ? 'bg-amber-500/20 border-amber-500 text-amber-400 font-bold' : 'bg-orange-500/20 border-orange-500 text-orange-400 font-bold'))
+                                    ? (sev === 'critical' ? 'bg-rose-500/20 border-rose-500 text-rose-400 font-bold' : (sev === 'warning' ? 'bg-amber-500/20 border-amber-500 text-amber-400 font-bold' : 'bg-cyan-500/20 border-cyan-500 text-cyan-400 font-bold'))
                                     : 'border-slate-300 dark:border-slate-700 text-slate-500'"
                                 x-text="sev"></button>
                     </template>
@@ -2004,7 +2004,7 @@
                         <div class="rounded-lg border border-slate-200 dark:border-slate-800 p-2.5 text-xs">
                             <div class="flex items-center justify-between font-mono text-[10px] mb-1">
                                 <span class="uppercase font-bold"
-                                      :class="inc.severity === 'critical' ? 'text-rose-400' : (inc.severity === 'warning' ? 'text-amber-400' : 'text-orange-400')"
+                                      :class="inc.severity === 'critical' ? 'text-rose-400' : (inc.severity === 'warning' ? 'text-amber-400' : 'text-cyan-400')"
                                       x-text="inc.severity"></span>
                                 <span class="text-slate-400" x-text="inc.operator + ' • ' + inc.captured_at"></span>
                             </div>
@@ -2038,12 +2038,12 @@
 
             {{-- Newly Created / Reset Credential Summary Card --}}
             <div x-show="lastCreatedCredential !== null" x-cloak
-                 class="rounded-xl border border-orange-500/45 bg-orange-500/10 p-3 space-y-2 font-mono text-xs">
+                 class="rounded-xl border border-cyan-500/45 bg-cyan-500/10 p-3 space-y-2 font-mono text-xs">
                 <div class="flex items-center justify-between gap-2">
-                    <span class="font-bold text-orange-700 dark:text-orange-300">KREDENSIAL SIAP LOGIN</span>
+                    <span class="font-bold text-cyan-700 dark:text-cyan-300">KREDENSIAL SIAP LOGIN</span>
                     <div class="flex items-center gap-1.5">
                         <button type="button" @click.prevent="copyLastCredential()"
-                                class="px-2.5 py-1 rounded bg-orange-600 hover:bg-orange-500 text-white text-[10px] font-bold cursor-pointer">
+                                class="px-2.5 py-1 rounded bg-cyan-600 hover:bg-cyan-500 text-white text-[10px] font-bold cursor-pointer">
                             Salin Login
                         </button>
                         <button type="button" @click="lastCreatedCredential = null"
@@ -2108,14 +2108,14 @@
                                 <div class="flex items-center gap-2">
                                     <span class="font-bold text-slate-900 dark:text-white truncate" x-text="u.name"></span>
                                     <span class="px-1.5 py-0.5 rounded text-[10px] uppercase font-bold"
-                                          :class="u.role === 'admin' ? 'bg-orange-500/20 text-orange-600 dark:text-orange-400 border border-orange-500/40' : 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/40'"
+                                          :class="u.role === 'admin' ? 'bg-cyan-500/20 text-cyan-600 dark:text-cyan-400 border border-cyan-500/40' : 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/40'"
                                           x-text="u.role"></span>
                                 </div>
                                 <div class="text-[10px] text-slate-500 dark:text-slate-400 truncate" x-text="u.email"></div>
                             </div>
                             <div class="flex items-center gap-1.5 shrink-0">
                                 <button type="button" @click.prevent="startEditUser(u)"
-                                        class="px-2 py-1 rounded border border-orange-500/40 text-orange-600 dark:text-orange-300 hover:bg-orange-500/15 text-[10px] cursor-pointer">
+                                        class="px-2 py-1 rounded border border-cyan-500/40 text-cyan-600 dark:text-cyan-300 hover:bg-cyan-500/15 text-[10px] cursor-pointer">
                                     Reset / Edit
                                 </button>
                                 <button type="button" @click.prevent="deleteUserAccount(u)"
@@ -2150,7 +2150,7 @@
                                 <button type="button" @click.prevent="cancelEditUser()"
                                         class="px-2.5 py-1 rounded border border-slate-300 dark:border-slate-700 text-[10px] cursor-pointer">Batal</button>
                                 <button type="submit" :disabled="userUpdating"
-                                        class="px-3 py-1 rounded bg-orange-600 hover:bg-orange-500 text-white text-[10px] font-bold disabled:opacity-50 cursor-pointer">
+                                        class="px-3 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-bold disabled:opacity-50 cursor-pointer">
                                     <span x-text="userUpdating ? 'Menyimpan...' : 'Simpan Perubahan'"></span>
                                 </button>
                             </div>
@@ -2164,11 +2164,11 @@
     {{-- MINI LIVE PREVIEW MODAL FOR QUICK-SELECT CCTV --}}
     <div x-show="selectorPreviewCam !== null" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm">
         <div @click.outside="closeSelectorPreview()"
-             class="w-full max-w-3xl hud-glass hud-bracket border border-orange-500/45 rounded-2xl p-4 sm:p-5 shadow-2xl space-y-3">
+             class="w-full max-w-3xl hud-glass hud-bracket border border-cyan-500/45 rounded-2xl p-4 sm:p-5 shadow-2xl space-y-3">
             <div class="flex items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 pb-2.5">
                 <div class="min-w-0">
                     <div class="flex items-center gap-2 font-mono text-[11px]">
-                        <span class="px-2 py-0.5 rounded bg-orange-500/15 border border-orange-500/40 text-orange-600 dark:text-orange-300 font-bold"
+                        <span class="px-2 py-0.5 rounded bg-cyan-500/15 border border-cyan-500/40 text-cyan-600 dark:text-cyan-300 font-bold"
                               x-text="selectorPreviewCam?.camera_code"></span>
                         <span class="text-slate-500 dark:text-slate-400" x-text="selectorPreviewCam?.stream_type"></span>
                     </div>
@@ -2208,8 +2208,8 @@
                     <button type="button" @click.prevent="toggleSelectCamera(selectorPreviewCam)"
                             class="px-3.5 py-1.5 rounded-lg border font-bold transition-colors cursor-pointer"
                             :class="selectorPreviewCam && isCameraSelected(selectorPreviewCam.id)
-                                ? 'bg-orange-500 text-slate-950 border-orange-400'
-                                : 'bg-emerald-600/20 border-emerald-500/50 text-emerald-500 dark:text-emerald-300 hover:bg-orange-500 hover:text-slate-950'">
+                                ? 'bg-emerald-500 text-slate-950 border-emerald-400'
+                                : 'bg-emerald-600/20 border-emerald-500/50 text-emerald-500 dark:text-emerald-300 hover:bg-emerald-500 hover:text-slate-950'">
                         <span x-text="selectorPreviewCam && isCameraSelected(selectorPreviewCam.id) ? '✓ Sudah di Command Center' : '+ Pilih ke Command Center'"></span>
                     </button>
                 </div>
@@ -2226,15 +2226,15 @@
             <span x-text="selectedCameras.length + ' CCTV Pilihan'"></span>
         </span>
         <button type="button" @click.prevent="switchMode('selector')"
-                class="px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-orange-400 transition-colors cursor-pointer">
+                class="px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-cyan-400 transition-colors cursor-pointer">
             Atur
         </button>
         <button type="button" @click.prevent="viewSelectedInMode('grid')"
-                class="px-2.5 py-1 rounded-lg border border-orange-500/50 bg-orange-500/15 hover:bg-orange-500/25 text-orange-600 dark:text-orange-300 font-semibold transition-colors cursor-pointer">
+                class="px-2.5 py-1 rounded-lg border border-cyan-500/50 bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-600 dark:text-cyan-300 font-semibold transition-colors cursor-pointer">
             Tampil Grid
         </button>
         <button type="button" @click.prevent="launchSelectedCommandCenter(false)"
-                class="px-3 py-1 rounded-lg bg-orange-600 hover:bg-orange-500 text-white font-bold shadow transition-colors cursor-pointer">
+                class="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold shadow transition-colors cursor-pointer">
             Command Center
         </button>
     </div>
@@ -2260,8 +2260,8 @@
     <div x-show="toast.visible" x-cloak
          x-transition
          class="fixed bottom-4 right-4 z-50 max-w-sm hud-glass hud-bracket border rounded-xl px-4 py-3 shadow-2xl flex items-start gap-2.5"
-         :class="toast.type === 'error' ? 'border-rose-500/50 text-rose-600 dark:text-rose-300' : 'border-orange-500/50 text-slate-800 dark:text-orange-200'">
-        <span class="w-2 h-2 mt-1.5 rounded-full shrink-0" :class="toast.type === 'error' ? 'bg-rose-500' : 'bg-orange-400'"></span>
+         :class="toast.type === 'error' ? 'border-rose-500/50 text-rose-600 dark:text-rose-300' : 'border-cyan-500/50 text-slate-800 dark:text-cyan-200'">
+        <span class="w-2 h-2 mt-1.5 rounded-full shrink-0" :class="toast.type === 'error' ? 'bg-rose-500' : 'bg-cyan-400'"></span>
         <p class="text-xs font-mono leading-relaxed" x-text="toast.message"></p>
     </div>
 </div>
@@ -3772,7 +3772,7 @@ function commandCenter(config) {
                           '</svg></div>',
                 });
                 const icons = {
-                    online: makeCctvIcon('#10B981', 'rgba(16,185,129,0.55)'),
+                    online: makeCctvIcon('#00F0FF', 'rgba(0,240,255,0.55)'),
                     pinned: makeCctvIcon('#F59E0B', 'rgba(245,158,11,0.6)'),
                     offline: makeCctvIcon('#EF4444', 'rgba(239,68,68,0.55)'),
                 };
@@ -3787,12 +3787,12 @@ function commandCenter(config) {
                     marker.bindTooltip(safeName, { direction: 'top', offset: [0, -14] });
                     marker.bindPopup(
                         '<div style="min-width:205px">' +
-                        '<div style="font-family:monospace;font-size:11px;color:#FF8A3D">' + p.camera_code + ' • ' + p.status + '</div>' +
+                        '<div style="font-family:monospace;font-size:11px;color:#00F0FF">' + p.camera_code + ' • ' + p.status + '</div>' +
                         '<div style="font-weight:700;font-size:13px;margin:3px 0">' + safeName + '</div>' +
                         '<div style="font-size:11px;opacity:0.8;margin-bottom:8px">' + safeLoc + '</div>' +
                         '<div style="display:flex;gap:6px">' +
                         '<button type="button" onclick="window.__cctvOpenSpotlight(' + p.id + ')" ' +
-                        'style="flex:1;padding:6px 8px;border-radius:6px;background:#FF8A3D;color:#05080F;font-weight:700;font-size:11px;border:none;cursor:pointer;">' +
+                        'style="flex:1;padding:6px 8px;border-radius:6px;background:#00F0FF;color:#05080F;font-weight:700;font-size:11px;border:none;cursor:pointer;">' +
                         'LIVE FEED</button>' +
                         '<button type="button" onclick="window.__cctvToggleSelect(' + p.id + ')" ' +
                         'style="flex:1;padding:6px 8px;border-radius:6px;background:#10B981;color:#05080F;font-weight:700;font-size:11px;border:none;cursor:pointer;">' +
@@ -4380,7 +4380,7 @@ function captureMediaSnapshot(media, cam) {
         ctx.drawImage(media, 0, 0, width, height);
         ctx.fillStyle = 'rgba(5, 8, 15, 0.78)';
         ctx.fillRect(0, height - 42, width, 42);
-        ctx.fillStyle = '#FF8A3D';
+        ctx.fillStyle = '#00F0FF';
         ctx.font = 'bold 16px monospace';
         const stamp = new Date().toLocaleString('id-ID') + ' WIB';
         ctx.fillText(cam.camera_code + ' // ' + cam.name + ' // ' + stamp, 16, height - 16);
@@ -4480,7 +4480,7 @@ function cameraPlayer(cam, slotIndex = 0) {
             if (this.streamState === 'live') {
                 return 'text-emerald-300 border-emerald-500/50 bg-emerald-950/80';
             }
-            return 'text-orange-300 border-orange-500/40 bg-slate-950/85';
+            return 'text-cyan-300 border-cyan-500/40 bg-slate-950/85';
         },
 
         markLive() {
