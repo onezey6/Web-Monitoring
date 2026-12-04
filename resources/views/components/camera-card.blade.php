@@ -13,8 +13,8 @@
                     ? 'border-rose-500/75 shadow-[0_12px_28px_rgba(0,0,0,0.65),0_0_18px_rgba(244,63,94,0.25)]'
                     : (streamState === 'reconnecting'
                         ? 'border-amber-400/75 shadow-[0_12px_28px_rgba(0,0,0,0.65),0_0_18px_rgba(245,158,11,0.22)]'
-                        : 'border-cyan-400/40 hover:border-cyan-300 shadow-[0_12px_28px_rgba(0,0,0,0.65),0_0_20px_rgba(6,182,212,0.16)]'))
-                : (cam.is_pinned ? 'border-amber-400/60 dark:border-amber-400/50' : 'border-slate-300/80 dark:border-cyan-500/30 hover:border-cyan-400')
+                        : 'border-orange-400/40 hover:border-orange-300 shadow-[0_12px_28px_rgba(0,0,0,0.65),0_0_20px_rgba(6,182,212,0.16)]'))
+                : (cam.is_pinned ? 'border-amber-400/60 dark:border-amber-400/50' : 'border-slate-300/80 dark:border-orange-500/30 hover:border-orange-400')
         ]"
         x-on:destroy="destroy()">
 
@@ -23,7 +23,7 @@
              class="border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-2"
              :class="(gridMode === '4x4' || gridMode === '5x5') ? 'px-2.5 py-1.5' : 'px-3.5 py-2.5'">
             <div class="flex items-center gap-1.5 min-w-0">
-                <span class="font-mono font-semibold px-1.5 py-0.5 rounded bg-cyan-500/10 text-cyan-700 dark:text-hudcyan border border-cyan-500/30 shrink-0"
+                <span class="font-mono font-semibold px-1.5 py-0.5 rounded bg-orange-500/10 text-orange-700 dark:text-hudcyan border border-orange-500/30 shrink-0"
                       :class="(gridMode === '4x4' || gridMode === '5x5') ? 'text-[10px]' : 'text-[11px] px-2'"
                       x-text="cam.camera_code"></span>
                 <span x-show="gridMode !== '5x5'"
@@ -81,7 +81,7 @@
                  class="absolute inset-0 z-20 bg-slate-950/85 flex flex-col items-center justify-center p-4 text-center">
                 <button type="button"
                         @click.prevent="manualPlay()"
-                        class="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-cyan-500/20 border border-cyan-400/60 text-cyan-300 hover:bg-cyan-500/30 font-mono text-xs transition-all">
+                        class="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-orange-500/20 border border-orange-400/60 text-orange-300 hover:bg-orange-500/30 font-mono text-xs transition-all">
                     <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
                         <path d="M8 5v14l11-7z" />
                     </svg>
@@ -137,7 +137,7 @@
                     <span x-text="streamBadgeLabel()"></span>
                 </span>
                 <span x-show="!commandMode"
-                      class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-slate-950/75 text-cyan-300 border border-cyan-500/30"
+                      class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-slate-950/75 text-orange-300 border border-orange-500/30"
                       x-text="activeType"></span>
                 <span x-show="!commandMode && usingProxy"
                       class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40">
@@ -154,8 +154,8 @@
                     title="Fokus Command Center (Workstation)"
                     class="absolute top-2 right-2 z-10 inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-mono text-[10px] transition-all"
                     :class="commandMode
-                        ? 'bg-cyan-500 text-slate-950 font-bold opacity-0 group-hover:opacity-100 shadow-lg'
-                        : 'bg-slate-950/80 border border-cyan-500/40 text-cyan-300 hover:bg-cyan-500/25 hover:border-cyan-400 opacity-85 group-hover:opacity-100'">
+                        ? 'bg-orange-500 text-slate-950 font-bold opacity-0 group-hover:opacity-100 shadow-lg'
+                        : 'bg-slate-950/80 border border-orange-500/40 text-orange-300 hover:bg-orange-500/25 hover:border-orange-400 opacity-85 group-hover:opacity-100'">
                 <svg class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
                     <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
@@ -168,9 +168,9 @@
                  class="pointer-events-none absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-slate-950/95 via-slate-950/70 to-transparent px-3 pt-6 pb-2 flex items-end justify-between gap-2">
                 <div class="min-w-0">
                     <p class="font-sans text-xs sm:text-sm font-semibold text-white truncate drop-shadow" x-text="cam.name || cam.location"></p>
-                    <p class="font-mono text-[10px] text-cyan-300/85 truncate" x-text="(cam.region ? cam.region + ' · ' : '') + activePortalName"></p>
+                    <p class="font-mono text-[10px] text-orange-300/85 truncate" x-text="(cam.region ? cam.region + ' · ' : '') + activePortalName"></p>
                 </div>
-                <span class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-200 border border-cyan-400/35 shrink-0"
+                <span class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-orange-500/20 text-orange-200 border border-orange-400/35 shrink-0"
                       x-text="cam.camera_code"></span>
             </div>
         </div>
@@ -188,7 +188,7 @@
                         x-text="cam.name"></h3>
                     <div class="mt-0.5 flex items-center gap-1.5 text-slate-500 dark:text-slate-400 truncate"
                          :class="(gridMode === '4x4' || gridMode === '5x5') ? 'text-[11px]' : 'text-xs'">
-                        <svg class="w-3 h-3 text-cyan-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                        <svg class="w-3 h-3 text-orange-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
                             <path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
                         </svg>
@@ -218,24 +218,24 @@
                         <button type="button"
                                 @click.prevent="menuOpen = !menuOpen"
                                 title="Menu Aksi Kamera"
-                                class="p-1 rounded-lg border border-slate-300/70 dark:border-slate-700/80 text-slate-500 dark:text-slate-300 hover:border-cyan-500 hover:text-cyan-400 transition-colors">
+                                class="p-1 rounded-lg border border-slate-300/70 dark:border-slate-700/80 text-slate-500 dark:text-slate-300 hover:border-orange-500 hover:text-orange-400 transition-colors">
                             <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M12 5v.01M12 12v.01M12 19v.01" />
                             </svg>
                         </button>
                         <div x-show="menuOpen" x-cloak
                              x-transition
-                             class="absolute right-0 bottom-full mb-1.5 w-44 rounded-xl border border-slate-300 dark:border-cyan-500/40 bg-white dark:bg-slate-950 shadow-2xl p-1.5 z-30 font-mono text-[11px] space-y-0.5">
+                             class="absolute right-0 bottom-full mb-1.5 w-44 rounded-xl border border-slate-300 dark:border-orange-500/40 bg-white dark:bg-slate-950 shadow-2xl p-1.5 z-30 font-mono text-[11px] space-y-0.5">
                             <button type="button" @click="openFocus(cam); menuOpen = false"
-                                    class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-cyan-500/15 text-slate-700 dark:text-slate-200 flex items-center justify-between">
-                                <span>Zoom Fokus</span><span class="text-[10px] text-cyan-400">2x Klik</span>
+                                    class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-orange-500/15 text-slate-700 dark:text-slate-200 flex items-center justify-between">
+                                <span>Zoom Fokus</span><span class="text-[10px] text-orange-400">2x Klik</span>
                             </button>
                             <button type="button" @click="forceReloadStream(); menuOpen = false"
                                     class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-emerald-500/15 text-slate-700 dark:text-slate-200">
                                 Segarkan Stream
                             </button>
                             <button type="button" @click="captureSnapshot(); menuOpen = false"
-                                    class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-cyan-500/15 text-slate-700 dark:text-slate-200">
+                                    class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-orange-500/15 text-slate-700 dark:text-slate-200">
                                 Snapshot PNG
                             </button>
                             <button type="button" @click="openIncidentModal(cam); menuOpen = false"
@@ -244,14 +244,14 @@
                                 <span x-show="cam.incidents_count > 0" class="text-amber-400" x-text="'(' + cam.incidents_count + ')'"></span>
                             </button>
                             <button x-show="totalSources > 1" type="button" @click="switchBackupSource(); menuOpen = false"
-                                    class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-cyan-500/15 text-cyan-500">
+                                    class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-orange-500/15 text-orange-500">
                                 Ganti Jalur (<span x-text="(sourceIndex + 1) + '/' + totalSources"></span>)
                             </button>
                             <button x-show="isAdmin" type="button" @click="toggleCameraStatus(cam); menuOpen = false"
                                     class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-200/60 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200"
                                     x-text="cam.status === 'Online' ? 'Set Offline' : 'Set Online'"></button>
                             <button x-show="isAdmin" type="button" @click="openEditModal(cam); menuOpen = false"
-                                    class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-cyan-500/15 text-cyan-500">
+                                    class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-orange-500/15 text-orange-500">
                                 Edit Kamera
                             </button>
                             <button x-show="isAdmin" type="button" @click="askDeleteCamera(cam); menuOpen = false"

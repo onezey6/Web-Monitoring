@@ -21,10 +21,49 @@
                         mono: ['JetBrains Mono', 'monospace'],
                     },
                     colors: {
-                        obsidian: '#05080F',
-                        hudcyan: '#00F0FF',
+                        obsidian: '#0A0A0C',
+                        hudcyan: '#FF8A3D',
                         hudemerald: '#10B981',
                         hudcrimson: '#EF4444',
+                        ember: {
+                            50: '#FFF6EE',
+                            100: '#FFEBDD',
+                            200: '#FFD4B8',
+                            300: '#FFC59B',
+                            400: '#FFA366',
+                            500: '#FF8A3D',
+                            600: '#F2762A',
+                            700: '#C95E1F',
+                            800: '#8F4214',
+                            900: '#5C2A0C',
+                            950: '#2A1406',
+                        },
+                        orange: {
+                            50: '#FFF6EE',
+                            100: '#FFEBDD',
+                            200: '#FFD4B8',
+                            300: '#FFC59B',
+                            400: '#FFA366',
+                            500: '#FF8A3D',
+                            600: '#F2762A',
+                            700: '#C95E1F',
+                            800: '#8F4214',
+                            900: '#5C2A0C',
+                            950: '#2A1406',
+                        },
+                        slate: {
+                            50: '#F7F5F1',
+                            100: '#EDEAE3',
+                            200: '#D8D3C9',
+                            300: '#B7B1A5',
+                            400: '#8B877E',
+                            500: '#6E6A62',
+                            600: '#55524C',
+                            700: '#3A3833',
+                            800: '#232329',
+                            900: '#151519',
+                            950: '#0A0A0C',
+                        },
                     },
                 },
             },
@@ -42,13 +81,13 @@
 
     <style>
         .leaflet-popup-content-wrapper, .leaflet-popup-tip {
-            background: rgba(11, 18, 32, 0.94);
-            color: #f1f5f9;
-            border: 1px solid rgba(0, 240, 255, 0.35);
+            background: rgba(16, 16, 19, 0.94);
+            color: #EDEAE3;
+            border: 1px solid rgba(255, 138, 61, 0.35);
             backdrop-filter: blur(12px);
         }
         .leaflet-container {
-            background: #05080F;
+            background: #0A0A0C;
             font-family: 'Space Grotesk', system-ui, sans-serif;
         }
         html.dark #tactical-map.map-style-classic .leaflet-tile-pane {
@@ -57,17 +96,17 @@
         [x-cloak] { display: none !important; }
 
         .hud-grid-bg {
-            background-color: #F1F5F9;
+            background-color: #F7F5F1;
             background-image:
-                linear-gradient(to right, rgba(15, 23, 42, 0.05) 1px, transparent 1px),
-                linear-gradient(to bottom, rgba(15, 23, 42, 0.05) 1px, transparent 1px);
+                linear-gradient(to right, rgba(35, 35, 41, 0.05) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(35, 35, 41, 0.05) 1px, transparent 1px);
             background-size: 28px 28px;
         }
         html.dark .hud-grid-bg {
-            background-color: #05080F;
+            background-color: #0A0A0C;
             background-image:
-                linear-gradient(to right, rgba(0, 240, 255, 0.045) 1px, transparent 1px),
-                linear-gradient(to bottom, rgba(0, 240, 255, 0.045) 1px, transparent 1px);
+                linear-gradient(to right, rgba(255, 255, 255, 0.022) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(255, 255, 255, 0.022) 1px, transparent 1px);
             background-size: 28px 28px;
         }
 
@@ -77,22 +116,22 @@
             -webkit-backdrop-filter: blur(10px);
         }
         html.dark .hud-glass {
-            background: rgba(10, 17, 32, 0.92);
+            background: rgba(12, 12, 15, 0.92);
             backdrop-filter: blur(10px);
             -webkit-backdrop-filter: blur(10px);
-            box-shadow: inset 0 1px 0 rgba(0, 240, 255, 0.08), 0 8px 24px -10px rgba(0, 0, 0, 0.65);
+            box-shadow: inset 0 1px 0 rgba(255, 138, 61, 0.08), 0 8px 24px -10px rgba(0, 0, 0, 0.65);
         }
 
         .hud-card {
             background: rgba(255, 255, 255, 0.96);
         }
         html.dark .hud-card {
-            background: linear-gradient(165deg, rgba(13, 22, 40, 0.96) 0%, rgba(7, 12, 24, 0.96) 100%);
-            box-shadow: inset 0 1px 0 rgba(0, 240, 255, 0.08), 0 8px 22px -12px rgba(0, 0, 0, 0.7);
+            background: linear-gradient(165deg, rgba(16, 16, 19, 0.96) 0%, rgba(10, 10, 12, 0.96) 100%);
+            box-shadow: inset 0 1px 0 rgba(255, 138, 61, 0.08), 0 8px 22px -12px rgba(0, 0, 0, 0.7);
         }
 
         .hud-glow:hover {
-            box-shadow: 0 0 18px -6px rgba(0, 240, 255, 0.35);
+            box-shadow: 0 0 18px -6px rgba(255, 138, 61, 0.35);
         }
 
         .hud-bracket {
@@ -110,22 +149,22 @@
         .hud-bracket::before {
             top: -1px;
             left: -1px;
-            border-top: 2px solid #0284C7;
-            border-left: 2px solid #0284C7;
+            border-top: 2px solid #F2762A;
+            border-left: 2px solid #F2762A;
         }
         .hud-bracket::after {
             bottom: -1px;
             right: -1px;
-            border-bottom: 2px solid #0284C7;
-            border-right: 2px solid #0284C7;
+            border-bottom: 2px solid #F2762A;
+            border-right: 2px solid #F2762A;
         }
         html.dark .hud-bracket::before {
-            border-top-color: #00F0FF;
-            border-left-color: #00F0FF;
+            border-top-color: #FF8A3D;
+            border-left-color: #FF8A3D;
         }
         html.dark .hud-bracket::after {
-            border-bottom-color: #00F0FF;
-            border-right-color: #00F0FF;
+            border-bottom-color: #FF8A3D;
+            border-right-color: #FF8A3D;
         }
 
         @keyframes tvStatic {
@@ -137,13 +176,13 @@
         }
         .tv-static {
             background-image: radial-gradient(rgba(255,255,255,0.16) 1px, transparent 0),
-                              radial-gradient(rgba(0,240,255,0.12) 1px, transparent 0);
+                              radial-gradient(rgba(255,138,61,0.12) 1px, transparent 0);
             background-size: 6px 6px, 10px 10px;
             animation: tvStatic 0.35s steps(4) infinite;
         }
     </style>
 </head>
-<body class="hud-grid-bg min-h-screen font-sans text-slate-900 dark:text-slate-100 antialiased selection:bg-cyan-500/30">
+<body class="hud-grid-bg min-h-screen font-sans text-slate-900 dark:text-slate-100 antialiased selection:bg-orange-500/30">
     @yield('content')
 </body>
 </html>
