@@ -802,7 +802,7 @@
                             @click.prevent="showSelectedInCurrentView()"
                             class="shrink-0 px-2.5 py-1 rounded-full font-mono text-[11px] border transition-all cursor-pointer"
                             :class="filters.category === 'Pilihan'
-                                ? 'bg-emerald-500 border-orange-400 text-slate-950 font-bold shadow'
+                                ? 'bg-orange-500 border-orange-400 text-slate-950 font-bold shadow'
                                 : 'border-emerald-500/50 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20'">
                         <span x-text="'CCTV Pilihan (' + selectedCameras.length + ')'"></span>
                     </button>
@@ -1070,7 +1070,7 @@
                                 </button>
                             </div>
                             <a href="{{ route('api.incidents.export') }}"
-                               class="block w-full text-center px-3 py-2 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-700 dark:text-emerald-300 font-semibold transition-colors">
+                               class="block w-full text-center px-3 py-2 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-700 dark:text-amber-300 font-semibold transition-colors">
                                 Export Laporan Insiden (CSV)
                             </a>
                             <button type="button" @click.prevent="togglePatrol()"
@@ -1216,7 +1216,7 @@
                                                 @click.prevent="toggleSelectCamera(cam)"
                                                 class="flex-1 py-1.5 px-2.5 rounded-lg border font-bold transition-all cursor-pointer"
                                                 :class="isCameraSelected(cam.id)
-                                                    ? 'bg-emerald-500 hover:bg-emerald-400 text-slate-950 border-emerald-400'
+                                                    ? 'bg-orange-500 hover:bg-orange-400 text-slate-950 border-orange-400'
                                                     : 'bg-slate-100 dark:bg-slate-950 hover:border-orange-400 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700'">
                                             <span x-text="isCameraSelected(cam.id) ? '✓ Terpilih' : '+ Pilih'"></span>
                                         </button>
@@ -2209,7 +2209,7 @@
                             class="px-3.5 py-1.5 rounded-lg border font-bold transition-colors cursor-pointer"
                             :class="selectorPreviewCam && isCameraSelected(selectorPreviewCam.id)
                                 ? 'bg-orange-500 text-slate-950 border-orange-400'
-                                : 'bg-emerald-600/20 border-emerald-500/50 text-emerald-500 dark:text-emerald-300 hover:bg-emerald-500 hover:text-slate-950'">
+                                : 'bg-emerald-600/20 border-emerald-500/50 text-emerald-500 dark:text-emerald-300 hover:bg-orange-500 hover:text-slate-950'">
                         <span x-text="selectorPreviewCam && isCameraSelected(selectorPreviewCam.id) ? '✓ Sudah di Command Center' : '+ Pilih ke Command Center'"></span>
                     </button>
                 </div>
@@ -3772,7 +3772,7 @@ function commandCenter(config) {
                           '</svg></div>',
                 });
                 const icons = {
-                    online: makeCctvIcon('#00F0FF', 'rgba(0,240,255,0.55)'),
+                    online: makeCctvIcon('#10B981', 'rgba(16,185,129,0.55)'),
                     pinned: makeCctvIcon('#F59E0B', 'rgba(245,158,11,0.6)'),
                     offline: makeCctvIcon('#EF4444', 'rgba(239,68,68,0.55)'),
                 };
@@ -3787,12 +3787,12 @@ function commandCenter(config) {
                     marker.bindTooltip(safeName, { direction: 'top', offset: [0, -14] });
                     marker.bindPopup(
                         '<div style="min-width:205px">' +
-                        '<div style="font-family:monospace;font-size:11px;color:#00F0FF">' + p.camera_code + ' • ' + p.status + '</div>' +
+                        '<div style="font-family:monospace;font-size:11px;color:#FF8A3D">' + p.camera_code + ' • ' + p.status + '</div>' +
                         '<div style="font-weight:700;font-size:13px;margin:3px 0">' + safeName + '</div>' +
                         '<div style="font-size:11px;opacity:0.8;margin-bottom:8px">' + safeLoc + '</div>' +
                         '<div style="display:flex;gap:6px">' +
                         '<button type="button" onclick="window.__cctvOpenSpotlight(' + p.id + ')" ' +
-                        'style="flex:1;padding:6px 8px;border-radius:6px;background:#00F0FF;color:#05080F;font-weight:700;font-size:11px;border:none;cursor:pointer;">' +
+                        'style="flex:1;padding:6px 8px;border-radius:6px;background:#FF8A3D;color:#05080F;font-weight:700;font-size:11px;border:none;cursor:pointer;">' +
                         'LIVE FEED</button>' +
                         '<button type="button" onclick="window.__cctvToggleSelect(' + p.id + ')" ' +
                         'style="flex:1;padding:6px 8px;border-radius:6px;background:#10B981;color:#05080F;font-weight:700;font-size:11px;border:none;cursor:pointer;">' +
@@ -4380,7 +4380,7 @@ function captureMediaSnapshot(media, cam) {
         ctx.drawImage(media, 0, 0, width, height);
         ctx.fillStyle = 'rgba(5, 8, 15, 0.78)';
         ctx.fillRect(0, height - 42, width, 42);
-        ctx.fillStyle = '#00F0FF';
+        ctx.fillStyle = '#FF8A3D';
         ctx.font = 'bold 16px monospace';
         const stamp = new Date().toLocaleString('id-ID') + ' WIB';
         ctx.fillText(cam.camera_code + ' // ' + cam.name + ' // ' + stamp, 16, height - 16);
