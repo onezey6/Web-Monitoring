@@ -3718,8 +3718,9 @@ function commandCenter(config) {
                     opts: { subdomains: ['0', '1', '2', '3'], attribution: '&copy; Google Satellite Hybrid', maxZoom: 20 },
                 },
                 dark: {
-                    url: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
-                    opts: { subdomains: 'abcd', attribution: '&copy; OpenStreetMap &copy; CARTO', maxZoom: 20 },
+                    url: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',
+                    urlLabels: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}',
+                    opts: { attribution: 'Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ', maxZoom: 20, maxNativeZoom: 16 },
                 },
                 classic: {
                     url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
@@ -3728,7 +3729,16 @@ function commandCenter(config) {
             };
 
             const selected = configs[this.mapStyle] || configs.google;
-            this.leafletTile = L.tileLayer(selected.url, selected.opts);
+            const baseLayer = L.tileLayer(selected.url, selected.opts);
+            if (selected.urlLabels) {
+                const labelsLayer = L.tileLayer(selected.urlLabels, {
+                    maxZoom: selected.opts.maxZoom,
+                    maxNativeZoom: selected.opts.maxNativeZoom,
+                });
+                this.leafletTile = L.layerGroup([baseLayer, labelsLayer]);
+            } else {
+                this.leafletTile = baseLayer;
+            }
             this.leafletTile.addTo(this.leafletMap);
         },
 
