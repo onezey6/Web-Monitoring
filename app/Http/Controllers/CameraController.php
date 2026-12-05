@@ -622,11 +622,18 @@ class CameraController extends Controller
                     ->orWhere('name', 'like', '%Monas%')
                     ->orWhere('location', 'like', '%Monas%');
             });
-        } elseif ($category === 'Thamrin') {
+        } elseif ($category === 'Sekitar Bundaran HI' || $category === 'Thamrin') {
             $query->where(function ($sub): void {
-                $sub->where('region', 'Thamrin')
-                    ->orWhere('name', 'like', '%Thamrin%')
-                    ->orWhere('location', 'like', '%Thamrin%');
+                $sub->whereIn('region', ['Thamrin', 'Sekitar Bundaran HI'])
+                    ->orWhere(function ($jakarta): void {
+                        $jakarta->where('region', 'DKI Jakarta')
+                            ->where(function ($keyword): void {
+                                $keyword->where('name', 'like', '%Thamrin%')
+                                    ->orWhere('location', 'like', '%Thamrin%')
+                                    ->orWhere('name', 'like', '%Bundaran HI%')
+                                    ->orWhere('location', 'like', '%Bundaran HI%');
+                            });
+                    });
             });
         } elseif ($category === 'Sekitar DPR MPR') {
             $query->where(function ($sub): void {

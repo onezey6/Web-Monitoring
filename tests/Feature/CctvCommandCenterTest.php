@@ -496,7 +496,7 @@ class CctvCommandCenterTest extends TestCase
         @unlink(base_path($tmpPath));
     }
 
-    public function test_thamrin_quick_sector_filter_matches_name_or_location(): void
+    public function test_bundaran_hi_quick_sector_only_matches_jakarta_cameras(): void
     {
         $admin = User::factory()->create();
 
@@ -516,6 +516,21 @@ class CctvCommandCenterTest extends TestCase
         ]);
 
         Camera::create([
+            'camera_code' => 'CAM-202611-7790',
+            'fingerprint' => hash('sha256', 'thamrin-medan'),
+            'name' => 'MH THAMRIN MEDAN',
+            'normalized_name' => 'mh thamrin medan',
+            'category' => 'Publik',
+            'region' => 'Kota Medan',
+            'source_portal' => 'manual',
+            'stream_type' => 'HLS',
+            'stream_url' => 'https://example.com/medan.m3u8',
+            'backup_urls' => [],
+            'location' => 'Jl. MH Thamrin, Medan',
+            'status' => 'Online',
+        ]);
+
+        Camera::create([
             'camera_code' => 'CAM-202611-7789',
             'fingerprint' => hash('sha256', 'bandung-1'),
             'name' => 'CCTV Braga 01',
@@ -530,11 +545,13 @@ class CctvCommandCenterTest extends TestCase
             'status' => 'Online',
         ]);
 
-        $this->actingAs($admin)
-            ->getJson('/api/cameras?category=Thamrin')
-            ->assertOk()
-            ->assertJsonCount(1, 'data')
-            ->assertJsonPath('data.0.camera_code', 'CAM-202611-7788');
+        foreach (['Sekitar Bundaran HI', 'Thamrin'] as $category) {
+            $this->actingAs($admin)
+                ->getJson('/api/cameras?category='.urlencode($category))
+                ->assertOk()
+                ->assertJsonCount(1, 'data')
+                ->assertJsonPath('data.0.camera_code', 'CAM-202611-7788');
+        }
     }
 
     public function test_dashboard_renders_broadcast_director_deck_by_default(): void

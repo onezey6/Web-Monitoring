@@ -12,7 +12,7 @@ class CheckCameraHealthCommand extends Command
     protected $signature = 'cctv:check-health
         {--limit=50 : Maksimum kamera yang dicek per eksekusi}
         {--portal= : Filter portal sumber tertentu}
-        {--priority : Cek seluruh sektor prioritas (Monas, DPR MPR, Thamrin, & Favorit)}';
+        {--priority : Cek seluruh sektor prioritas (Monas, DPR MPR, Bundaran HI, & Favorit)}';
 
     protected $description = 'Cek status Online/Offline stream CCTV secara paralel dan perbarui database.';
 
@@ -21,11 +21,13 @@ class CheckCameraHealthCommand extends Command
         if ($this->option('priority')) {
             $priorityCameras = Camera::query()
                 ->where('is_pinned', true)
-                ->orWhereIn('region', ['Sekitar Monas', 'Sekitar DPR MPR', 'Thamrin'])
+                ->orWhereIn('region', ['Sekitar Monas', 'Sekitar DPR MPR', 'Thamrin', 'Sekitar Bundaran HI'])
                 ->orWhere('name', 'like', '%Monas%')
                 ->orWhere('location', 'like', '%Monas%')
                 ->orWhere('name', 'like', '%Thamrin%')
                 ->orWhere('location', 'like', '%Thamrin%')
+                ->orWhere('name', 'like', '%Bundaran HI%')
+                ->orWhere('location', 'like', '%Bundaran HI%')
                 ->orWhere('name', 'like', '%DPR%')
                 ->orWhere('location', 'like', '%DPR%')
                 ->orderBy('last_checked_at')
