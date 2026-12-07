@@ -114,6 +114,11 @@ class CameraController extends Controller
         } else {
             $query = $this->buildFilteredQuery($request)->withCount('incidents');
 
+            if ($request->string('category')->toString() === 'Sekitar DPR MPR') {
+                // Kamera Jakarta tampil lebih dulu; kamera DPR/MPR dari luar Jakarta diletakkan paling belakang.
+                $query->orderByRaw("CASE WHEN region IN ('Sekitar DPR MPR', 'DKI Jakarta') THEN 0 ELSE 1 END");
+            }
+
             $paginator = $query
                 ->orderByRaw("CASE WHEN status = 'Online' THEN 0 ELSE 1 END")
                 ->orderByDesc('is_pinned')

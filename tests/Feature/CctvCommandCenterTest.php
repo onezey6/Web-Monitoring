@@ -554,6 +554,69 @@ class CctvCommandCenterTest extends TestCase
         }
     }
 
+    public function test_dpr_mpr_sector_shows_jakarta_cameras_before_other_regions(): void
+    {
+        $admin = User::factory()->create();
+
+        $jakartaSector = Camera::create([
+            'camera_code' => 'CAM-DPR-001',
+            'fingerprint' => hash('sha256', 'dpr-jakarta-sector'),
+            'name' => 'DPR MPR Senayan',
+            'normalized_name' => 'dpr mpr senayan',
+            'category' => 'Publik',
+            'region' => 'Sekitar DPR MPR',
+            'source_portal' => 'manual',
+            'stream_type' => 'HLS',
+            'stream_url' => 'https://example.com/dpr-jakarta.m3u8',
+            'backup_urls' => [],
+            'location' => 'Senayan, Jakarta Pusat',
+            'status' => 'Online',
+        ]);
+
+        $jakartaRegion = Camera::create([
+            'camera_code' => 'CAM-DPR-002',
+            'fingerprint' => hash('sha256', 'dpr-dki'),
+            'name' => 'DPRD DKI Jakarta',
+            'normalized_name' => 'dprd dki jakarta',
+            'category' => 'Publik',
+            'region' => 'DKI Jakarta',
+            'source_portal' => 'manual',
+            'stream_type' => 'HLS',
+            'stream_url' => 'https://example.com/dpr-dki.m3u8',
+            'backup_urls' => [],
+            'location' => 'Jl. Kebon Sirih, Jakarta Pusat',
+            'status' => 'Online',
+        ]);
+
+        $bandung = Camera::create([
+            'camera_code' => 'CAM-DPR-003',
+            'fingerprint' => hash('sha256', 'dpr-bandung'),
+            'name' => 'DPRD Kota Bandung',
+            'normalized_name' => 'dprd kota bandung',
+            'category' => 'Publik',
+            'region' => 'Kota Bandung',
+            'source_portal' => 'manual',
+            'stream_type' => 'HLS',
+            'stream_url' => 'https://example.com/dpr-bandung.m3u8',
+            'backup_urls' => [],
+            'location' => 'Jl. Sukabumi, Bandung',
+            'status' => 'Online',
+        ]);
+
+        $response = $this->actingAs($admin)
+            ->getJson('/api/cameras?category='.urlencode('Sekitar DPR MPR'))
+            ->assertOk()
+            ->assertJsonCount(3, 'data')
+            ->assertJsonPath('data.2.camera_code', $bandung->camera_code)
+            ->assertJsonPath('data.2.region', 'Kota Bandung');
+
+        $topTwo = array_slice(array_column($response->json('data'), 'camera_code'), 0, 2);
+        $this->assertEqualsCanonicalizing(
+            [$jakartaSector->camera_code, $jakartaRegion->camera_code],
+            $topTwo
+        );
+    }
+
     public function test_dashboard_renders_broadcast_director_deck_by_default(): void
     {
         $admin = User::factory()->create();
