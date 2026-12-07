@@ -66,7 +66,7 @@
     <div x-show="commandMode && !kioskMode" x-cloak
          class="shrink-0 mx-2 mt-2 grid grid-cols-2 lg:grid-cols-4 gap-2 z-40">
         {{-- Gauge 1: Total Jaringan & Active Wall --}}
-        <div class="rounded-xl hud-glass border border-cyan-400/35 px-3 py-2 shadow-[0_0_20px_rgba(6,182,212,0.14)]">
+        <div class="rounded-xl hud-glass border border-cyan-400/35 px-3 py-2 shadow-[0_0_20px_rgba(34,197,94,0.14)]">
             <div class="flex items-center justify-between gap-2 text-[10px] font-mono">
                 <span class="inline-flex items-center gap-1.5 font-bold text-cyan-300 tracking-wider">
                     <span class="relative flex h-2 w-2">
@@ -569,7 +569,7 @@
 
         {{-- MAIN COMMAND WORKSPACE --}}
         <main class="flex-1 min-w-0 mx-auto transition-all"
-              :class="commandMode ? 'w-full max-w-none flex-1 min-h-0 flex flex-col p-2 gap-2 overflow-hidden bg-[radial-gradient(ellipse_at_top,_rgba(6,182,212,0.09),_transparent_65%)]' : 'w-full max-w-[1800px] px-3 sm:px-5 py-4 space-y-4'">
+              :class="commandMode ? 'w-full max-w-none flex-1 min-h-0 flex flex-col p-2 gap-2 overflow-hidden bg-[radial-gradient(ellipse_at_top,_rgba(34,197,94,0.09),_transparent_65%)]' : 'w-full max-w-[1800px] px-3 sm:px-5 py-4 space-y-4'">
 
             {{-- COMPACT 1-ROW TELEMETRY KPI STRIP --}}
             <section x-show="!commandMode && viewMode !== 'director'"
@@ -626,24 +626,24 @@
                         </div>
 
                         {{-- Director vs Grid vs Focus vs Radar Map vs Quick Select Mode Toggle --}}
-                        <div class="inline-flex flex-wrap rounded-lg border border-amber-500/40 overflow-hidden">
+                        <div class="inline-flex flex-wrap rounded-lg border border-cyan-500/40 overflow-hidden">
                             <button type="button" @click.prevent="switchMode('director')"
                                     class="px-2.5 py-1.5 text-xs font-mono transition-colors"
-                                    :class="viewMode === 'director' ? 'bg-amber-500 text-slate-950 font-bold' : 'text-slate-600 dark:text-slate-300 hover:bg-amber-500/10'">
+                                    :class="viewMode === 'director' ? 'bg-cyan-500 text-slate-950 font-bold' : 'text-slate-600 dark:text-slate-300 hover:bg-cyan-500/10'">
                                 DIRECTOR
                             </button>
                             <button type="button" @click.prevent="switchMode('grid')"
-                                    class="px-2.5 py-1.5 text-xs font-mono transition-colors border-l border-amber-500/25"
+                                    class="px-2.5 py-1.5 text-xs font-mono transition-colors border-l border-cyan-500/25"
                                     :class="viewMode === 'grid' ? 'bg-cyan-600 text-white dark:bg-cyan-500 dark:text-slate-950 font-bold' : 'text-slate-500 dark:text-slate-300'">
                                 GRID
                             </button>
                             <button type="button" @click.prevent="switchMode('map')"
-                                    class="px-2.5 py-1.5 text-xs font-mono transition-colors border-l border-amber-500/25"
+                                    class="px-2.5 py-1.5 text-xs font-mono transition-colors border-l border-cyan-500/25"
                                     :class="viewMode === 'map' ? 'bg-cyan-600 text-white dark:bg-cyan-500 dark:text-slate-950 font-bold' : 'text-slate-500 dark:text-slate-300'">
                                 PETA RADAR
                             </button>
                             <button type="button" @click.prevent="switchMode('selector')"
-                                    class="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-mono transition-colors border-l border-amber-500/25"
+                                    class="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-mono transition-colors border-l border-cyan-500/25"
                                     :class="viewMode === 'selector' ? 'bg-emerald-600 text-white dark:bg-emerald-500 dark:text-slate-950 font-bold' : 'text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/10'">
                                 <span>PILIH CCTV</span>
                                 <span x-show="selectedCameras.length > 0" x-cloak
@@ -1015,27 +1015,27 @@
                                 <div class="grid grid-cols-2 gap-1.5 font-mono text-[11px]">
                                     <button type="button" @click.prevent="quickSector('Sekitar Monas')"
                                             class="px-2.5 py-1.5 rounded-lg border text-left transition-all cursor-pointer truncate"
-                                            :class="filters.category === 'Sekitar Monas' ? 'bg-amber-500 text-slate-950 border-amber-400 font-bold' : 'bg-slate-100 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-amber-500/60'">
+                                            :class="filters.category === 'Sekitar Monas' ? 'bg-cyan-500 text-slate-950 border-cyan-400 font-bold' : 'bg-slate-100 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-cyan-500/60'">
                                         Sekitar Monas
                                     </button>
                                     <button type="button" @click.prevent="quickSector('Sekitar DPR MPR')"
                                             class="px-2.5 py-1.5 rounded-lg border text-left transition-all cursor-pointer truncate"
-                                            :class="filters.category === 'Sekitar DPR MPR' ? 'bg-amber-500 text-slate-950 border-amber-400 font-bold' : 'bg-slate-100 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-amber-500/60'">
+                                            :class="filters.category === 'Sekitar DPR MPR' ? 'bg-cyan-500 text-slate-950 border-cyan-400 font-bold' : 'bg-slate-100 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-cyan-500/60'">
                                         Sekitar DPR MPR
                                     </button>
                                     <button type="button" @click.prevent="quickSector('Sekitar Bundaran HI')"
                                             class="px-2.5 py-1.5 rounded-lg border text-left transition-all cursor-pointer truncate"
-                                            :class="filters.category === 'Sekitar Bundaran HI' ? 'bg-amber-500 text-slate-950 border-amber-400 font-bold' : 'bg-slate-100 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-amber-500/60'">
+                                            :class="filters.category === 'Sekitar Bundaran HI' ? 'bg-cyan-500 text-slate-950 border-cyan-400 font-bold' : 'bg-slate-100 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-cyan-500/60'">
                                         Sekitar Bundaran HI
                                     </button>
                                     <button type="button" @click.prevent="quickSector('DKI Jakarta')"
                                             class="px-2.5 py-1.5 rounded-lg border text-left transition-all cursor-pointer truncate"
-                                            :class="filters.region === 'DKI Jakarta' && filters.category === 'Semua' ? 'bg-amber-500 text-slate-950 border-amber-400 font-bold' : 'bg-slate-100 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-amber-500/60'">
+                                            :class="filters.region === 'DKI Jakarta' && filters.category === 'Semua' ? 'bg-cyan-500 text-slate-950 border-cyan-400 font-bold' : 'bg-slate-100 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-cyan-500/60'">
                                         DKI Jakarta
                                     </button>
                                     <button type="button" @click.prevent="quickSector('Kota Bandung')"
                                             class="px-2.5 py-1.5 rounded-lg border text-left transition-all cursor-pointer truncate"
-                                            :class="filters.region === 'Kota Bandung' && filters.category === 'Semua' ? 'bg-amber-500 text-slate-950 border-amber-400 font-bold' : 'bg-slate-100 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-amber-500/60'">
+                                            :class="filters.region === 'Kota Bandung' && filters.category === 'Semua' ? 'bg-cyan-500 text-slate-950 border-cyan-400 font-bold' : 'bg-slate-100 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-cyan-500/60'">
                                         Kota Bandung
                                     </button>
                                     <button type="button" @click.prevent="setCategory('Pilihan')"
@@ -1045,12 +1045,12 @@
                                     </button>
                                     <button type="button" @click.prevent="setCategory('Favorit')"
                                             class="px-2.5 py-1.5 rounded-lg border text-left transition-all cursor-pointer truncate"
-                                            :class="filters.category === 'Favorit' ? 'bg-amber-500 text-slate-950 border-amber-400 font-bold' : 'bg-slate-100 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-amber-500/60'">
+                                            :class="filters.category === 'Favorit' ? 'bg-cyan-500 text-slate-950 border-cyan-400 font-bold' : 'bg-slate-100 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-cyan-500/60'">
                                         Favorit (<span x-text="kpi.pinned"></span>)
                                     </button>
                                     <button type="button" @click.prevent="quickSector('ALL')"
                                             class="px-2.5 py-1.5 rounded-lg border text-left transition-all cursor-pointer truncate"
-                                            :class="filters.category === 'Semua' && filters.region === 'ALL' ? 'bg-amber-500 text-slate-950 border-amber-400 font-bold' : 'bg-slate-100 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-amber-500/60'">
+                                            :class="filters.category === 'Semua' && filters.region === 'ALL' ? 'bg-cyan-500 text-slate-950 border-cyan-400 font-bold' : 'bg-slate-100 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-cyan-500/60'">
                                         Semua Kamera
                                     </button>
                                 </div>
@@ -1108,7 +1108,7 @@
                                      ? 'bg-amber-500/15 border-2 border-amber-400 shadow-[0_0_15px_rgba(245,158,11,0.2)]'
                                      : (isCameraSelected(cam.id)
                                          ? 'bg-emerald-500/10 border-emerald-500/60 hover:border-emerald-400'
-                                         : 'bg-slate-100/90 dark:bg-slate-900/80 border-slate-200 dark:border-slate-800 hover:border-amber-500/60')">
+                                         : 'bg-slate-100/90 dark:bg-slate-900/80 border-slate-200 dark:border-slate-800 hover:border-cyan-500/60')">
                                 <div class="flex items-center justify-between gap-1 font-mono text-[10px]">
                                     <span class="font-bold"
                                           :class="directorCam && directorCam.id === cam.id ? 'text-amber-500 dark:text-amber-400' : (cam.status === 'Offline' ? 'text-rose-500' : 'text-emerald-600 dark:text-emerald-400')"
@@ -1661,7 +1661,7 @@
                                 :class="!commandSelectionOnly && ((sec === 'ALL' && filters.category === 'Semua' && filters.region === 'ALL')
                                     || ((sec === 'Sekitar Monas' || sec === 'Sekitar DPR MPR' || sec === 'Sekitar Bundaran HI') && filters.category === sec)
                                     || (filters.region === sec))
-                                    ? 'bg-cyan-500 text-slate-950 font-bold border-cyan-400 shadow-[0_0_12px_rgba(6,182,212,0.45)]'
+                                    ? 'bg-cyan-500 text-slate-950 font-bold border-cyan-400 shadow-[0_0_12px_rgba(34,197,94,0.45)]'
                                     : 'bg-slate-900/80 border-slate-700 text-slate-300 hover:border-cyan-400/60 hover:text-cyan-200'"
                                 x-text="sec === 'ALL' ? 'Semua' : sec"></button>
                     </template>
@@ -3782,7 +3782,7 @@ function commandCenter(config) {
                           '</svg></div>',
                 });
                 const icons = {
-                    online: makeCctvIcon('#00F0FF', 'rgba(0,240,255,0.55)'),
+                    online: makeCctvIcon('#4ADE80', 'rgba(74,222,128,0.55)'),
                     pinned: makeCctvIcon('#F59E0B', 'rgba(245,158,11,0.6)'),
                     offline: makeCctvIcon('#EF4444', 'rgba(239,68,68,0.55)'),
                 };
@@ -3797,12 +3797,12 @@ function commandCenter(config) {
                     marker.bindTooltip(safeName, { direction: 'top', offset: [0, -14] });
                     marker.bindPopup(
                         '<div style="min-width:205px">' +
-                        '<div style="font-family:monospace;font-size:11px;color:#00F0FF">' + p.camera_code + ' • ' + p.status + '</div>' +
+                        '<div style="font-family:monospace;font-size:11px;color:#4ADE80">' + p.camera_code + ' • ' + p.status + '</div>' +
                         '<div style="font-weight:700;font-size:13px;margin:3px 0">' + safeName + '</div>' +
                         '<div style="font-size:11px;opacity:0.8;margin-bottom:8px">' + safeLoc + '</div>' +
                         '<div style="display:flex;gap:6px">' +
                         '<button type="button" onclick="window.__cctvOpenSpotlight(' + p.id + ')" ' +
-                        'style="flex:1;padding:6px 8px;border-radius:6px;background:#00F0FF;color:#05080F;font-weight:700;font-size:11px;border:none;cursor:pointer;">' +
+                        'style="flex:1;padding:6px 8px;border-radius:6px;background:#4ADE80;color:#05080F;font-weight:700;font-size:11px;border:none;cursor:pointer;">' +
                         'LIVE FEED</button>' +
                         '<button type="button" onclick="window.__cctvToggleSelect(' + p.id + ')" ' +
                         'style="flex:1;padding:6px 8px;border-radius:6px;background:#10B981;color:#05080F;font-weight:700;font-size:11px;border:none;cursor:pointer;">' +
@@ -4390,7 +4390,7 @@ function captureMediaSnapshot(media, cam) {
         ctx.drawImage(media, 0, 0, width, height);
         ctx.fillStyle = 'rgba(5, 8, 15, 0.78)';
         ctx.fillRect(0, height - 42, width, 42);
-        ctx.fillStyle = '#00F0FF';
+        ctx.fillStyle = '#4ADE80';
         ctx.font = 'bold 16px monospace';
         const stamp = new Date().toLocaleString('id-ID') + ' WIB';
         ctx.fillText(cam.camera_code + ' // ' + cam.name + ' // ' + stamp, 16, height - 16);
