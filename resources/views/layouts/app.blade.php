@@ -142,6 +142,71 @@
             animation: tvStatic 0.35s steps(4) infinite;
         }
     </style>
+
+    @if (request()->query('theme') === 'phosphor')
+    <style id="phosphor-preview">
+        /* force dark surface regardless of theme toggle */
+        body, .hud-grid-bg { background-color: #040705 !important; color: #C9F7D8 !important; }
+        .hud-glass { background: rgba(6, 13, 9, .93) !important; }
+        .hud-card { background: linear-gradient(165deg, rgba(8, 18, 12, .97), rgba(4, 10, 7, .97)) !important; }
+        [class*="bg-white"], [class*="bg-slate-50"], [class*="bg-slate-100"] { background-color: #07150D !important; }
+        [class*="text-slate-900"], [class*="text-slate-800"], [class*="text-slate-700"] { color: #C9F7D8 !important; }
+        [class*="text-slate-600"] { color: #6FA37F !important; }
+        [class*="border-slate-200"], [class*="border-slate-300"] { border-color: #14351F !important; }
+
+        html.dark body { background-color: #040705 !important; }
+        html.dark .hud-grid-bg {
+            background-color: #040705 !important;
+            background-image:
+                linear-gradient(to right, rgba(74, 222, 128, .05) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(74, 222, 128, .05) 1px, transparent 1px) !important;
+        }
+        html.dark .hud-glass {
+            background: rgba(6, 13, 9, .93) !important;
+            box-shadow: inset 0 1px 0 rgba(74, 222, 128, .10), 0 8px 24px -10px rgba(0, 0, 0, .7) !important;
+        }
+        html.dark .hud-card {
+            background: linear-gradient(165deg, rgba(8, 18, 12, .97), rgba(4, 10, 7, .97)) !important;
+        }
+        html.dark .hud-bracket::before { border-top-color: #4ADE80 !important; border-left-color: #4ADE80 !important; }
+        html.dark .hud-bracket::after { border-bottom-color: #4ADE80 !important; border-right-color: #4ADE80 !important; }
+
+        [class*="text-cyan-"] { color: #4ADE80 !important; }
+        [class*="text-slate-100"], [class*="text-slate-200"], [class*="text-slate-300"] { color: #C9F7D8 !important; }
+        [class*="text-slate-400"] { color: #6FA37F !important; }
+        [class*="text-slate-500"] { color: #54805F !important; }
+
+        [class*="border-cyan-"] { border-color: rgba(74, 222, 128, .35) !important; }
+        [class*="border-slate-800"], [class*="border-slate-700"] { border-color: #14351F !important; }
+
+        [class~="bg-cyan-500"], [class~="bg-cyan-600"], [class~="bg-cyan-400"] { background-color: #22C55E !important; color: #04140A !important; }
+        [class*="bg-cyan-500/1"], [class*="bg-cyan-500/2"], [class*="bg-cyan-500/0"] { background-color: rgba(74, 222, 128, .14) !important; }
+        [class*="bg-cyan-400/1"], [class*="bg-cyan-400/2"] { background-color: rgba(74, 222, 128, .10) !important; }
+
+        html.dark [class*="dark:bg-slate-950"] { background-color: #04100A !important; }
+        html.dark [class*="dark:bg-slate-900"] { background-color: #07150D !important; }
+        html.dark [class*="dark:bg-slate-800"] { background-color: #0B1F14 !important; }
+        html.dark [class*="dark:bg-[#050B18]"] { background-color: #04100A !important; }
+
+        [class*="from-cyan-"] { --tw-gradient-from: #4ADE80 !important; }
+        [class*="to-cyan-"] { --tw-gradient-to: #22C55E !important; }
+
+        [class~="bg-amber-500"] { background-color: #4ADE80 !important; color: #04140A !important; }
+
+        /* login page specifics */
+        [stroke="#22D3EE"] { stroke: #4ADE80 !important; }
+        [stroke="#67E8F9"] { stroke: #9BF6B0 !important; }
+        [stroke="#34D399"] { stroke: #22C55E !important; }
+        [fill="#071122"] { fill: #04120A !important; }
+        [stop-color="#22D3EE"] { stop-color: #4ADE80 !important; }
+        [stop-color="#67E8F9"] { stop-color: #9BF6B0 !important; }
+        [stop-color="#34D399"] { stop-color: #86EFAC !important; }
+        [stop-color="#0E7490"] { stop-color: #166534 !important; }
+        [stop-color="#083344"] { stop-color: #052E16 !important; }
+        [stop-color="#020617"] { stop-color: #03130A !important; }
+        canvas { filter: hue-rotate(-46deg) saturate(.85); }
+    </style>
+    @endif
 </head>
 <body class="hud-grid-bg min-h-screen font-sans text-slate-900 dark:text-slate-100 antialiased selection:bg-cyan-500/30">
     @yield('content')
