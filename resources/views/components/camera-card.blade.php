@@ -13,7 +13,7 @@
                     ? 'border-rose-500/75 shadow-[0_12px_28px_rgba(0,0,0,0.65),0_0_18px_rgba(244,63,94,0.25)]'
                     : (streamState === 'reconnecting'
                         ? 'border-amber-400/75 shadow-[0_12px_28px_rgba(0,0,0,0.65),0_0_18px_rgba(245,158,11,0.22)]'
-                        : 'border-cyan-400/40 hover:border-cyan-300 shadow-[0_12px_28px_rgba(0,0,0,0.65),0_0_20px_rgba(34,197,94,0.16)]'))
+                        : 'border-cyan-400/40 hover:border-cyan-300 shadow-[0_12px_28px_rgba(0,0,0,0.65),0_0_20px_rgba(194,65,12,0.16)]'))
                 : (cam.is_pinned ? 'border-amber-400/60 dark:border-amber-400/50' : 'border-slate-300/80 dark:border-cyan-500/30 hover:border-cyan-400')
         ]"
         x-on:destroy="destroy()">
@@ -91,7 +91,7 @@
             </div>
 
             {{-- HLS / HTML5 Video Player --}}
-            <template x-if="(activeType === 'HLS' || activeType === 'RTSP_BRIDGE' || activeType === 'MP4') && !ecoPaused">
+            <template x-if="(activeType === 'HLS' || activeType === 'RTSP_BRIDGE' || activeType === 'MP4') && !ecoPaused && !pageHidden">
                 <video x-ref="videoEl"
                        crossorigin="anonymous"
                        class="w-full h-full object-cover"
@@ -106,7 +106,7 @@
             </template>
 
             {{-- MJPEG / Snapshot Auto-Refresh Viewer --}}
-            <template x-if="activeType === 'MJPEG' && !ecoPaused">
+            <template x-if="activeType === 'MJPEG' && !ecoPaused && !pageHidden">
                 <img x-ref="imgEl"
                      :src="mjpegSrc"
                      crossorigin="anonymous"
@@ -117,7 +117,7 @@
             </template>
 
             {{-- Clean Iframe Embed / WebRTC Player --}}
-            <template x-if="(activeType === 'Embed' || activeType === 'WebRTC' || activeType === 'Custom') && !ecoPaused">
+            <template x-if="(activeType === 'Embed' || activeType === 'WebRTC' || activeType === 'Custom') && !ecoPaused && !pageHidden">
                 <iframe :src="iframePlaybackUrl"
                         @load="markLive()"
                         class="w-full h-full border-0"
