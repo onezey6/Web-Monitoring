@@ -6,7 +6,6 @@
         class="hud-card hud-bracket hud-glow border overflow-hidden flex flex-col transition-all duration-200 group/card"
         :class="[
             commandMode ? 'h-full min-h-0 rounded-2xl ring-1 ring-inset ring-white/10' : 'rounded-xl shadow-lg',
-            (commandMode && (cameras.length === 5 || cameras.length === 8 || cameras.length === 11) && camIdx === 0) ? 'lg:col-span-2' : '',
             (!commandMode && gridMode === '1+5' && camIdx === 0) ? 'md:col-span-2 md:row-span-2' : '',
             commandMode
                 ? (streamState === 'error'

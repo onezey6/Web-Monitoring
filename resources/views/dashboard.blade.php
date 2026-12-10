@@ -47,6 +47,21 @@
         </div>
         <div class="flex items-center gap-3 font-mono">
             <span class="text-sm sm:text-base font-extrabold text-white tracking-wider" x-text="liveClock"></span>
+            <label class="inline-flex items-center gap-1 rounded border border-slate-700 bg-slate-900/80 px-1.5 py-1 text-[10px] text-slate-400" title="Jumlah kamera yang ditampilkan di TV Wall">
+                <span>TAMPIL</span>
+                <select x-model.number="kioskCameraCount" @change="setKioskCameraCount($event.target.value)"
+                        class="bg-transparent text-cyan-200 outline-none cursor-pointer">
+                    <option value="1">1</option>
+                    <option value="2">2</option>
+                    <option value="3">3</option>
+                    <option value="4">4</option>
+                    <option value="6">6</option>
+                    <option value="8">8</option>
+                    <option value="9">9</option>
+                    <option value="12">12</option>
+                    <option value="16">16</option>
+                </select>
+            </label>
             <button type="button" @click.prevent="openSelectorFromCommand()"
                     class="px-2 py-1 rounded border border-cyan-500/50 bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-200 text-[10px] font-bold transition-colors">
                 Pilih CCTV
@@ -124,6 +139,21 @@
                 <p class="font-mono text-[11px] font-bold text-white truncate" x-text="liveClock"></p>
             </div>
             <div class="flex items-center gap-1 shrink-0">
+                <label class="inline-flex items-center gap-1 rounded-md border border-slate-700 bg-slate-900/80 px-1.5 py-1 font-mono text-[10px] text-slate-400" title="Jumlah kamera yang ditampilkan di Command Center">
+                    <span>TAMPIL</span>
+                    <select x-model.number="commandCameraCount" @change="setCommandCameraCount($event.target.value)"
+                            class="bg-transparent text-cyan-200 outline-none cursor-pointer">
+                        <option value="1">1</option>
+                        <option value="2">2</option>
+                        <option value="3">3</option>
+                        <option value="4">4</option>
+                        <option value="6">6</option>
+                        <option value="8">8</option>
+                        <option value="9">9</option>
+                        <option value="12">12</option>
+                        <option value="16">16</option>
+                    </select>
+                </label>
                 <button type="button" @click.prevent="openSelectorFromCommand()" title="Pilih / Ubah CCTV Command Center"
                         class="px-2 py-1 rounded-md border border-emerald-400/50 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-200 font-mono text-[10px] font-semibold transition-colors">
                     Pilih CCTV
@@ -2273,6 +2303,8 @@ function commandCenter(config) {
         theme: localStorage.getItem('cctv_theme') || config.initialTheme || 'dark',
         gridMode: localStorage.getItem('cctv_grid') || config.initialGrid || '4x4',
         customPerPage: ['8', '12', '16'].includes(localStorage.getItem('cctv_per_page_v2')) ? localStorage.getItem('cctv_per_page_v2') : '8',
+        commandCameraCount: [1, 2, 3, 4, 6, 8, 9, 12, 16].includes(Number(localStorage.getItem('cctv_command_count'))) ? Number(localStorage.getItem('cctv_command_count')) : 8,
+        kioskCameraCount: [1, 2, 3, 4, 6, 8, 9, 12, 16].includes(Number(localStorage.getItem('cctv_kiosk_count'))) ? Number(localStorage.getItem('cctv_kiosk_count')) : 8,
         railExpanded: localStorage.getItem('cctv_rail') !== 'false',
         filterExpanded: true,
         ecoMode: localStorage.getItem('cctv_eco') === 'true',
@@ -2874,10 +2906,11 @@ function commandCenter(config) {
         commandGridClass() {
             const n = this.cameras.length;
             if (n <= 1) return 'gap-2 grid-cols-1 grid-rows-1 flex-1 min-h-0';
-            if (n === 2) return 'gap-2 grid-cols-1 md:grid-cols-2 grid-rows-2 md:grid-rows-1 flex-1 min-h-0';
-            if (n === 3) return 'gap-2 grid-cols-1 md:grid-cols-3 grid-rows-3 md:grid-rows-1 flex-1 min-h-0';
-            if (n === 4) return 'gap-2 grid-cols-1 sm:grid-cols-2 grid-rows-4 sm:grid-rows-2 flex-1 min-h-0';
+            if (n === 2) return 'gap-2 grid-cols-1 md:grid-cols-2 md:grid-rows-1 flex-1 min-h-0';
+            if (n === 3) return 'gap-2 grid-cols-1 md:grid-cols-3 md:grid-rows-1 flex-1 min-h-0';
+            if (n === 4) return 'gap-2 grid-cols-1 sm:grid-cols-2 sm:grid-rows-2 flex-1 min-h-0';
             if (n <= 6) return 'gap-2 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 lg:grid-rows-2 flex-1 min-h-0';
+            if (n <= 8) return 'gap-2 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 lg:grid-rows-2 flex-1 min-h-0';
             if (n <= 9) return 'gap-2 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 lg:grid-rows-3 flex-1 min-h-0';
             if (n <= 12) return 'gap-2 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 lg:grid-rows-3 flex-1 min-h-0';
             return 'gap-2 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 lg:grid-rows-4 flex-1 min-h-0';
@@ -3020,6 +3053,9 @@ function commandCenter(config) {
         },
 
         perPageForGrid() {
+            if (this.commandMode) {
+                return String(this.kioskMode ? this.kioskCameraCount : this.commandCameraCount);
+            }
             if (this.gridMode === '1+5') {
                 return '6';
             }
@@ -3098,6 +3134,24 @@ function commandCenter(config) {
             this.customPerPage = val;
             localStorage.setItem('cctv_per_page_v2', val);
             this.fetchCameras(1);
+        },
+
+        setCommandCameraCount(val) {
+            const n = Number(val);
+            if (![1, 2, 3, 4, 6, 8, 9, 12, 16].includes(n)) return;
+            this.commandCameraCount = n;
+            localStorage.setItem('cctv_command_count', String(n));
+            this.fetchCameras(1);
+            this.showToast('Command Center menampilkan ' + n + ' kamera');
+        },
+
+        setKioskCameraCount(val) {
+            const n = Number(val);
+            if (![1, 2, 3, 4, 6, 8, 9, 12, 16].includes(n)) return;
+            this.kioskCameraCount = n;
+            localStorage.setItem('cctv_kiosk_count', String(n));
+            this.fetchCameras(1);
+            this.showToast('TV Wall menampilkan ' + n + ' kamera');
         },
 
         goToPage(page) {
