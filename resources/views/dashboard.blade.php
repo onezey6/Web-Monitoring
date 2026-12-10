@@ -50,6 +50,7 @@
             <label class="inline-flex items-center gap-1 rounded border border-slate-700 bg-slate-900/80 px-1.5 py-1 text-[10px] text-slate-400" title="Jumlah kamera yang ditampilkan di TV Wall">
                 <span>TAMPIL</span>
                 <select x-model.number="kioskCameraCount" @change="setKioskCameraCount($event.target.value)"
+                        style="color-scheme: dark"
                         class="bg-transparent text-cyan-200 outline-none cursor-pointer">
                     <option value="1">1</option>
                     <option value="2">2</option>
@@ -142,6 +143,7 @@
                 <label class="inline-flex items-center gap-1 rounded-md border border-slate-700 bg-slate-900/80 px-1.5 py-1 font-mono text-[10px] text-slate-400" title="Jumlah kamera yang ditampilkan di Command Center">
                     <span>TAMPIL</span>
                     <select x-model.number="commandCameraCount" @change="setCommandCameraCount($event.target.value)"
+                            style="color-scheme: dark"
                             class="bg-transparent text-cyan-200 outline-none cursor-pointer">
                         <option value="1">1</option>
                         <option value="2">2</option>
@@ -3310,7 +3312,7 @@ function commandCenter(config) {
                     ? new URLSearchParams({
                         category: 'Pilihan',
                         page: String(page),
-                        per_page: '16',
+                        per_page: this.perPageForGrid(),
                     })
                     : new URLSearchParams({
                         category: this.filters.category,
