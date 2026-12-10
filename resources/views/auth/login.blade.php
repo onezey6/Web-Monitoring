@@ -74,7 +74,7 @@
     }
 </style>
 
-<div class="min-h-screen flex flex-col items-center justify-center px-4 py-8 relative overflow-hidden bg-slate-100 dark:bg-[#0A0807]"
+<div class="min-h-screen flex flex-col items-center justify-center px-4 py-8 relative overflow-hidden bg-slate-100 dark:bg-[#040705]"
      @mousemove.window="handleMouseMove($event)"
      x-data="{
          showPassword: false,
@@ -128,9 +128,9 @@
              return '';
          },
          get ledColor() {
-             if (this.passFocused && !this.showPassword) return '#FB923C';
-             if (this.passFocused && this.showPassword) return '#D3A65E';
-             return '#4FA383';
+             if (this.passFocused && !this.showPassword) return '#EF4444';
+             if (this.passFocused && this.showPassword) return '#F59E0B';
+             return '#10B981';
          },
          get statusBadge() {
              if (this.passFocused && !this.showPassword) return 'PRIVACY CLOSED';
@@ -224,7 +224,7 @@
                          if (n.x < 0 || n.x > meshCanvas.width) n.vx *= -1;
                          if (n.y < 0 || n.y > meshCanvas.height) n.vy *= -1;
 
-                         mCtx.fillStyle = isDark ? 'rgba(251,146,60,0.7)' : 'rgba(194,65,12,0.55)';
+                         mCtx.fillStyle = isDark ? 'rgba(74,222,128,0.7)' : 'rgba(22,163,74,0.55)';
                          mCtx.beginPath();
                          mCtx.arc(n.x, n.y, 2.2, 0, Math.PI * 2);
                          mCtx.fill();
@@ -248,7 +248,7 @@
                  } else {
                      rCtx.fillStyle = isDark ? 'rgba(3,7,18,0.12)' : 'rgba(241,245,249,0.18)';
                      rCtx.fillRect(0, 0, rainCanvas.width, rainCanvas.height);
-                     rCtx.fillStyle = isDark ? 'rgba(251,146,60,0.55)' : 'rgba(194,65,12,0.45)';
+                     rCtx.fillStyle = isDark ? 'rgba(74,222,128,0.55)' : 'rgba(22,163,74,0.45)';
                      rCtx.font = '11px monospace';
                      const colStep = rainCanvas.width / colCount;
                      for (let i = 0; i < drops.length; i++) {
@@ -340,7 +340,7 @@
          x-transition:leave="transition ease-in duration-200"
          x-transition:leave-start="opacity-100"
          x-transition:leave-end="opacity-0"
-         class="fixed inset-0 z-40 grid grid-cols-2 sm:grid-cols-4 grid-rows-4 gap-1.5 p-1.5 bg-[#0A0807]/95 pointer-events-none select-none">
+         class="fixed inset-0 z-40 grid grid-cols-2 sm:grid-cols-4 grid-rows-4 gap-1.5 p-1.5 bg-[#020A05]/95 pointer-events-none select-none">
         <template x-for="(state, idx) in mosaicStates" :key="idx">
             <div class="mosaic-tile rounded-lg border flex flex-col justify-between p-2.5 font-mono text-[10px]"
                  :class="state === 'lit'
@@ -385,8 +385,8 @@
          :class="bgMode === 'matrix' ? 'opacity-100' : 'opacity-0'">
         <canvas x-ref="rainCanvas" class="w-full h-full block opacity-75"></canvas>
         <svg viewBox="0 0 800 600" class="absolute inset-0 w-full h-full opacity-45">
-            <circle cx="400" cy="300" r="240" fill="none" stroke="rgba(251,146,60,0.32)" stroke-width="1.3" stroke-dasharray="16 12" class="dual-orbit-cw" />
-            <circle cx="400" cy="300" r="190" fill="none" stroke="rgba(251,146,60,0.22)" stroke-width="1.1" stroke-dasharray="8 10" class="dual-orbit-ccw" />
+            <circle cx="400" cy="300" r="240" fill="none" stroke="rgba(74,222,128,0.32)" stroke-width="1.3" stroke-dasharray="16 12" class="dual-orbit-cw" />
+            <circle cx="400" cy="300" r="190" fill="none" stroke="rgba(16,185,129,0.28)" stroke-width="1.1" stroke-dasharray="8 10" class="dual-orbit-ccw" />
         </svg>
     </div>
 
@@ -422,9 +422,9 @@
          :class="[loginGranted ? 'opacity-0 scale-95 blur-sm pointer-events-none' : 'opacity-100 scale-100', loginDenied ? 'login-denied-shake' : '']">
 
         {{-- Left Column: Interactive Dual Sentinel Cyber Eyes --}}
-        <div class="lg:col-span-6 p-6 sm:p-8 flex flex-col justify-between relative overflow-hidden border-b lg:border-b-0 lg:border-r border-slate-200 dark:border-cyan-500/20 bg-slate-100/75 dark:bg-[#120E0B]/75">
+        <div class="lg:col-span-6 p-6 sm:p-8 flex flex-col justify-between relative overflow-hidden border-b lg:border-b-0 lg:border-r border-slate-200 dark:border-cyan-500/20 bg-slate-100/75 dark:bg-[#04100A]/75">
             <div class="absolute -top-16 -left-16 w-56 h-56 rounded-full bg-cyan-500/15 blur-3xl pointer-events-none"></div>
-            <div class="absolute -bottom-16 -right-16 w-56 h-56 rounded-full bg-amber-500/10 blur-3xl pointer-events-none"></div>
+            <div class="absolute -bottom-16 -right-16 w-56 h-56 rounded-full bg-emerald-500/15 blur-3xl pointer-events-none"></div>
 
             {{-- Top Sensor Status --}}
             <div class="flex items-center justify-between gap-2 relative z-10">
@@ -433,7 +433,7 @@
                     <span>DUAL SENTINEL · 2× OPTIC</span>
                 </div>
                 <span class="font-mono text-[11px] font-semibold px-2 py-0.5 rounded bg-slate-900/10 dark:bg-black/45 border border-slate-300 dark:border-slate-800"
-                      :class="passFocused && !showPassword ? 'text-rose-500 dark:text-rose-400' : (passFocused && showPassword ? 'text-amber-600 dark:text-amber-400' : 'text-slate-600 dark:text-slate-300')"
+                      :class="passFocused && !showPassword ? 'text-rose-500 dark:text-rose-400' : (passFocused && showPassword ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400')"
                       x-text="statusBadge"></span>
             </div>
 
@@ -448,52 +448,52 @@
                         <clipPath id="dualClipRight"><path d="M146,75 Q202,24 264,75 Q202,126 146,75 Z" /></clipPath>
                         <radialGradient id="dualSentinelIris" cx="50%" cy="50%" r="50%">
                             <stop offset="0%" stop-color="#020617" />
-                            <stop offset="44%" stop-color="#9A3412" />
-                            <stop offset="80%" stop-color="#FB923C" />
-                            <stop offset="100%" stop-color="#5C1F0D" />
+                            <stop offset="44%" stop-color="#166534" />
+                            <stop offset="80%" stop-color="#4ADE80" />
+                            <stop offset="100%" stop-color="#052E16" />
                         </radialGradient>
                     </defs>
 
                     {{-- Outer HUD Corner Brackets --}}
                     <path d="M10,40 L10,24 L26,24 M270,40 L270,24 L254,24 M10,110 L10,126 L26,126 M270,110 L270,126 L254,126"
-                          fill="none" stroke="rgba(251,146,60,0.45)" stroke-width="1.5" stroke-linecap="round" />
+                          fill="none" stroke="rgba(74,222,128,0.45)" stroke-width="1.5" stroke-linecap="round" />
 
                     {{-- Optical Bridge Between Eyes --}}
-                    <line x1="134" y1="75" x2="146" y2="75" stroke="#FB923C" stroke-width="2" opacity="0.75" />
+                    <line x1="134" y1="75" x2="146" y2="75" stroke="#4ADE80" stroke-width="2" opacity="0.75" />
                     <circle cx="140" cy="75" r="3" :fill="ledColor" class="animate-pulse" />
 
                     {{-- LEFT EYE --}}
-                    <path d="M16,75 Q78,24 134,75 Q78,126 16,75 Z" fill="#150F0B" stroke="#FB923C" stroke-width="2" />
+                    <path d="M16,75 Q78,24 134,75 Q78,126 16,75 Z" fill="#04120A" stroke="#4ADE80" stroke-width="2" />
                     <g clip-path="url(#dualClipLeft)">
-                        <line x1="16" y1="75" x2="134" y2="75" stroke="rgba(251,146,60,0.14)" stroke-width="1" />
-                        <line x1="78" y1="24" x2="78" y2="126" stroke="rgba(251,146,60,0.14)" stroke-width="1" />
+                        <line x1="16" y1="75" x2="134" y2="75" stroke="rgba(74,222,128,0.14)" stroke-width="1" />
+                        <line x1="78" y1="24" x2="78" y2="126" stroke="rgba(74,222,128,0.14)" stroke-width="1" />
                         <g :style="'transform: translate(' + leftX + 'px, ' + leftY + 'px); transition: transform 0.08s ease-out;'">
-                            <circle cx="78" cy="75" r="26" fill="none" stroke="rgba(251,146,60,0.45)" stroke-width="1.3" stroke-dasharray="6 5" class="dual-ring-cw-l" />
-                            <circle cx="78" cy="75" r="20" fill="url(#dualSentinelIris)" stroke="#FDBA74" stroke-width="1.4" />
+                            <circle cx="78" cy="75" r="26" fill="none" stroke="rgba(74,222,128,0.45)" stroke-width="1.3" stroke-dasharray="6 5" class="dual-ring-cw-l" />
+                            <circle cx="78" cy="75" r="20" fill="url(#dualSentinelIris)" stroke="#9BF6B0" stroke-width="1.4" />
                             <circle cx="78" cy="75" r="14" fill="none" stroke="rgba(16,185,129,0.85)" stroke-width="1.1" stroke-dasharray="3 3" class="dual-ring-ccw-l" />
-                            <circle cx="78" cy="75" r="8.5" fill="#020617" stroke="#C2410C" stroke-width="1.1" />
+                            <circle cx="78" cy="75" r="8.5" fill="#020617" stroke="#22C55E" stroke-width="1.1" />
                             <circle cx="74" cy="70" r="2.8" fill="rgba(255,255,255,0.88)" />
                             <circle cx="83" cy="80" r="1.3" fill="rgba(103,232,249,0.85)" />
                         </g>
-                        <rect class="dual-lid dual-lid-l-top" x="12" y="-12" width="126" height="46" fill="#150F0B" stroke="#FB923C" stroke-width="1.5" />
-                        <rect class="dual-lid dual-lid-l-bot" x="12" y="116" width="126" height="46" fill="#150F0B" stroke="#FB923C" stroke-width="1.5" />
+                        <rect class="dual-lid dual-lid-l-top" x="12" y="-12" width="126" height="46" fill="#04120A" stroke="#4ADE80" stroke-width="1.5" />
+                        <rect class="dual-lid dual-lid-l-bot" x="12" y="116" width="126" height="46" fill="#04120A" stroke="#4ADE80" stroke-width="1.5" />
                     </g>
 
                     {{-- RIGHT EYE --}}
-                    <path d="M146,75 Q202,24 264,75 Q202,126 146,75 Z" fill="#150F0B" stroke="#FB923C" stroke-width="2" />
+                    <path d="M146,75 Q202,24 264,75 Q202,126 146,75 Z" fill="#04120A" stroke="#4ADE80" stroke-width="2" />
                     <g clip-path="url(#dualClipRight)">
-                        <line x1="146" y1="75" x2="264" y2="75" stroke="rgba(251,146,60,0.14)" stroke-width="1" />
-                        <line x1="202" y1="24" x2="202" y2="126" stroke="rgba(251,146,60,0.14)" stroke-width="1" />
+                        <line x1="146" y1="75" x2="264" y2="75" stroke="rgba(74,222,128,0.14)" stroke-width="1" />
+                        <line x1="202" y1="24" x2="202" y2="126" stroke="rgba(74,222,128,0.14)" stroke-width="1" />
                         <g :style="'transform: translate(' + rightX + 'px, ' + rightY + 'px); transition: transform 0.08s ease-out;'">
-                            <circle cx="202" cy="75" r="26" fill="none" stroke="rgba(251,146,60,0.45)" stroke-width="1.3" stroke-dasharray="6 5" class="dual-ring-cw-r" />
-                            <circle cx="202" cy="75" r="20" fill="url(#dualSentinelIris)" stroke="#FDBA74" stroke-width="1.4" />
+                            <circle cx="202" cy="75" r="26" fill="none" stroke="rgba(74,222,128,0.45)" stroke-width="1.3" stroke-dasharray="6 5" class="dual-ring-cw-r" />
+                            <circle cx="202" cy="75" r="20" fill="url(#dualSentinelIris)" stroke="#9BF6B0" stroke-width="1.4" />
                             <circle cx="202" cy="75" r="14" fill="none" stroke="rgba(16,185,129,0.85)" stroke-width="1.1" stroke-dasharray="3 3" class="dual-ring-ccw-r" />
-                            <circle cx="202" cy="75" r="8.5" fill="#020617" stroke="#C2410C" stroke-width="1.1" />
+                            <circle cx="202" cy="75" r="8.5" fill="#020617" stroke="#22C55E" stroke-width="1.1" />
                             <circle cx="198" cy="70" r="2.8" fill="rgba(255,255,255,0.88)" />
                             <circle cx="207" cy="80" r="1.3" fill="rgba(103,232,249,0.85)" />
                         </g>
-                        <rect class="dual-lid dual-lid-r-top" x="142" y="-12" width="126" height="46" fill="#150F0B" stroke="#FB923C" stroke-width="1.5" />
-                        <rect class="dual-lid dual-lid-r-bot" x="142" y="116" width="126" height="46" fill="#150F0B" stroke="#FB923C" stroke-width="1.5" />
+                        <rect class="dual-lid dual-lid-r-top" x="142" y="-12" width="126" height="46" fill="#04120A" stroke="#4ADE80" stroke-width="1.5" />
+                        <rect class="dual-lid dual-lid-r-bot" x="142" y="116" width="126" height="46" fill="#04120A" stroke="#4ADE80" stroke-width="1.5" />
                     </g>
                 </svg>
 
@@ -514,14 +514,14 @@
                 <div class="rounded-xl bg-white/80 dark:bg-slate-900/75 border border-slate-200/90 dark:border-slate-800 p-2.5">
                     <div class="text-[10px] font-mono uppercase text-slate-500 dark:text-slate-400">PRIVASI</div>
                     <div class="text-sm font-bold font-mono"
-                         :class="passFocused && !showPassword ? 'text-rose-500 dark:text-rose-400' : (passFocused && showPassword ? 'text-amber-600 dark:text-amber-400' : 'text-slate-700 dark:text-slate-200')"
+                         :class="passFocused && !showPassword ? 'text-rose-500 dark:text-rose-400' : (passFocused && showPassword ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400')"
                          x-text="passFocused && !showPassword ? 'TERKUNCI' : (passFocused && showPassword ? 'MENGINTIP' : 'AKTIF')"></div>
                 </div>
             </div>
         </div>
 
         {{-- Right Column: Login Form --}}
-        <div class="lg:col-span-6 p-6 sm:p-8 flex flex-col justify-center bg-white/85 dark:bg-[#150F0B]/85">
+        <div class="lg:col-span-6 p-6 sm:p-8 flex flex-col justify-center bg-white/85 dark:bg-[#08150D]/85">
             <div class="flex items-center justify-between mb-5">
                 <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded bg-rose-500/10 border border-rose-500/30 text-rose-600 dark:text-rose-400 font-mono text-[11px] font-semibold tracking-wider">
                     <span class="w-2 h-2 rounded-full bg-rose-500 animate-pulse"></span>
@@ -610,7 +610,7 @@
 
                 <button type="submit"
                         :disabled="submitting"
-                        class="w-full rounded-lg bg-gradient-to-r from-[#C2410C] via-[#EA580C] to-[#9A3412] hover:from-[#EA580C] hover:via-[#FB923C] hover:to-[#C2410C] text-[#FFF7ED] font-bold text-sm py-2.5 px-4 shadow-[0_6px_20px_rgba(194,65,12,0.32)] transition-all duration-200 flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer">
+                        class="w-full rounded-lg bg-gradient-to-r from-cyan-500 to-emerald-500 hover:from-cyan-400 hover:to-emerald-400 text-slate-950 font-bold text-sm py-2.5 px-4 shadow-[0_6px_20px_rgba(34,197,94,0.28)] transition-all duration-200 flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer">
                     <svg x-show="!submitting" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
                     </svg>
