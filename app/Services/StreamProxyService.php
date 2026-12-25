@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Camera;
+use App\Models\Drone;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
@@ -23,9 +24,45 @@ class StreamProxyService
             throw new RuntimeException('URL target ditolak oleh kebijakan anti-SSRF proxy.');
         }
 
-        $playlistCacheKey = 'cctv:m3u8:'.$camera->id.':'.md5($targetUrl);
-        if (($requestedUrl === null || str_contains(strtolower($targetUrl), '.m3u8')) && Cache::has($playlistCacheKey)) {
-            $cachedM3u8 = (string) Cache::get($playlistCacheKey);
+        return $this->proxyValidatedTarget(
+            cacheKey: 'cctv:m3u8:'.$camera->id.':'.md5($targetUrl),
+            targetUrl: $targetUrl,
+            proxyBase: route('proxy.stream', ['camera' => $camera->id]),
+            isEntryRequest: $requestedUrl === null
+        );
+    }
+
+    /**
+     * Validate that target URL belongs to the drone's allowlisted origins (SSRF protection)
+     * and proxy the drone's HLS playlist / segments with clean CORS headers.
+     */
+    public function proxyDrone(Drone $drone, ?string $requestedUrl = null): Response|StreamedResponse
+    {
+        $targetUrl = $requestedUrl ? trim($requestedUrl) : $drone->resolved_playback_url;
+
+        if (! $this->isAllowedForDrone($drone, $targetUrl)) {
+            throw new RuntimeException('URL target drone ditolak oleh kebijakan anti-SSRF proxy.');
+        }
+
+        return $this->proxyValidatedTarget(
+            cacheKey: 'drone:m3u8:'.$drone->id.':'.md5($targetUrl),
+            targetUrl: $targetUrl,
+            proxyBase: route('proxy.drone.stream', ['drone' => $drone->id]),
+            isEntryRequest: $requestedUrl === null
+        );
+    }
+
+    /**
+     * Fetch, optionally rewrite M3U8 playlists, and stream validated upstream responses.
+     */
+    private function proxyValidatedTarget(
+        string $cacheKey,
+        string $targetUrl,
+        string $proxyBase,
+        bool $isEntryRequest
+    ): Response|StreamedResponse {
+        if (($isEntryRequest || str_contains(strtolower($targetUrl), '.m3u8')) && Cache::has($cacheKey)) {
+            $cachedM3u8 = (string) Cache::get($cacheKey);
 
             return response($cachedM3u8, 200, [
                 'Content-Type' => 'application/vnd.apple.mpegurl',
@@ -54,8 +91,8 @@ class StreamProxyService
 
         if ($isPlaylist) {
             $body = $upstream->body();
-            $rewritten = $this->rewriteM3u8Playlist($body, $targetUrl, $camera);
-            Cache::put($playlistCacheKey, $rewritten, 2);
+            $rewritten = $this->rewriteM3u8Playlist($body, $targetUrl, $proxyBase);
+            Cache::put($cacheKey, $rewritten, 2);
 
             return response($rewritten, 200, [
                 'Content-Type' => 'application/vnd.apple.mpegurl',
@@ -118,6 +155,22 @@ class StreamProxyService
      */
     public function isAllowedForCamera(Camera $camera, string $targetUrl): bool
     {
+        return $this->isUrlAllowedForOriginList($camera->getAllAllowedStreamUrls(), $targetUrl);
+    }
+
+    /**
+     * Prevent SSRF for drone streams: only allow origins registered on the drone unit.
+     */
+    public function isAllowedForDrone(Drone $drone, string $targetUrl): bool
+    {
+        return $this->isUrlAllowedForOriginList($drone->getAllAllowedStreamUrls(), $targetUrl);
+    }
+
+    /**
+     * @param  array<int, string>  $allowedUrls
+     */
+    private function isUrlAllowedForOriginList(array $allowedUrls, string $targetUrl): bool
+    {
         $parsedTarget = parse_url($targetUrl);
         if (! is_array($parsedTarget) || empty($parsedTarget['scheme']) || empty($parsedTarget['host'])) {
             return false;
@@ -131,7 +184,7 @@ class StreamProxyService
         $targetHost = strtolower($parsedTarget['host']);
         $targetPort = $parsedTarget['port'] ?? ($scheme === 'https' ? 443 : 80);
 
-        foreach ($camera->getAllAllowedStreamUrls() as $allowedUrl) {
+        foreach ($allowedUrls as $allowedUrl) {
             $parsedAllowed = parse_url($allowedUrl);
             if (! is_array($parsedAllowed) || empty($parsedAllowed['host'])) {
                 continue;
@@ -148,16 +201,14 @@ class StreamProxyService
         return false;
     }
 
-    private function rewriteM3u8Playlist(string $content, string $baseUrl, Camera $camera): string
+    private function rewriteM3u8Playlist(string $content, string $baseUrl, string $proxyBase): string
     {
-        $proxyBase = route('proxy.stream', ['camera' => $camera->id]);
         $lines = preg_split('/\r\n|\r|\n/', $content) ?: [];
         $rewritten = [];
 
         foreach ($lines as $line) {
             $trimmed = trim($line);
             if ($trimmed === '' || str_starts_with($trimmed, '#')) {
-                // Rewrite URI="..." inside EXT-X-KEY or EXT-X-MAP tags
                 if (str_contains($trimmed, 'URI="')) {
                     $trimmed = preg_replace_callback('/URI="([^"]+)"/', function (array $m) use ($baseUrl, $proxyBase): string {
                         $abs = $this->resolveRelativeUrl($baseUrl, $m[1]);

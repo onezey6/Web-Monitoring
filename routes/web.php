@@ -2,6 +2,8 @@
 
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CameraController;
+use App\Http\Controllers\DroneController;
+use App\Http\Controllers\DroneStreamProxyController;
 use App\Http\Controllers\StreamProxyController;
 use App\Http\Controllers\SyncController;
 use App\Http\Controllers\UserManagementController;
@@ -19,6 +21,7 @@ Route::middleware('auth')->group(function (): void {
 
     Route::get('/', [CameraController::class, 'dashboard'])->name('dashboard');
     Route::get('/cctv', [CameraController::class, 'dashboard'])->name('cctv');
+    Route::get('/drone', [DroneController::class, 'portal'])->name('drone.index');
 
     Route::prefix('api')->group(function (): void {
         // Read & operational monitoring endpoints (accessible to both Admin and Viewer)
@@ -31,6 +34,10 @@ Route::middleware('auth')->group(function (): void {
         Route::get('/incidents/export', [CameraController::class, 'exportIncidents'])->name('api.incidents.export');
         Route::get('/sync/summary', [SyncController::class, 'summary'])->name('api.sync.summary');
 
+        // Dedicated Live Drone Portal API (separate from CCTV cameras)
+        Route::get('/drones', [DroneController::class, 'index'])->name('api.drones.index');
+        Route::post('/drones/{drone}/probe', [DroneController::class, 'probe'])->name('api.drones.probe');
+
         // Admin-only mutation & user management endpoints
         Route::middleware(EnsureAdminRole::class)->group(function (): void {
             Route::post('/cameras', [CameraController::class, 'store'])->name('api.cameras.store');
@@ -40,6 +47,12 @@ Route::middleware('auth')->group(function (): void {
             Route::patch('/cameras/{camera}/pin', [CameraController::class, 'togglePin'])->name('api.cameras.pin');
             Route::post('/cameras/repair-offline', [CameraController::class, 'repairOffline'])->name('api.cameras.repair_offline');
             Route::post('/cameras/{camera}/incidents', [CameraController::class, 'storeIncident'])->name('api.cameras.incidents.store');
+
+            Route::post('/drones', [DroneController::class, 'store'])->name('api.drones.store');
+            Route::put('/drones/{drone}', [DroneController::class, 'update'])->name('api.drones.update');
+            Route::patch('/drones/{drone}/status', [DroneController::class, 'toggleStatus'])->name('api.drones.status');
+            Route::post('/drones/{drone}/regenerate-key', [DroneController::class, 'regenerateKey'])->name('api.drones.regenerate_key');
+            Route::delete('/drones/{drone}', [DroneController::class, 'destroy'])->name('api.drones.destroy');
 
             Route::post('/sync/sources', [SyncController::class, 'sync'])->name('api.sync.sources');
             Route::post('/sync/bulk-import', [SyncController::class, 'bulkImport'])->name('api.sync.bulk');
@@ -52,4 +65,5 @@ Route::middleware('auth')->group(function (): void {
     });
 
     Route::get('/proxy/stream/{camera}', StreamProxyController::class)->name('proxy.stream');
+    Route::get('/proxy/drone-stream/{drone}', DroneStreamProxyController::class)->name('proxy.drone.stream');
 });

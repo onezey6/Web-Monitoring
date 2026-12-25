@@ -6,6 +6,7 @@ use App\Http\Requests\StoreCameraRequest;
 use App\Http\Requests\UpdateCameraRequest;
 use App\Models\Camera;
 use App\Models\CameraIncident;
+use App\Models\Drone;
 use App\Models\UserPreference;
 use App\Services\CameraCodeService;
 use App\Services\CameraDeduplicationService;
@@ -76,6 +77,8 @@ class CameraController extends Controller
             'lastSync' => $this->syncService->getLastSummary(),
             'isAdmin' => $request->user()->isAdmin(),
             'initialSelectedCameras' => $initialSelectedCameras,
+            'droneTotalCount' => Drone::query()->count(),
+            'droneLiveCount' => Drone::query()->where('status', 'Live')->count(),
         ]);
     }
 

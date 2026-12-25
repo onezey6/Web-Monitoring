@@ -1,0 +1,45 @@
+# ==============================================================================
+# mediamtx.yml — Media Server Penerima Live Stream Drone (RTMP -> HLS & WebRTC)
+# Mendukung DJI Mavic 2 Enterprise (DJI Pilot), Mavic 3 / Matrice (DJI Pilot 2 /
+# DJI Fly), Autel, serta OBS/HDMI Capture untuk banyak drone secara bersamaan.
+#
+# Cara jalankan di Server Proxmox / Linux:
+#   ./mediamtx mediamtx.yml
+# Atau pasang otomatis sebagai service via:
+#   sudo bash scripts/install-mediamtx-proxmox.sh
+# ==============================================================================
+
+logLevel: info
+logDestinations: [stdout]
+
+# 1. Jalur Ingest RTMP dari Remote / HP Pilot Drone (DJI Pilot -> RTMP Live)
+# Format URL yang ditempel di DJI Pilot:
+#   rtmp://<IP_SERVER>:1935/drone/<stream_key_dari_portal_drone>
+rtmp: yes
+rtmpAddress: :1935
+
+# 2. Jalur Playback HLS (.m3u8) untuk Browser & Laravel Proxy
+hls: yes
+hlsAddress: :8888
+hlsAllowOrigin: '*'
+hlsVariant: lowLatency
+hlsSegmentCount: 5
+hlsSegmentDuration: 1s
+hlsPartDuration: 200ms
+
+# 3. Jalur Playback WebRTC Ultra-Low Latency (< 1 detik)
+webrtc: yes
+webrtcAddress: :8889
+webrtcAllowOrigin: '*'
+webrtcLocalUDPAddress: :8189
+
+# Nonaktifkan protokol yang tidak diperlukan agar ringan
+rtsp: no
+srt: no
+api: no
+
+# Terima otomatis seluruh unit drone pada prefix path "drone/<stream_key>"
+paths:
+  '~^drone/[a-zA-Z0-9_-]+$':
+    source: publisher
+    overridePublisher: yes

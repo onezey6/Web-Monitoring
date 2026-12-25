@@ -212,6 +212,29 @@
                     </div>
                     <p class="font-mono text-[11px] text-slate-500 dark:text-slate-400" x-text="liveClock"></p>
                 </div>
+
+                {{-- 2-Portal Switcher: Live CCTV & Live Drone (Terpisah) --}}
+                <nav aria-label="Pilih Portal Monitoring"
+                     class="hidden sm:inline-flex items-center rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-100/90 dark:bg-slate-900/90 p-0.5 ml-2 shrink-0">
+                    <a href="{{ route('cctv') }}"
+                       class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-mono font-semibold bg-cyan-600 dark:bg-cyan-500 text-white dark:text-slate-950 shadow-sm">
+                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-300 dark:bg-slate-950"></span>
+                        <span>Live CCTV</span>
+                    </a>
+                    <a href="{{ route('drone.index') }}"
+                       title="Buka Portal Khusus Live Drone (Terpisah dari CCTV)"
+                       class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-mono font-semibold text-slate-700 dark:text-slate-200 hover:bg-amber-500/15 hover:text-amber-600 dark:hover:text-amber-300 transition-colors">
+                        <svg class="w-3.5 h-3.5 text-amber-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
+                        </svg>
+                        <span>Live Drone</span>
+                        @if(($droneLiveCount ?? 0) > 0)
+                            <span class="px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-600 dark:text-emerald-300 text-[10px] font-bold">{{ $droneLiveCount }} LIVE</span>
+                        @elseif(($droneTotalCount ?? 0) > 0)
+                            <span class="px-1.5 py-0.2 rounded bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[10px]">{{ $droneTotalCount }}</span>
+                        @endif
+                    </a>
+                </nav>
             </div>
 
             {{-- Desktop Quick Actions --}}
@@ -345,6 +368,16 @@
         {{-- Mobile Overflow Drawer --}}
         <div x-show="mobileDrawerOpen" x-cloak @click.outside="mobileDrawerOpen = false"
              class="md:hidden border-t border-slate-200 dark:border-slate-800 px-4 py-3 space-y-2 hud-glass">
+            <div class="grid grid-cols-2 gap-2">
+                <a href="{{ route('cctv') }}"
+                   class="px-2.5 py-2 rounded-lg bg-cyan-600 text-white text-center text-xs font-mono font-bold">
+                    Live CCTV (Aktif)
+                </a>
+                <a href="{{ route('drone.index') }}"
+                   class="px-2.5 py-2 rounded-lg border border-amber-500/60 bg-amber-500/15 text-amber-600 dark:text-amber-300 text-center text-xs font-mono font-bold">
+                    Portal Live Drone
+                </a>
+            </div>
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 <button type="button" @click.prevent="switchMode('director'); mobileDrawerOpen = false"
                         class="px-2.5 py-2 rounded-lg border border-amber-500/50 text-amber-400 text-xs font-mono font-semibold">Director Deck</button>
@@ -408,6 +441,15 @@
         {{-- LEFT COMMAND RAIL (Desktop Collapsible NOC Sidebar) --}}
         <aside class="flex-col shrink-0 hud-glass border-r border-slate-300/80 dark:border-cyan-500/20 transition-all duration-200 py-4 px-2.5 space-y-2"
                :class="[commandMode ? 'hidden' : 'hidden lg:flex', railExpanded ? 'w-56' : 'w-16']">
+            <a href="{{ route('drone.index') }}"
+               title="Portal Khusus Live Drone (Terpisah dari CCTV)"
+               class="flex items-center gap-3 px-2.5 py-2.5 rounded-lg text-xs font-mono border border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-300 hover:bg-amber-500/20 transition-all">
+                <svg class="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
+                </svg>
+                <span x-show="railExpanded" class="truncate font-semibold">Live Drone</span>
+            </a>
+
             <button type="button" @click.prevent="switchMode('director')"
                     title="Broadcast Director Deck"
                     class="flex items-center gap-3 px-2.5 py-2.5 rounded-lg text-xs font-mono transition-all"
@@ -659,7 +701,16 @@
 
                         {{-- Director vs Grid vs Focus vs Radar Map vs Quick Select Mode Toggle --}}
                         <div class="inline-flex flex-wrap rounded-lg border border-cyan-500/40 overflow-hidden">
-                            <button type="button" @click.prevent="switchMode('director')"
+                            <a href="{{ route('drone.index') }}"
+               title="Portal Khusus Live Drone (Terpisah dari CCTV)"
+               class="flex items-center gap-3 px-2.5 py-2.5 rounded-lg text-xs font-mono border border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-300 hover:bg-amber-500/20 transition-all">
+                <svg class="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
+                </svg>
+                <span x-show="railExpanded" class="truncate font-semibold">Live Drone</span>
+            </a>
+
+            <button type="button" @click.prevent="switchMode('director')"
                                     class="px-2.5 py-1.5 text-xs font-mono transition-colors"
                                     :class="viewMode === 'director' ? 'bg-cyan-500 text-slate-950 font-bold' : 'text-slate-600 dark:text-slate-300 hover:bg-cyan-500/10'">
                                 DIRECTOR
