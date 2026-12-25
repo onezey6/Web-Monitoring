@@ -21,6 +21,15 @@ return [
 
     'go2rtc_base_url' => rtrim((string) env('GO2RTC_BASE_URL', 'http://localhost:1984'), '/'),
 
+    'drone' => [
+        'rtmp_host' => trim((string) env('DRONE_RTMP_HOST', '100.11.3.55')),
+        'rtmp_port' => (int) env('DRONE_RTMP_PORT', 1935),
+        'rtmp_app' => trim((string) env('DRONE_RTMP_APP', 'drone'), '/'),
+        'hls_base_url' => rtrim((string) env('DRONE_HLS_BASE_URL', 'http://100.11.3.55:8888'), '/'),
+        'webrtc_base_url' => rtrim((string) env('DRONE_WEBRTC_BASE_URL', 'http://100.11.3.55:8889'), '/'),
+        'auth_secret' => (string) env('DRONE_AUTH_SECRET', ''),
+    ],
+
     'sync' => [
         'timeout' => (int) env('CCTV_SYNC_TIMEOUT', 6),
         'user_agent' => env(

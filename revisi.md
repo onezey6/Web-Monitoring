@@ -43,14 +43,14 @@ Menambahkan modul **Monitoring Live Drone** yang terintegrasi langsung ke dalam 
 - **Proxy Stream Drone:** `app/Http/Controllers/DroneStreamProxyController.php` (`GET /proxy/drone-stream/{drone}`)
   - Mem-proxy stream `.m3u8` / `.ts` milik drone (memanfaatkan `StreamProxyService` yang sudah teruji) agar bebas CORS dan tetap stabil di browser.
 
-### D. Portal Terpisah Khusus "Monitoring Live Drone" (`/drone`)
-- **Beda Halaman & Beda Portal Sepenuhnya dari CCTV (`/cctv`):**
-  - Rute khusus: `GET /drone` (`route('drone.index')`) dengan view mandiri **`resources/views/drone/index.blade.php`**.
-  - Data drone **tidak pernah** masuk ke daftar 6.745 CCTV, tidak masuk ke filter portal CCTV, dan tidak mengganggu tabel `cameras`.
-  - Di header **CCTV Command Center (`/cctv`)**, cukup ditambahkan 1 tombol navigasi pintas **"Portal Drone"** untuk berpindah ke `/drone`, dan di header **Portal Drone (`/drone`)** ada tombol **"Portal CCTV"** untuk kembali ke `/cctv` (login/sesi tetap satu akun yang sama — Admin & Viewer).
-- **Fitur Lengkap di Dalam Portal Drone (`/drone`):**
-  - Grid khusus **Live Drone Wall** + layar **Fokus Utama (Director Spotlight)** + **Rekam Klip 15d** + tombol ganti mode playback (**HLS Proxy** / **WebRTC Low-Latency** / **Embed**).
-  - **Kartu & Modal Konfigurasi Pilot (1-Klik Salin Link RTMP):** Menampilkan URL RTMP lengkap & Stream Key + panduan cepat khusus **DJI Mavic 2 Enterprise (DJI Pilot)**, **DJI Pilot 2 / DJI Fly**, dan **OBS/RTMP**.
+### D. Portal Terpisah: Navigasi "Live CCTV" & "Live Drone"
+- **2 Portal Mandiri dalam 1 Sistem Login:**
+  - Di header atas & sidebar navigasi, disediakan tombol pengalih portal yang jelas: **`Live CCTV`** (`/cctv`) dan **`Live Drone`** (`/drone`).
+  - Portal **`Live CCTV`** tetap murni untuk 6.745 kamera CCTV (tidak tercampur data drone sama sekali).
+  - Portal **`Live Drone`** memiliki halaman mandiri (`resources/views/drone/index.blade.php`), database sendiri (`drones`), API sendiri (`/api/drones`), proxy stream sendiri (`/proxy/drone-stream/{drone}`), serta peta khusus titik terbang drone.
+- **Fitur Lengkap di Dalam Portal `Live Drone` (`/drone`):**
+  - Grid khusus **Live Drone Wall** + layar **Fokus Utama (Spotlight)** + **Rekam Klip 15d** + tombol ganti mode playback (**HLS Proxy** / **WebRTC Low-Latency** / **Embed**).
+  - **Panel & Modal Setup Pilot (1-Klik Salin Link RTMP):** Menampilkan URL RTMP lengkap & Stream Key + panduan cepat khusus **DJI Mavic 2 Enterprise (DJI Pilot)**, **DJI Pilot 2 / DJI Fly**, dan **OBS/RTMP**.
   - **Peta Posisi Operasi Drone Khusus** (Leaflet terpisah khusus titik terbang drone, tidak tercampur 6.745 pin CCTV).
   - **Modal Tambah / Edit Unit Drone:** Bisa tambah unit drone apa pun tanpa batas (`DJI Mavic 2 Enterprise`, `Mavic 3`, `Matrice`, `Autel`, atau link manual `.m3u8` / YouTube Live Unlisted).
 

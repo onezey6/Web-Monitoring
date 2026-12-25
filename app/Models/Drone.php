@@ -1,0 +1,175 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
+
+class Drone extends Model
+{
+    use HasFactory;
+
+    public const STREAM_MODES = [
+        'RTMP_INGEST',
+        'HLS',
+        'WEBRTC',
+        'YOUTUBE_EMBED',
+    ];
+
+    public const STATUSES = [
+        'Live',
+        'Standby',
+        'Offline',
+    ];
+
+    protected $fillable = [
+        'drone_code',
+        'name',
+        'drone_model',
+        'pilot_name',
+        'sector_mission',
+        'stream_mode',
+        'stream_key',
+        'custom_stream_url',
+        'use_proxy',
+        'latitude',
+        'longitude',
+        'status',
+        'notes',
+        'last_live_at',
+    ];
+
+    protected $appends = [
+        'rtmp_server_url',
+        'rtmp_ingest_url',
+        'hls_playback_url',
+        'webrtc_playback_url',
+        'resolved_playback_url',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'use_proxy' => 'boolean',
+            'latitude' => 'float',
+            'longitude' => 'float',
+            'last_live_at' => 'datetime',
+        ];
+    }
+
+    /**
+     * Generate the next sequential drone code (DRN-001, DRN-002, ...).
+     */
+    public static function generateNextCode(): string
+    {
+        $maxNum = 0;
+        $codes = self::query()->pluck('drone_code');
+
+        foreach ($codes as $code) {
+            if (preg_match('/^DRN-(\d+)$/i', (string) $code, $matches)) {
+                $num = (int) $matches[1];
+                if ($num > $maxNum) {
+                    $maxNum = $num;
+                }
+            }
+        }
+
+        return sprintf('DRN-%03d', $maxNum + 1);
+    }
+
+    /**
+     * Generate a clean, URL-safe unique RTMP stream key for a drone unit.
+     */
+    public static function generateStreamKey(?string $droneCode = null): string
+    {
+        $slug = $droneCode
+            ? strtolower((string) preg_replace('/[^a-zA-Z0-9]+/', '-', $droneCode))
+            : 'drn';
+        $slug = trim($slug, '-');
+
+        return $slug.'-'.strtolower(Str::random(10));
+    }
+
+    /**
+     * Base RTMP server URL for apps that split Server URL and Stream Key (e.g., OBS).
+     */
+    public function getRtmpServerUrlAttribute(): string
+    {
+        $host = (string) config('cctv.drone.rtmp_host', '100.11.3.55');
+        $port = (int) config('cctv.drone.rtmp_port', 1935);
+        $app = trim((string) config('cctv.drone.rtmp_app', 'drone'), '/');
+
+        return "rtmp://{$host}:{$port}/{$app}";
+    }
+
+    /**
+     * Full single-field RTMP ingest URL ready to paste into DJI Pilot / DJI Fly.
+     */
+    public function getRtmpIngestUrlAttribute(): string
+    {
+        return $this->rtmp_server_url.'/'.$this->stream_key;
+    }
+
+    /**
+     * MediaMTX HLS playback URL for RTMP_INGEST mode.
+     */
+    public function getHlsPlaybackUrlAttribute(): string
+    {
+        $base = rtrim((string) config('cctv.drone.hls_base_url', 'http://100.11.3.55:8888'), '/');
+        $app = trim((string) config('cctv.drone.rtmp_app', 'drone'), '/');
+
+        return "{$base}/{$app}/{$this->stream_key}/index.m3u8";
+    }
+
+    /**
+     * MediaMTX WebRTC low-latency viewer URL for RTMP_INGEST mode.
+     */
+    public function getWebrtcPlaybackUrlAttribute(): string
+    {
+        $base = rtrim((string) config('cctv.drone.webrtc_base_url', 'http://100.11.3.55:8889'), '/');
+        $app = trim((string) config('cctv.drone.rtmp_app', 'drone'), '/');
+
+        return "{$base}/{$app}/{$this->stream_key}/";
+    }
+
+    /**
+     * Effective playback URL based on stream_mode (MediaMTX HLS, custom HLS, WebRTC, or normalized YouTube embed).
+     */
+    public function getResolvedPlaybackUrlAttribute(): string
+    {
+        if ($this->stream_mode === 'RTMP_INGEST') {
+            return $this->hls_playback_url;
+        }
+
+        $custom = trim((string) ($this->custom_stream_url ?? ''));
+        if ($custom === '') {
+            return $this->hls_playback_url;
+        }
+
+        if ($this->stream_mode === 'YOUTUBE_EMBED') {
+            return Camera::normalizeEmbedUrl($custom);
+        }
+
+        return $custom;
+    }
+
+    /**
+     * Return all allowlisted stream URLs for SSRF protection on the drone stream proxy.
+     *
+     * @return array<int, string>
+     */
+    public function getAllAllowedStreamUrls(): array
+    {
+        $urls = [
+            $this->hls_playback_url,
+            $this->resolved_playback_url,
+        ];
+
+        if (! empty($this->custom_stream_url)) {
+            $urls[] = (string) $this->custom_stream_url;
+        }
+
+        return array_values(array_unique(array_filter($urls)));
+    }
+}
