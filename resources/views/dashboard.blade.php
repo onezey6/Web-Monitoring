@@ -259,7 +259,7 @@
                 </nav>
             </div>
 
-            {{-- Desktop Quick Actions --}}
+            {{-- Desktop Quick Actions (Rapi & Terkelompok) --}}
             <div class="hidden md:flex items-center gap-2">
                 <span x-show="!isAdmin" x-cloak
                       class="px-2.5 py-1 rounded-md bg-slate-800 border border-slate-700 text-slate-300 font-mono text-[10px] uppercase tracking-wider">
@@ -268,50 +268,78 @@
 
                 <button x-show="isAdmin" type="button"
                         @click.prevent="openCreateModal()"
-                        class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-cyan-600 hover:bg-cyan-500 dark:bg-cyan-500 dark:hover:bg-cyan-400 text-white dark:text-slate-950 font-semibold text-xs transition-all">
-                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 dark:bg-cyan-500 dark:hover:bg-cyan-400 text-white dark:text-slate-950 font-semibold text-xs transition-all cursor-pointer">
+                    <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
                     </svg>
-                    Tambah Kamera
+                    <span>Tambah</span>
                 </button>
 
-                <button x-show="isAdmin" type="button"
-                        @click.prevent="syncSources()"
-                        :disabled="syncing"
-                        class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-cyan-500/40 text-cyan-700 dark:text-hudcyan hover:bg-cyan-500/10 font-mono text-xs transition-all disabled:opacity-50">
-                    <svg class="w-4 h-4" :class="syncing ? 'animate-spin' : ''" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-                    </svg>
-                    <span x-text="syncing ? 'Sinkronisasi...' : 'Sinkronkan Sumber'"></span>
-                </button>
+                {{-- Grouped Management & Tools Dropdown --}}
+                <div class="relative" x-data="{ toolsOpen: false }" @click.outside="toolsOpen = false">
+                    <button type="button"
+                            @click.prevent="toolsOpen = !toolsOpen"
+                            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white/70 dark:bg-slate-900/80 hover:border-cyan-500 text-slate-700 dark:text-slate-200 font-mono text-xs font-semibold transition-all cursor-pointer">
+                        <svg class="w-3.5 h-3.5 text-cyan-500" :class="syncing ? 'animate-spin' : ''" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                        </svg>
+                        <span x-text="syncing ? 'Sinkron...' : 'Kelola'"></span>
+                        <svg class="w-3 h-3 opacity-70" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+                        </svg>
+                    </button>
 
-                <button x-show="isAdmin" type="button"
-                        @click.prevent="bulkModalOpen = true"
-                        class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-cyan-500 text-xs font-medium transition-all">
-                    Import Cepat
-                </button>
+                    <div x-show="toolsOpen" x-cloak x-transition
+                         class="absolute right-0 mt-2 w-56 rounded-xl hud-glass border border-slate-300 dark:border-cyan-500/35 shadow-2xl p-1.5 space-y-1 z-50 font-mono text-xs">
+                        <button x-show="isAdmin" type="button"
+                                @click.prevent="toolsOpen = false; syncSources()"
+                                :disabled="syncing"
+                                class="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-left text-cyan-700 dark:text-hudcyan hover:bg-cyan-500/15 transition-colors disabled:opacity-50 cursor-pointer">
+                            <svg class="w-4 h-4 shrink-0" :class="syncing ? 'animate-spin' : ''" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                            </svg>
+                            <span x-text="syncing ? 'Sinkronisasi...' : 'Sinkronkan Sumber'"></span>
+                        </button>
 
-                <button x-show="isAdmin" type="button"
-                        @click.prevent="openUsersModal()"
-                        title="Kelola Akun Admin & Viewer"
-                        class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-indigo-500/50 bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-700 dark:text-indigo-300 font-mono font-semibold text-xs transition-all">
-                    <span>Kelola Akun</span>
-                </button>
+                        <button x-show="isAdmin" type="button"
+                                @click.prevent="toolsOpen = false; bulkModalOpen = true"
+                                class="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-left text-slate-700 dark:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-800/80 transition-colors cursor-pointer">
+                            <svg class="w-4 h-4 shrink-0 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+                            </svg>
+                            <span>Import Cepat</span>
+                        </button>
 
-                <a href="{{ route('api.incidents.export') }}"
-                   title="Unduh Rekap Laporan Insiden (CSV / Excel)"
-                   class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-amber-500/50 bg-amber-500/15 hover:bg-amber-500/25 text-amber-700 dark:text-amber-300 font-mono font-semibold text-xs transition-all">
-                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-                    </svg>
-                    <span>Export CSV</span>
-                </a>
+                        <button x-show="isAdmin" type="button"
+                                @click.prevent="toolsOpen = false; openUsersModal()"
+                                class="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-left text-indigo-700 dark:text-indigo-300 hover:bg-indigo-500/15 transition-colors cursor-pointer">
+                            <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
+                            </svg>
+                            <span>Kelola Akun</span>
+                        </button>
+
+                        <div class="my-1 border-t border-slate-200 dark:border-slate-800"></div>
+
+                        <a href="{{ route('api.incidents.export') }}"
+                           @click="toolsOpen = false"
+                           class="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-left text-amber-700 dark:text-amber-300 hover:bg-amber-500/15 transition-colors">
+                            <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                            </svg>
+                            <span>Export Laporan CSV</span>
+                        </a>
+                    </div>
+                </div>
+
+                <div class="h-5 w-px bg-slate-300 dark:bg-slate-800 mx-0.5"></div>
 
                 <button type="button"
                         @click.prevent="enterCommandMode()"
                         title="Masuk Mode Pantauan Command Center (?mode=command)"
-                        class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-600/90 hover:bg-emerald-500 text-white font-mono font-semibold text-xs transition-all shadow">
-                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600/90 hover:bg-emerald-500 text-white font-mono font-semibold text-xs transition-all shadow cursor-pointer">
+                    <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
                     </svg>
                     <span>Command Center</span>
@@ -323,14 +351,14 @@
                 <button type="button"
                         @click.prevent="enterKioskMode()"
                         title="Mode TV Wall / Kiosk 24 Jam + Running Text (?mode=kiosk)"
-                        class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-cyan-600/90 hover:bg-cyan-500 text-white font-mono font-semibold text-xs transition-all shadow">
+                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-cyan-500/50 bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-700 dark:text-cyan-300 font-mono font-semibold text-xs transition-all cursor-pointer">
                     <span>TV Wall 24H</span>
                 </button>
 
                 <button type="button"
                         @click.prevent="toggleVideoWall()"
                         title="Fullscreen Video Wall"
-                        class="p-2 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-200 hover:border-cyan-500 transition-all">
+                        class="p-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-200 hover:border-cyan-500 transition-all cursor-pointer">
                     <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" />
                     </svg>
@@ -701,38 +729,29 @@
                 </div>
             </section>
 
-            {{-- FILTER BAR, VIEW SWITCHER, & QUICK SECTORS --}}
-            <section x-show="!commandMode" class="relative z-30 hud-glass border border-slate-300/80 dark:border-cyan-500/25 rounded-xl p-3 sm:p-3.5 space-y-2.5">
-                <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+            {{-- FILTER BAR & QUICK SECTORS (Compact & Anti-Duplikasi) --}}
+            <section x-show="!commandMode" class="relative z-30 hud-glass border border-slate-300/80 dark:border-cyan-500/25 rounded-xl p-2.5 sm:p-3 space-y-2">
+                <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-2.5">
                     <div class="flex flex-wrap items-center gap-2">
-                        {{-- Category Tabs --}}
-                        <div class="inline-flex flex-wrap rounded-lg bg-slate-200/80 dark:bg-slate-900/90 p-1 gap-0.5">
-                            <template x-for="tab in ['Semua', 'Publik', 'Kantor', 'Favorit', 'Pilihan', 'Sekitar Monas', 'Sekitar DPR MPR', 'Sekitar Bundaran HI']" :key="tab">
+                        {{-- Core Category Tabs (tanpa duplikasi sektor cepat) --}}
+                        <div class="inline-flex flex-wrap rounded-lg bg-slate-200/80 dark:bg-slate-900/90 p-0.5 gap-0.5">
+                            <template x-for="tab in ['Semua', 'Publik', 'Kantor', 'Favorit', 'Pilihan']" :key="tab">
                                 <button type="button"
                                         @click.prevent="setCategory(tab)"
-                                        class="px-2.5 py-1.5 rounded-md text-xs font-semibold transition-all"
+                                        class="px-2.5 py-1.5 rounded-md text-xs font-semibold transition-all cursor-pointer"
                                         :class="filters.category === tab
                                             ? (tab === 'Pilihan' ? 'bg-emerald-600 text-white dark:bg-emerald-500 dark:text-slate-950 shadow' : 'bg-cyan-600 text-white dark:bg-cyan-500 dark:text-slate-950 shadow')
                                             : (tab === 'Pilihan' ? 'text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/15' : 'text-slate-600 dark:text-slate-300 hover:text-cyan-500')">
                                     <span x-text="tab === 'Pilihan'
-                                        ? ('CCTV Pilihan (' + selectedCameras.length + ')')
-                                        : (['Semua', 'Favorit', 'Sekitar Monas', 'Sekitar DPR MPR', 'Sekitar Bundaran HI'].includes(tab) ? tab : 'CCTV ' + tab)"></span>
+                                        ? ('Pilihan (' + selectedCameras.length + ')')
+                                        : (['Semua', 'Favorit'].includes(tab) ? tab : 'CCTV ' + tab)"></span>
                                 </button>
                             </template>
                         </div>
 
-                        {{-- Director vs Grid vs Focus vs Radar Map vs Quick Select Mode Toggle --}}
-                        <div class="inline-flex flex-wrap rounded-lg border border-cyan-500/40 overflow-hidden">
-                            <a href="{{ route('drone.index') }}"
-               title="Portal Khusus Live Drone (Terpisah dari CCTV)"
-               class="flex items-center gap-3 px-2.5 py-2.5 rounded-lg text-xs font-mono border border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-300 hover:bg-amber-500/20 transition-all">
-                <svg class="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
-                </svg>
-                <span x-show="railExpanded" class="truncate font-semibold">Live Drone</span>
-            </a>
-
-            <button type="button" @click.prevent="switchMode('director')"
+                        {{-- Mobile/Tablet View Mode Switcher (pada Desktop sudah ada di Sidebar Kiri) --}}
+                        <div class="inline-flex lg:hidden flex-wrap rounded-lg border border-cyan-500/40 overflow-hidden">
+                            <button type="button" @click.prevent="switchMode('director')"
                                     class="px-2.5 py-1.5 text-xs font-mono transition-colors"
                                     :class="viewMode === 'director' ? 'bg-cyan-500 text-slate-950 font-bold' : 'text-slate-600 dark:text-slate-300 hover:bg-cyan-500/10'">
                                 DIRECTOR
@@ -745,14 +764,14 @@
                             <button type="button" @click.prevent="switchMode('map')"
                                     class="px-2.5 py-1.5 text-xs font-mono transition-colors border-l border-cyan-500/25"
                                     :class="viewMode === 'map' ? 'bg-cyan-600 text-white dark:bg-cyan-500 dark:text-slate-950 font-bold' : 'text-slate-500 dark:text-slate-300'">
-                                PETA RADAR
+                                PETA
                             </button>
                             <button type="button" @click.prevent="switchMode('selector')"
-                                    class="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-mono transition-colors border-l border-cyan-500/25"
+                                    class="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-mono transition-colors border-l border-cyan-500/25"
                                     :class="viewMode === 'selector' ? 'bg-emerald-600 text-white dark:bg-emerald-500 dark:text-slate-950 font-bold' : 'text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/10'">
-                                <span>PILIH CCTV</span>
+                                <span>PILIH</span>
                                 <span x-show="selectedCameras.length > 0" x-cloak
-                                      class="px-1.5 py-0.5 rounded text-[10px] font-bold"
+                                      class="px-1 rounded text-[10px] font-bold"
                                       :class="viewMode === 'selector' ? 'bg-slate-950/25 text-white dark:text-slate-950' : 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-300'"
                                       x-text="selectedCameras.length"></span>
                             </button>
@@ -760,13 +779,13 @@
                     </div>
 
                     {{-- Search + Dropdowns + Grid Switcher --}}
-                    <div x-show="filterExpanded" x-collapse class="flex flex-wrap items-center gap-2">
-                        <div class="relative flex-1 min-w-[170px]">
+                    <div x-show="filterExpanded" x-collapse class="flex flex-wrap items-center gap-1.5 flex-1 xl:justify-end">
+                        <div class="relative flex-1 min-w-[180px] max-w-xs">
                             <input type="text"
                                    x-ref="searchInput"
                                    x-model="filters.q"
                                    @input.debounce.350ms="onFilterChanged()"
-                                   placeholder="Cari nama, kode CAM, lokasi... (Tekan /)"
+                                   placeholder="Cari nama, kode CAM, lokasi... (/)"
                                    class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white/80 dark:bg-slate-900/80 pl-8 pr-3 py-1.5 text-xs font-mono focus:border-cyan-500 focus:outline-none">
                             <svg class="w-4 h-4 text-slate-400 absolute left-2.5 top-2" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
@@ -901,24 +920,16 @@
                 </div>
 
                 {{-- Quick-Jump Tactical Sector Pills --}}
-                <div class="pt-2 border-t border-slate-200/70 dark:border-slate-800/80 flex items-center gap-1.5 overflow-x-auto pb-0.5">
-                    <span class="font-mono text-[10px] uppercase tracking-wider text-slate-400 shrink-0 mr-1">SEKTOR CEPAT:</span>
-                    <button type="button"
-                            @click.prevent="showSelectedInCurrentView()"
-                            class="shrink-0 px-2.5 py-1 rounded-full font-mono text-[11px] border transition-all cursor-pointer"
-                            :class="filters.category === 'Pilihan'
-                                ? 'bg-emerald-500 border-emerald-400 text-slate-950 font-bold shadow'
-                                : 'border-emerald-500/50 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20'">
-                        <span x-text="'CCTV Pilihan (' + selectedCameras.length + ')'"></span>
-                    </button>
+                <div class="pt-1.5 border-t border-slate-200/70 dark:border-slate-800/80 flex items-center gap-1.5 overflow-x-auto pb-0.5">
+                    <span class="font-mono text-[10px] uppercase tracking-wider text-slate-400 shrink-0 mr-1">SEKTOR:</span>
                     <template x-for="sec in ['ALL', 'Sekitar Monas', 'Sekitar DPR MPR', 'Sekitar Bundaran HI', 'Kota Bandung', 'DKI Jakarta', 'Kota Depok', 'Kota Malang', 'Batam', 'Surabaya', 'Bali']" :key="sec">
                         <button type="button"
                                 @click.prevent="quickSector(sec)"
-                                class="shrink-0 px-2.5 py-1 rounded-full font-mono text-[11px] border transition-all"
+                                class="shrink-0 px-2.5 py-0.5 rounded-full font-mono text-[11px] border transition-all cursor-pointer"
                                 :class="((sec === 'Sekitar Bundaran HI' || sec === 'Sekitar Monas' || sec === 'Sekitar DPR MPR') ? filters.category === sec : (filters.region === sec && filters.category === 'Semua'))
                                     ? 'bg-cyan-500/20 border-cyan-400 text-cyan-700 dark:text-hudcyan font-semibold'
                                     : 'border-slate-300/70 dark:border-slate-700/80 text-slate-600 dark:text-slate-400 hover:border-cyan-500/60 hover:text-cyan-400'"
-                                x-text="sec === 'ALL' ? 'Reset Sektor' : sec"></button>
+                                x-text="sec === 'ALL' ? 'Semua Sektor' : sec"></button>
                     </template>
                 </div>
 
