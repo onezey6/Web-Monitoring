@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\LoginRequest;
 use App\Models\Camera;
+use App\Models\LoginAuditLog;
 use App\Models\User;
 use App\Models\UserPreference;
 use Illuminate\Http\JsonResponse;
@@ -15,6 +16,7 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
+use Throwable;
 
 class AuthController extends Controller
 {
@@ -45,6 +47,7 @@ class AuthController extends Controller
         if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
             $seconds = RateLimiter::availableIn($throttleKey);
             $msg = "Terlalu banyak percobaan login. Akses dikunci selama {$seconds} detik.";
+            $this->recordAudit($request, null, $identifier, null, 'locked');
 
             if ($request->expectsJson()) {
                 return response()->json(['ok' => false, 'message' => $msg], 429);
@@ -69,6 +72,7 @@ class AuthController extends Controller
 
         if (! $user) {
             RateLimiter::hit($throttleKey, 60);
+            $this->recordAudit($request, null, $identifier, null, 'failed');
             $msg = 'Kredensial tidak valid. Periksa username/email dan kata sandi akun Anda (Admin/Viewer).';
 
             if ($request->expectsJson()) {
@@ -84,6 +88,7 @@ class AuthController extends Controller
 
         RateLimiter::clear($throttleKey);
         $request->session()->regenerate();
+        $this->recordAudit($request, $user->id, $identifier, (string) ($user->role ?? 'admin'), 'success');
 
         $targetUrl = redirect()->intended(route('dashboard'))->getTargetUrl();
         if ($request->expectsJson()) {
@@ -95,11 +100,37 @@ class AuthController extends Controller
 
     public function logout(Request $request): RedirectResponse
     {
+        $user = $request->user();
+        if ($user) {
+            $this->recordAudit($request, $user->id, (string) ($user->email ?: $user->name), (string) ($user->role ?? 'admin'), 'logout');
+        }
+
         Auth::logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
         return redirect()->route('login');
+    }
+
+    private function recordAudit(Request $request, ?int $userId, string $identifier, ?string $role, string $status): void
+    {
+        try {
+            if (! Schema::hasTable('login_audit_logs')) {
+                return;
+            }
+
+            LoginAuditLog::query()->create([
+                'user_id' => $userId,
+                'identifier' => Str::limit($identifier, 150, ''),
+                'role' => $role,
+                'status' => $status,
+                'ip_address' => (string) $request->ip(),
+                'user_agent' => Str::limit((string) $request->userAgent(), 255, ''),
+                'created_at' => now(),
+            ]);
+        } catch (Throwable) {
+            // Never block login/logout flow if audit storage is unavailable.
+        }
     }
 
     public function updatePreferences(Request $request): JsonResponse

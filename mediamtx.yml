@@ -46,7 +46,13 @@ rtsp: no
 srt: no
 
 # Terima otomatis seluruh unit drone pada prefix path "drone/<stream_key>"
+# + Auto-Record DVR otomatis ke MP4 (hapus otomatis file > 72 jam agar disk VPS aman)
 paths:
   '~^drone/[a-zA-Z0-9_-]+$':
     source: publisher
     overridePublisher: yes
+    record: yes
+    recordPath: /var/recordings/drone/%path/%Y-%m-%d_%H-%M-%S
+    recordFormat: fmp4
+    recordSegmentDuration: 15m
+    recordDeleteAfter: 72h

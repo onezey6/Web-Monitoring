@@ -1,8 +1,10 @@
 <?php
 
+use App\Http\Controllers\AuditLogController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CameraController;
 use App\Http\Controllers\DroneController;
+use App\Http\Controllers\DroneGpsController;
 use App\Http\Controllers\DroneShareController;
 use App\Http\Controllers\DroneStreamProxyController;
 use App\Http\Controllers\MediaMtxAuthController;
@@ -17,6 +19,8 @@ Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
 Route::post('/login', [AuthController::class, 'login'])->name('login.attempt');
 Route::get('/drone/share/{token}', [DroneShareController::class, 'show'])->name('drone.share.show');
 Route::get('/drone/share/{token}/stream', [DroneShareController::class, 'stream'])->name('drone.share.stream');
+Route::get('/drone/gps/{streamKey}', [DroneGpsController::class, 'companion'])->name('drone.gps.companion');
+Route::post('/drone/gps/{streamKey}', [DroneGpsController::class, 'push'])->name('drone.gps.push');
 Route::post('/api/mediamtx/auth', MediaMtxAuthController::class)->name('api.mediamtx.auth');
 
 // Protected Command Center routes (Admin & Viewer)
@@ -62,9 +66,13 @@ Route::middleware('auth')->group(function (): void {
             Route::post('/drones/{drone}/regenerate-key', [DroneController::class, 'regenerateKey'])->name('api.drones.regenerate_key');
             Route::delete('/drones/{drone}', [DroneController::class, 'destroy'])->name('api.drones.destroy');
             Route::post('/drones/{drone}/logs', [DroneController::class, 'storeLog'])->name('api.drones.logs.store');
+            Route::post('/drones/{drone}/location', [DroneGpsController::class, 'updateAuthenticated'])->name('api.drones.location');
             Route::get('/drones/{drone}/share-links', [DroneController::class, 'shareLinks'])->name('api.drones.share_links.index');
             Route::post('/drones/{drone}/share-links', [DroneController::class, 'storeShareLink'])->name('api.drones.share_links.store');
             Route::delete('/drone-share-links/{shareLink}', [DroneController::class, 'revokeShareLink'])->name('api.drone_share_links.revoke');
+
+            Route::get('/audit-logs', [AuditLogController::class, 'index'])->name('api.audit_logs.index');
+            Route::get('/audit-logs/export', [AuditLogController::class, 'export'])->name('api.audit_logs.export');
 
             Route::post('/sync/sources', [SyncController::class, 'sync'])->name('api.sync.sources');
             Route::post('/sync/bulk-import', [SyncController::class, 'bulkImport'])->name('api.sync.bulk');

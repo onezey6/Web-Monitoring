@@ -694,6 +694,20 @@
                     <div class="text-emerald-600 dark:text-emerald-300 break-all select-all" x-text="pilotDetailDrone?.webrtc_playback_url"></div>
                 </div>
 
+                <div class="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3 space-y-1.5">
+                    <div class="flex items-center justify-between font-mono text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
+                        <span>2. LINK PELACAK GPS HP PILOT (Buka di HP Lapangan)</span>
+                        <div class="flex items-center gap-1.5">
+                            <button type="button" @click.prevent="copyText(pilotDetailDrone?.gps_companion_url, 'Link Pelacak GPS Pilot disalin!')"
+                                    class="px-2 py-0.5 rounded bg-emerald-500 text-slate-950 font-bold cursor-pointer">Salin</button>
+                            <a :href="pilotDetailDrone?.gps_companion_url" target="_blank" rel="noopener"
+                               class="px-2 py-0.5 rounded border border-emerald-400/60 text-emerald-200 font-bold">Buka</a>
+                        </div>
+                    </div>
+                    <div class="font-mono text-[11px] text-slate-800 dark:text-slate-200 break-all select-all" x-text="pilotDetailDrone?.gps_companion_url"></div>
+                    <p class="text-[10px] text-slate-500 dark:text-slate-400">Pilot cukup membuka link ini di HP lapangan &amp; klik Mulai — ikon drone di Peta Operasi akan bergerak real-time.</p>
+                </div>
+
                 <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
                     <button x-show="isAdmin" type="button" @click.prevent="regenerateKey(pilotDetailDrone)"
                             class="px-3 py-1.5 rounded-lg border border-rose-500/50 text-rose-600 dark:text-rose-300 hover:bg-rose-500/15 font-mono text-xs cursor-pointer">
@@ -1419,6 +1433,10 @@ function dronePortal(config) {
         mapInstance: null,
         mapTileLayer: null,
         mapMarkersLayer: null,
+        mapMarkerRefs: {},
+        mapTrailCoords: {},
+        mapTrailLines: {},
+        mapHasFittedBounds: false,
         mapLayer: 'dark',
         form: {
             drone_code: '',
@@ -1495,6 +1513,13 @@ function dronePortal(config) {
                         if (!updated) return;
                         existing.status = updated.status;
                         existing.last_live_at = updated.last_live_at;
+                        existing.latitude = updated.latitude;
+                        existing.longitude = updated.longitude;
+                        existing.altitude_m = updated.altitude_m;
+                        existing.heading_deg = updated.heading_deg;
+                        existing.speed_kmh = updated.speed_kmh;
+                        existing.battery_pct = updated.battery_pct;
+                        existing.gps_updated_at = updated.gps_updated_at;
                         if (updated.webrtc_whep_url) {
                             existing.webrtc_whep_url = updated.webrtc_whep_url;
                         }
@@ -1512,8 +1537,8 @@ function dronePortal(config) {
                     }
                 });
 
-                if (json.changed && this.activeTab === 'map') {
-                    this.$nextTick(() => this.renderMapMarkers());
+                if (this.activeTab === 'map') {
+                    this.$nextTick(() => this.renderMapMarkers(false));
                 }
                 if (json.changed && this.activeTab === 'logs') {
                     this.fetchLogs();
@@ -2114,48 +2139,104 @@ function dronePortal(config) {
             this.mapTileLayer = window.L.tileLayer(urls[style] || urls.dark, { maxZoom: 20 }).addTo(this.mapInstance);
         },
 
-        renderMapMarkers() {
+        renderMapMarkers(fitBounds = true) {
             if (!this.mapInstance || !this.mapMarkersLayer || !window.L) return;
-            this.mapMarkersLayer.clearLayers();
             const bounds = [];
+            const seenIds = new Set();
 
             this.drones.forEach((d) => {
                 if (d.latitude == null || d.longitude == null) return;
+                const latLng = [Number(d.latitude), Number(d.longitude)];
+                seenIds.add(d.id);
                 const isLive = d.status === 'Live';
+                const heading = Number.isFinite(Number(d.heading_deg)) ? Number(d.heading_deg) : 0;
+
                 const icon = window.L.divIcon({
                     className: 'drone-map-pin',
-                    html: `<div style="width:32px;height:32px;border-radius:999px;background:${isLive ? '#10B981' : '#F59E0B'};border:2px solid #09090B;display:grid;place-items:center;box-shadow:0 0 16px ${isLive ? 'rgba(16,185,129,0.7)' : 'rgba(245,158,11,0.6)'};">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#09090B" stroke-width="2.4"><path d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/></svg>
+                    html: `<div style="width:34px;height:34px;border-radius:999px;background:${isLive ? '#10B981' : '#F59E0B'};border:2px solid #09090B;display:grid;place-items:center;box-shadow:0 0 18px ${isLive ? 'rgba(16,185,129,0.75)' : 'rgba(245,158,11,0.6)'};transition:transform .3s ease;transform:rotate(${heading}deg);">
+                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#09090B" stroke-width="2.4"><path d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/></svg>
                     </div>`,
-                    iconSize: [32, 32],
-                    iconAnchor: [16, 16],
+                    iconSize: [34, 34],
+                    iconAnchor: [17, 17],
                 });
 
-                const marker = window.L.marker([d.latitude, d.longitude], { icon }).addTo(this.mapMarkersLayer);
                 const safeCode = escapeDroneHtml(d.drone_code);
                 const safeStatus = escapeDroneHtml(d.status);
                 const safeName = escapeDroneHtml(d.name);
                 const safeModel = escapeDroneHtml(d.drone_model);
                 const safeMission = escapeDroneHtml(d.sector_mission || '-');
+                const altStr = d.altitude_m != null ? `${Math.round(Number(d.altitude_m))}m` : '-';
+                const spdStr = d.speed_kmh != null ? `${Number(d.speed_kmh).toFixed(1)} km/j` : '-';
+                const batStr = d.battery_pct != null ? `${d.battery_pct}%` : '-';
+                const gpsTime = d.gps_updated_at ? this.formatDateTime(d.gps_updated_at) : 'Statis';
                 const watchBtnLabel = isLive ? '▶ Tonton Live Realtime' : 'Buka Player Fokus';
                 const watchBtnBg = isLive ? '#10B981' : '#F59E0B';
-                marker.bindPopup(`
-                    <div style="min-width:220px;font-family:monospace">
+                const popupHtml = `
+                    <div style="min-width:230px;font-family:monospace">
                         <div style="font-weight:700;color:${isLive ? '#34D399' : '#FDBA74'}">${safeCode} · ${safeStatus}</div>
                         <div style="font-weight:700;margin-top:2px">${safeName}</div>
                         <div style="font-size:11px;opacity:.8">${safeModel}</div>
                         <div style="font-size:11px;margin-top:4px">${safeMission}</div>
+                        <div style="font-size:10px;margin-top:6px;padding:4px 6px;border-radius:6px;background:rgba(15,23,42,0.85);color:#67E8F9">
+                            ALT: ${altStr} · SPD: ${spdStr} · BAT: ${batStr}<br/>
+                            GPS: ${escapeDroneHtml(gpsTime)}
+                        </div>
                         <button type="button"
                                 onclick="window.dispatchEvent(new CustomEvent('drone-open-focus',{detail:{id:${Number(d.id)}}}))"
                                 style="margin-top:8px;width:100%;padding:6px 10px;border-radius:8px;border:0;background:${watchBtnBg};color:#09090B;font-weight:700;font-size:11px;cursor:pointer;">
                             ${watchBtnLabel}
                         </button>
                     </div>
-                `);
-                bounds.push([d.latitude, d.longitude]);
+                `;
+
+                if (this.mapMarkerRefs[d.id]) {
+                    this.mapMarkerRefs[d.id].setLatLng(latLng);
+                    this.mapMarkerRefs[d.id].setIcon(icon);
+                    this.mapMarkerRefs[d.id].setPopupContent(popupHtml);
+                } else {
+                    const marker = window.L.marker(latLng, { icon }).addTo(this.mapMarkersLayer);
+                    marker.bindPopup(popupHtml);
+                    this.mapMarkerRefs[d.id] = marker;
+                }
+
+                // Append moving flight trail polyline when coordinates change
+                const trail = this.mapTrailCoords[d.id] || [];
+                const lastPoint = trail[trail.length - 1];
+                if (!lastPoint || lastPoint[0] !== latLng[0] || lastPoint[1] !== latLng[1]) {
+                    trail.push(latLng);
+                    if (trail.length > 60) trail.shift();
+                    this.mapTrailCoords[d.id] = trail;
+                }
+                if (trail.length >= 2) {
+                    if (this.mapTrailLines[d.id]) {
+                        this.mapTrailLines[d.id].setLatLngs(trail);
+                    } else {
+                        this.mapTrailLines[d.id] = window.L.polyline(trail, {
+                            color: isLive ? '#10B981' : '#F59E0B',
+                            weight: 2.5,
+                            opacity: 0.75,
+                            dashArray: '5, 6',
+                        }).addTo(this.mapMarkersLayer);
+                    }
+                }
+
+                bounds.push(latLng);
             });
 
-            if (bounds.length > 0) {
+            Object.keys(this.mapMarkerRefs).forEach((key) => {
+                const numericId = Number(key);
+                if (!seenIds.has(numericId)) {
+                    this.mapMarkersLayer.removeLayer(this.mapMarkerRefs[key]);
+                    delete this.mapMarkerRefs[key];
+                    if (this.mapTrailLines[key]) {
+                        this.mapMarkersLayer.removeLayer(this.mapTrailLines[key]);
+                        delete this.mapTrailLines[key];
+                    }
+                }
+            });
+
+            if (bounds.length > 0 && (fitBounds || !this.mapHasFittedBounds)) {
+                this.mapHasFittedBounds = true;
                 this.mapInstance.fitBounds(bounds, { padding: [48, 48], maxZoom: 15 });
             }
         },

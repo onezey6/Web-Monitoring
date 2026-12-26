@@ -320,6 +320,24 @@
                             <span>Kelola Akun</span>
                         </button>
 
+                        <button x-show="isAdmin" type="button"
+                                @click.prevent="toolsOpen = false; window.dispatchEvent(new CustomEvent('open-audit-modal'))"
+                                class="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-left text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/15 transition-colors cursor-pointer">
+                            <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+                            </svg>
+                            <span>Log Audit Login</span>
+                        </button>
+
+                        <button type="button"
+                                @click.prevent="toolsOpen = false; window.dispatchEvent(new CustomEvent('toggle-hybrid-drone'))"
+                                class="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-left text-amber-700 dark:text-amber-300 hover:bg-amber-500/15 transition-colors cursor-pointer">
+                            <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
+                            </svg>
+                            <span>Hybrid TV Wall (Drone)</span>
+                        </button>
+
                         <div class="my-1 border-t border-slate-200 dark:border-slate-800"></div>
 
                         <a href="{{ route('api.incidents.export') }}"
@@ -4920,6 +4938,285 @@ function cameraPlayer(cam, slotIndex = 0) {
                 document.removeEventListener('visibilitychange', this._visHandler);
                 this._visHandler = null;
             }
+        },
+    };
+}
+</script>
+
+{{-- HYBRID LIVE DRONE OVERLAY DOCK (CCTV + LIVE DRONE DALAM 1 LAYAR) --}}
+<div x-data="hybridDroneDock({ baseUrl: '{{ url('/') }}' })"
+     x-init="init()"
+     @toggle-hybrid-drone.window="toggleDock()"
+     class="fixed bottom-4 right-4 z-50 flex flex-col items-end gap-2">
+
+    {{-- Floating Trigger Pill when Live Drone is ON AIR and Dock is minimized --}}
+    <button type="button"
+            x-show="!dockOpen && liveDrones.length > 0" x-cloak
+            @click.prevent="openDock()"
+            class="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-slate-950/95 border border-emerald-400/70 text-emerald-300 font-mono text-xs font-bold shadow-[0_0_24px_rgba(16,185,129,0.35)] hover:bg-emerald-500/20 transition-all cursor-pointer">
+        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+        <span x-text="'HYBRID DRONE · ' + liveDrones.length + ' ON AIR'"></span>
+    </button>
+
+    {{-- Expandable Hybrid Live Drone Panel --}}
+    <div x-show="dockOpen" x-cloak x-transition
+         class="rounded-2xl hud-glass border border-amber-500/50 bg-[#05080F]/95 shadow-2xl overflow-hidden flex flex-col transition-all"
+         :class="expanded ? 'w-[92vw] sm:w-[760px]' : 'w-[92vw] sm:w-[420px]'">
+        <div class="px-3.5 py-2 border-b border-amber-500/30 bg-black/50 flex items-center justify-between gap-2 font-mono text-xs">
+            <div class="flex items-center gap-2 min-w-0">
+                <span class="w-2 h-2 rounded-full shrink-0" :class="liveDrones.length > 0 ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'"></span>
+                <span class="font-bold text-amber-300 truncate" x-text="'HYBRID DRONE WALL (' + liveDrones.length + ' ON AIR)'"></span>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" @click.prevent="expanded = !expanded"
+                        class="px-2 py-0.5 rounded border border-slate-700 text-[10px] text-slate-300 hover:border-amber-400 cursor-pointer"
+                        x-text="expanded ? 'Kecil' : 'Besar'"></button>
+                <a href="{{ route('drone.index') }}"
+                   class="px-2 py-0.5 rounded border border-cyan-500/40 text-[10px] text-cyan-300 hover:bg-cyan-500/15">Portal</a>
+                <button type="button" @click.prevent="closeDock()"
+                        class="px-2 py-0.5 rounded border border-rose-500/40 text-[10px] text-rose-300 hover:bg-rose-500/15 cursor-pointer">✕</button>
+            </div>
+        </div>
+
+        <div class="p-2.5">
+            <div x-show="liveDrones.length === 0" class="py-6 px-4 text-center font-mono text-xs text-slate-400 space-y-1">
+                <div class="text-amber-300 font-bold">BELUM ADA DRONE ON AIR</div>
+                <p class="text-[11px]">Video udara akan otomatis tampil di sini begitu pilot menyalakan siaran.</p>
+            </div>
+
+            <div x-show="liveDrones.length > 0" class="grid gap-2"
+                 :class="liveDrones.length >= 2 && expanded ? 'grid-cols-2' : 'grid-cols-1'">
+                <template x-for="drone in liveDrones.slice(0, 2)" :key="drone.id">
+                    <div class="relative aspect-video rounded-xl overflow-hidden border border-emerald-500/40 bg-black"
+                         x-data="hybridDroneTile(drone)"
+                         x-init="connect()"
+                         @hybrid-dock-close.window="disconnect()">
+                        <video x-ref="vid" autoplay muted playsinline controls class="w-full h-full object-cover bg-black"></video>
+                        <div class="absolute top-1.5 left-1.5 px-2 py-0.5 rounded bg-black/75 border border-emerald-400/50 text-[10px] font-mono font-bold text-emerald-300 backdrop-blur pointer-events-none">
+                            <span x-text="drone.drone_code + ' · ' + drone.name"></span>
+                        </div>
+                    </div>
+                </template>
+            </div>
+        </div>
+    </div>
+</div>
+
+{{-- MODAL LOG AUDIT LOGIN (ADMIN ONLY) --}}
+<div x-data="loginAuditModal({ baseUrl: '{{ url('/') }}' })"
+     @open-audit-modal.window="open()"
+     x-show="isOpen" x-cloak
+     class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-4xl hud-card hud-bracket rounded-2xl border border-emerald-500/40 bg-[#070B14] text-slate-100 overflow-hidden flex flex-col max-h-[88vh]"
+         @click.outside="isOpen = false">
+        <div class="px-5 py-3.5 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
+            <div>
+                <h3 class="text-base font-bold text-white">Log Audit Login Command Center</h3>
+                <p class="text-xs font-mono text-slate-400">Rekam jejak login berhasil, gagal, terkunci, dan logout (IP, waktu WIB, perangkat).</p>
+            </div>
+            <div class="flex items-center gap-2 font-mono text-xs">
+                <select x-model="statusFilter" @change="load()"
+                        class="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1 text-xs text-slate-200">
+                    <option value="">Semua Status</option>
+                    <option value="success">SUCCESS</option>
+                    <option value="failed">FAILED</option>
+                    <option value="locked">LOCKED</option>
+                    <option value="logout">LOGOUT</option>
+                </select>
+                <a href="{{ route('api.audit_logs.export') }}"
+                   class="px-3 py-1 rounded-lg border border-emerald-500/50 bg-emerald-500/15 text-emerald-300 font-bold">Export CSV</a>
+                <button type="button" @click.prevent="isOpen = false"
+                        class="px-2.5 py-1 rounded-lg border border-slate-700 text-slate-300 hover:text-white cursor-pointer">✕</button>
+            </div>
+        </div>
+        <div class="overflow-auto flex-1">
+            <table class="w-full text-left text-xs font-mono">
+                <thead class="bg-slate-900/90 text-[10px] uppercase text-slate-400 border-b border-slate-800 sticky top-0">
+                    <tr>
+                        <th class="px-4 py-2.5">Waktu (WIB)</th>
+                        <th class="px-4 py-2.5">Status</th>
+                        <th class="px-4 py-2.5">User / Identifier</th>
+                        <th class="px-4 py-2.5">Role</th>
+                        <th class="px-4 py-2.5">IP Address</th>
+                        <th class="px-4 py-2.5">Perangkat</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-800/80">
+                    <tr x-show="loading"><td colspan="6" class="px-4 py-8 text-center text-slate-400">Memuat log audit...</td></tr>
+                    <tr x-show="!loading && logs.length === 0"><td colspan="6" class="px-4 py-8 text-center text-slate-400">Belum ada catatan aktivitas login.</td></tr>
+                    <template x-for="row in logs" :key="row.id">
+                        <tr class="hover:bg-white/[0.02]">
+                            <td class="px-4 py-2.5 whitespace-nowrap text-slate-300" x-text="formatTime(row.created_at)"></td>
+                            <td class="px-4 py-2.5 whitespace-nowrap">
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border"
+                                      :class="row.status === 'success'
+                                          ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                                          : (row.status === 'logout'
+                                              ? 'bg-cyan-500/15 border-cyan-500/40 text-cyan-300'
+                                              : 'bg-rose-500/15 border-rose-500/40 text-rose-300')"
+                                      x-text="(row.status || '').toUpperCase()"></span>
+                            </td>
+                            <td class="px-4 py-2.5">
+                                <div class="text-white font-semibold" x-text="row.user_name"></div>
+                                <div class="text-[10px] text-slate-400" x-text="row.identifier"></div>
+                            </td>
+                            <td class="px-4 py-2.5 uppercase text-amber-300" x-text="row.role"></td>
+                            <td class="px-4 py-2.5 text-cyan-300" x-text="row.ip_address"></td>
+                            <td class="px-4 py-2.5 max-w-xs truncate text-slate-400" :title="row.user_agent" x-text="row.user_agent"></td>
+                        </tr>
+                    </template>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script>
+function hybridDroneDock(cfg) {
+    return {
+        baseUrl: cfg.baseUrl,
+        dockOpen: false,
+        expanded: false,
+        liveDrones: [],
+
+        init() {
+            this.poll();
+            setInterval(() => {
+                if (!document.hidden) this.poll();
+            }, 6000);
+        },
+
+        toggleDock() {
+            if (this.dockOpen) {
+                this.closeDock();
+            } else {
+                this.openDock();
+            }
+        },
+
+        openDock() {
+            this.dockOpen = true;
+            this.poll();
+        },
+
+        closeDock() {
+            this.dockOpen = false;
+            window.dispatchEvent(new CustomEvent('hybrid-dock-close'));
+        },
+
+        async poll() {
+            try {
+                const res = await fetch(`${this.baseUrl}/api/drones/sync-live`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '',
+                    },
+                    body: JSON.stringify({ status: 'Live' }),
+                });
+                if (!res.ok) return;
+                const json = await res.json();
+                this.liveDrones = (json.data || []).filter((d) => d.status === 'Live');
+            } catch (_) {}
+        },
+    };
+}
+
+function hybridDroneTile(drone) {
+    return {
+        drone,
+        pc: null,
+        hls: null,
+
+        async connect() {
+            const video = this.$refs.vid;
+            if (!video) return;
+            const whepUrl = this.drone.webrtc_whep_url || (this.drone.webrtc_playback_url ? this.drone.webrtc_playback_url.replace(/\/+$/, '') + '/whep' : '');
+            if (whepUrl && typeof RTCPeerConnection !== 'undefined') {
+                try {
+                    const pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
+                    const stream = new MediaStream();
+                    let attached = false;
+                    pc.addTransceiver('video', { direction: 'recvonly' });
+                    pc.addTransceiver('audio', { direction: 'recvonly' });
+                    pc.ontrack = (e) => {
+                        if (e.track) stream.addTrack(e.track);
+                        if (!attached) {
+                            attached = true;
+                            video.srcObject = stream;
+                            video.play().catch(() => {});
+                        }
+                    };
+                    const offer = await pc.createOffer();
+                    await pc.setLocalDescription(offer);
+                    await new Promise((r) => {
+                        if (pc.iceGatheringState === 'complete') return r();
+                        const t = setTimeout(r, 350);
+                        pc.onicegatheringstatechange = () => {
+                            if (pc.iceGatheringState === 'complete') { clearTimeout(t); r(); }
+                        };
+                    });
+                    const res = await fetch(whepUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/sdp' },
+                        body: pc.localDescription.sdp,
+                    });
+                    if (res.ok) {
+                        await pc.setRemoteDescription({ type: 'answer', sdp: await res.text() });
+                        this.pc = pc;
+                        return;
+                    }
+                    pc.close();
+                } catch (_) {}
+            }
+            if (window.Hls && window.Hls.isSupported() && this.drone.proxy_stream_url) {
+                const hls = new window.Hls({ lowLatencyMode: true, liveSyncDurationCount: 1 });
+                this.hls = hls;
+                hls.loadSource(this.drone.proxy_stream_url);
+                hls.attachMedia(video);
+                hls.on(window.Hls.Events.MANIFEST_PARSED, () => video.play().catch(() => {}));
+            }
+        },
+
+        disconnect() {
+            if (this.pc) { try { this.pc.close(); } catch (_) {} this.pc = null; }
+            if (this.hls) { this.hls.destroy(); this.hls = null; }
+        },
+    };
+}
+
+function loginAuditModal(cfg) {
+    return {
+        baseUrl: cfg.baseUrl,
+        isOpen: false,
+        loading: false,
+        statusFilter: '',
+        logs: [],
+
+        open() {
+            this.isOpen = true;
+            this.load();
+        },
+
+        async load() {
+            this.loading = true;
+            try {
+                const qs = this.statusFilter ? `?status=${encodeURIComponent(this.statusFilter)}` : '';
+                const res = await fetch(`${this.baseUrl}/api/audit-logs${qs}`, { headers: { 'Accept': 'application/json' } });
+                if (res.ok) {
+                    const json = await res.json();
+                    this.logs = json.data || [];
+                }
+            } catch (_) {} finally {
+                this.loading = false;
+            }
+        },
+
+        formatTime(iso) {
+            if (!iso) return '-';
+            const d = new Date(iso);
+            return Number.isNaN(d.getTime()) ? '-' : d.toLocaleString('id-ID', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
         },
     };
 }

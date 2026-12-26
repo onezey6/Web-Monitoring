@@ -36,9 +36,14 @@ class Drone extends Model
         'use_proxy',
         'latitude',
         'longitude',
+        'altitude_m',
+        'heading_deg',
+        'speed_kmh',
+        'battery_pct',
         'status',
         'notes',
         'last_live_at',
+        'gps_updated_at',
     ];
 
     protected $appends = [
@@ -55,7 +60,12 @@ class Drone extends Model
             'use_proxy' => 'boolean',
             'latitude' => 'float',
             'longitude' => 'float',
+            'altitude_m' => 'float',
+            'heading_deg' => 'integer',
+            'speed_kmh' => 'float',
+            'battery_pct' => 'integer',
             'last_live_at' => 'datetime',
+            'gps_updated_at' => 'datetime',
         ];
     }
 
@@ -236,6 +246,37 @@ class Drone extends Model
         $base = rtrim($this->webrtc_playback_url, '/').'/whep';
 
         return self::appendQueryParam($base, 'st', $shareToken);
+    }
+
+    /**
+     * Deterministic per-drone HMAC token for Pilot GPS Companion updates (rotates automatically if stream_key changes).
+     */
+    public static function generateGpsToken(string $streamKey): string
+    {
+        return substr(hash_hmac('sha256', "gps|{$streamKey}", self::signingSecret()), 0, 32);
+    }
+
+    /**
+     * Verify Pilot GPS Companion token against the drone's current stream_key.
+     */
+    public static function verifyGpsToken(string $streamKey, string $token): bool
+    {
+        if (trim($token) === '') {
+            return false;
+        }
+
+        return hash_equals(self::generateGpsToken($streamKey), trim($token));
+    }
+
+    /**
+     * Direct mobile-friendly URL for the field pilot to stream live GPS coordinates from their phone.
+     */
+    public function getGpsCompanionUrlAttribute(): string
+    {
+        return route('drone.gps.companion', [
+            'streamKey' => $this->stream_key,
+            't' => self::generateGpsToken($this->stream_key),
+        ]);
     }
 
     /**

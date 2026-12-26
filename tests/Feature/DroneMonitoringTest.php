@@ -413,4 +413,79 @@ class DroneMonitoringTest extends TestCase
         $this->assertSame('Live', $liveDrone->fresh()->status);
         $this->assertSame('Standby', $idleDrone->fresh()->status);
     }
+
+    public function test_pilot_gps_companion_updates_drone_telemetry_and_blocks_invalid_tokens(): void
+    {
+        $drone = Drone::factory()->create([
+            'drone_code' => 'DRN-001',
+            'stream_key' => 'drone01-gpstest',
+            'latitude' => -6.1753924,
+            'longitude' => 106.8271528,
+        ]);
+
+        $validToken = Drone::generateGpsToken($drone->stream_key);
+
+        // Invalid token must be rejected
+        $this->get("/drone/gps/{$drone->stream_key}?t=invalidtoken")->assertForbidden();
+        $this->postJson("/drone/gps/{$drone->stream_key}", [
+            't' => 'invalidtoken',
+            'latitude' => -6.2001,
+            'longitude' => 106.8166,
+        ])->assertForbidden();
+
+        // Valid signed companion page opens cleanly and pushes live telemetry
+        $this->get("/drone/gps/{$drone->stream_key}?t={$validToken}")
+            ->assertOk()
+            ->assertSee('Pilot GPS Companion');
+
+        $this->postJson("/drone/gps/{$drone->stream_key}", [
+            't' => $validToken,
+            'latitude' => -6.2012345,
+            'longitude' => 106.8212345,
+            'altitude_m' => 125.5,
+            'heading_deg' => 180,
+            'speed_kmh' => 34.2,
+            'battery_pct' => 78,
+        ])->assertOk()->assertJsonPath('ok', true);
+
+        $fresh = $drone->fresh();
+        $this->assertEqualsWithDelta(-6.2012345, (float) $fresh->latitude, 0.0001);
+        $this->assertSame(180, $fresh->heading_deg);
+        $this->assertSame(78, $fresh->battery_pct);
+        $this->assertNotNull($fresh->gps_updated_at);
+    }
+
+    public function test_login_audit_logs_record_auth_events_and_restrict_access_to_admins(): void
+    {
+        $admin = User::factory()->create([
+            'email' => 'audit-admin@example.com',
+            'password' => 'SecretPass123!',
+            'role' => 'admin',
+        ]);
+        $viewer = User::factory()->create(['role' => 'viewer']);
+
+        // Failed login attempt is audited
+        $this->postJson('/login', [
+            'email' => 'audit-admin@example.com',
+            'password' => 'WrongPassword!',
+        ])->assertUnprocessable();
+
+        // Successful login is audited
+        $this->postJson('/login', [
+            'email' => 'audit-admin@example.com',
+            'password' => 'SecretPass123!',
+        ])->assertOk();
+
+        // Viewer cannot read audit logs
+        $this->actingAs($viewer)->getJson('/api/audit-logs')->assertForbidden();
+
+        // Admin can read and export CSV
+        $this->actingAs($admin)->getJson('/api/audit-logs')
+            ->assertOk()
+            ->assertJsonCount(2, 'data');
+
+        $csv = $this->actingAs($admin)->get('/api/audit-logs/export');
+        $csv->assertOk();
+        $this->assertStringContainsString('audit-admin@example.com', $csv->streamedContent());
+    }
 }
