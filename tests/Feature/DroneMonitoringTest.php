@@ -4,6 +4,8 @@ namespace Tests\Feature;
 
 use App\Models\Camera;
 use App\Models\Drone;
+use App\Models\DroneLog;
+use App\Models\DroneShareLink;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
@@ -207,5 +209,99 @@ class DroneMonitoringTest extends TestCase
 
         $this->assertSame('Live', $activeDrone->fresh()->status);
         $this->assertSame('Standby', $stoppedDrone->fresh()->status);
+        $this->assertDatabaseHas('drone_logs', [
+            'drone_id' => $activeDrone->id,
+            'log_type' => 'flight_session',
+            'ended_at' => null,
+        ]);
+    }
+
+    public function test_drone_operation_logs_incident_recording_and_csv_export(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $viewer = User::factory()->create(['role' => 'viewer']);
+        $drone = Drone::factory()->create([
+            'drone_code' => 'DRN-001',
+            'pilot_name' => 'Tim Udara 01',
+            'sector_mission' => 'Ring 1 Monas',
+            'status' => 'Standby',
+        ]);
+
+        // Transition Standby -> Live -> Standby automatically creates and closes a flight_session log
+        $this->actingAs($admin)->patchJson("/api/drones/{$drone->id}/status", ['status' => 'Live'])->assertOk();
+        $this->assertSame(1, DroneLog::query()->where('drone_id', $drone->id)->where('log_type', 'flight_session')->whereNull('ended_at')->count());
+
+        $this->actingAs($admin)->patchJson("/api/drones/{$drone->id}/status", ['status' => 'Standby'])->assertOk();
+        $this->assertSame(1, DroneLog::query()->where('drone_id', $drone->id)->where('log_type', 'flight_session')->whereNotNull('ended_at')->count());
+
+        // Viewer cannot record incidents, Admin can
+        $this->actingAs($viewer)->postJson("/api/drones/{$drone->id}/logs", [
+            'severity' => 'warning',
+            'note' => 'Blocked viewer note',
+        ])->assertForbidden();
+
+        $this->actingAs($admin)->postJson("/api/drones/{$drone->id}/logs", [
+            'severity' => 'critical',
+            'sector_mission' => 'Gerbang Utama Monas',
+            'note' => 'Kepadatan massa terpantau dari udara',
+        ])->assertCreated();
+
+        // Both Admin and Viewer can list and export CSV
+        $this->actingAs($viewer)->getJson('/api/drone-logs')
+            ->assertOk()
+            ->assertJsonCount(2, 'data');
+
+        $csv = $this->actingAs($viewer)->get('/api/drone-logs/export');
+        $csv->assertOk();
+        $this->assertStringContainsString('text/csv', (string) $csv->headers->get('Content-Type'));
+        $this->assertStringContainsString('Kepadatan massa terpantau dari udara', $csv->streamedContent());
+    }
+
+    public function test_expiring_guest_share_links_lifecycle_and_public_access(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $viewer = User::factory()->create(['role' => 'viewer']);
+        $drone = Drone::factory()->create([
+            'drone_code' => 'DRN-001',
+            'stream_mode' => 'RTMP_INGEST',
+            'stream_key' => 'drone01-sharetest',
+            'status' => 'Live',
+        ]);
+
+        // Viewer cannot generate share links
+        $this->actingAs($viewer)->postJson("/api/drones/{$drone->id}/share-links", [
+            'expires_in_minutes' => 60,
+        ])->assertForbidden();
+
+        // Admin generates a 2-hour temporary share link
+        $created = $this->actingAs($admin)->postJson("/api/drones/{$drone->id}/share-links", [
+            'label' => 'Pimpinan Ops Ring 1',
+            'expires_in_minutes' => 120,
+        ]);
+        $created->assertCreated()
+            ->assertJsonPath('link.active', true)
+            ->assertJsonPath('link.label', 'Pimpinan Ops Ring 1');
+
+        $token = (string) $created->json('link.token');
+        $linkId = (int) $created->json('link.id');
+
+        // Unauthenticated guest can open the active share viewer page and increment view count
+        $this->get("/drone/share/{$token}")
+            ->assertOk()
+            ->assertSee('DRN-001')
+            ->assertSee('Pimpinan Ops Ring 1');
+
+        $this->assertSame(1, (int) DroneShareLink::query()->find($linkId)?->views_count);
+
+        // Admin revokes share link -> guest immediately gets 410 Gone
+        $this->actingAs($admin)->deleteJson("/api/drone-share-links/{$linkId}")
+            ->assertOk()
+            ->assertJsonPath('link.active', false);
+
+        $this->get("/drone/share/{$token}")
+            ->assertStatus(410)
+            ->assertSee('Link Pantau Sementara Tidak Aktif');
+
+        $this->get("/drone/share/{$token}/stream")->assertForbidden();
     }
 }

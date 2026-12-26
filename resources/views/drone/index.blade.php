@@ -11,10 +11,36 @@
         droneConfig: @js($droneConfig),
      })"
      x-init="init()"
-     class="min-h-screen flex flex-col">
+     @drone-open-focus.window="openFocusById($event.detail?.id)"
+     @fullscreenchange.window="if (!document.fullscreenElement && tvWallMode) tvWallMode = false"
+     class="min-h-screen flex flex-col"
+     :class="tvWallMode ? 'h-screen overflow-hidden bg-[#05080F]' : 'min-h-screen'">
+
+    {{-- TV WALL COMMAND CENTER FLOATING BAR (ONLY IN TV WALL MODE) --}}
+    <div x-show="tvWallMode" x-cloak
+         class="shrink-0 mx-3 mt-2 rounded-xl hud-glass border border-emerald-400/45 px-4 py-2 flex flex-wrap items-center justify-between gap-3 z-40 shadow-[0_0_24px_rgba(16,185,129,0.2)]">
+        <div class="flex items-center gap-3 font-mono text-xs">
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 font-bold tracking-wider">
+                <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+                DRONE TV WALL
+            </span>
+            <span class="text-amber-300 font-bold" x-text="(kpi.live || 0) + ' ON AIR · ' + (kpi.total || 0) + ' UNIT'"></span>
+            <button type="button" @click.prevent="tvWallLiveOnly = !tvWallLiveOnly"
+                    class="px-2.5 py-0.5 rounded border text-[11px] font-bold transition-colors cursor-pointer"
+                    :class="tvWallLiveOnly ? 'border-emerald-400 bg-emerald-500/20 text-emerald-200' : 'border-slate-700 text-slate-300 hover:border-amber-400'"
+                    x-text="tvWallLiveOnly ? 'Filter: Hanya ON AIR' : 'Filter: Semua Unit'"></button>
+        </div>
+        <div class="flex items-center gap-3 font-mono">
+            <span class="text-sm font-extrabold text-white tracking-wider" x-text="liveClock"></span>
+            <button type="button" @click.prevent="exitTvWall()"
+                    class="px-3 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/35 border border-rose-500/50 text-rose-200 text-xs font-semibold cursor-pointer">
+                Keluar (Esc)
+            </button>
+        </div>
+    </div>
 
     {{-- TOP TACTICAL HEADER (PORTAL DRONE TERPISAH) --}}
-    <header class="sticky top-0 z-30 hud-glass border-b border-slate-300/80 dark:border-amber-500/30">
+    <header x-show="!tvWallMode" class="sticky top-0 z-30 hud-glass border-b border-slate-300/80 dark:border-amber-500/30">
         <div class="w-full px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
             <div class="flex items-center gap-3 min-w-0">
                 <div class="w-9 h-9 rounded-lg bg-amber-500/15 border border-amber-500/50 flex items-center justify-center shrink-0">
@@ -52,6 +78,16 @@
             </div>
 
             <div class="flex items-center gap-2 shrink-0">
+                <button type="button"
+                        @click.prevent="enterTvWall()"
+                        title="Mode TV Wall Layar Penuh Ruang Komando"
+                        class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-emerald-500/50 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-700 dark:text-emerald-300 font-mono text-xs font-bold transition-all cursor-pointer">
+                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 6a2 2 0 012-2h12a2 2 0 012 2v8a2 2 0 01-2 2H6a2 2 0 01-2-2V6zm4 14h8m-4-4v4" />
+                    </svg>
+                    <span class="hidden md:inline">TV Wall</span>
+                </button>
+
                 <button type="button"
                         @click.prevent="guideModalOpen = true"
                         class="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-amber-500/50 bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-300 font-mono text-xs font-semibold transition-all cursor-pointer">
@@ -98,10 +134,11 @@
     </header>
 
     {{-- MAIN WORKSPACE --}}
-    <main class="flex-1 max-w-[1600px] w-full mx-auto px-4 sm:px-6 py-5 space-y-4">
+    <main class="flex-1 w-full mx-auto space-y-4"
+          :class="tvWallMode ? 'p-3 overflow-y-auto' : 'max-w-[1600px] px-4 sm:px-6 py-5'">
 
         {{-- KPI & RTMP GATEWAY BAR --}}
-        <section class="grid grid-cols-2 lg:grid-cols-5 gap-3">
+        <section x-show="!tvWallMode" class="grid grid-cols-2 lg:grid-cols-5 gap-3">
             <div class="hud-card hud-bracket rounded-xl border border-slate-200 dark:border-slate-800 p-3.5">
                 <div class="text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-slate-400">Total Unit Drone</div>
                 <div class="text-2xl font-bold font-mono text-slate-900 dark:text-white mt-0.5" x-text="kpi.total"></div>
@@ -129,7 +166,7 @@
         </section>
 
         {{-- FILTER, MODE SWITCHER & SEARCH BAR --}}
-        <section class="hud-glass rounded-xl border border-slate-200 dark:border-slate-800 p-3 flex flex-wrap items-center justify-between gap-3">
+        <section x-show="!tvWallMode" class="hud-glass rounded-xl border border-slate-200 dark:border-slate-800 p-3 flex flex-wrap items-center justify-between gap-3">
             <div class="flex flex-wrap items-center gap-2">
                 <div class="inline-flex rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-900 p-0.5 text-xs font-mono">
                     <button type="button" @click.prevent="switchTab('wall')"
@@ -141,6 +178,11 @@
                             class="px-3 py-1.5 rounded-md font-semibold transition-colors cursor-pointer"
                             :class="activeTab === 'map' ? 'bg-amber-600 text-white' : 'text-slate-600 dark:text-slate-300 hover:text-amber-400'">
                         Peta Operasi Drone
+                    </button>
+                    <button type="button" @click.prevent="switchTab('logs')"
+                            class="px-3 py-1.5 rounded-md font-semibold transition-colors cursor-pointer"
+                            :class="activeTab === 'logs' ? 'bg-amber-600 text-white' : 'text-slate-600 dark:text-slate-300 hover:text-amber-400'">
+                        Log Operasi &amp; Temuan
                     </button>
                 </div>
 
@@ -199,8 +241,21 @@
                 </button>
             </div>
 
-            <div class="grid grid-cols-1 lg:grid-cols-2 2xl:grid-cols-3 gap-4">
-                <template x-for="drone in drones" :key="drone.id">
+            <div x-show="tvWallMode && tvWallLiveOnly && displayedDrones().length === 0" x-cloak
+                 class="rounded-2xl border border-amber-500/35 bg-black/70 p-10 text-center space-y-3">
+                <div class="font-mono text-sm font-bold text-amber-300">BELUM ADA DRONE YANG SEDANG ON AIR</div>
+                <p class="text-xs font-mono text-slate-400">Menunggu sinyal live dari pilot di medan penugasan — layar ini akan otomatis menampilkan video begitu pilot memulai siaran.</p>
+                <button type="button" @click.prevent="tvWallLiveOnly = false"
+                        class="px-3 py-1.5 rounded-lg border border-amber-500/50 text-amber-300 font-mono text-xs cursor-pointer">
+                    Tampilkan Semua Unit
+                </button>
+            </div>
+
+            <div class="grid gap-4"
+                 :class="tvWallMode
+                     ? (displayedDrones().length <= 1 ? 'grid-cols-1' : (displayedDrones().length <= 4 ? 'grid-cols-1 lg:grid-cols-2' : 'grid-cols-1 lg:grid-cols-2 2xl:grid-cols-3'))
+                     : 'grid-cols-1 lg:grid-cols-2 2xl:grid-cols-3'">
+                <template x-for="drone in displayedDrones()" :key="drone.id">
                     <article class="hud-card hud-bracket hud-glow rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col"
                              x-data="dronePlayerCard(drone)"
                              x-init="initPlayer()"
@@ -283,8 +338,34 @@
                                 </div>
                             </div>
 
+                            {{-- Top-Left Live Telemetry HUD Overlay --}}
+                            <div x-show="useVideoElement() && streamState === 'live'" x-cloak
+                                 class="absolute top-2 left-2 z-10 flex flex-wrap items-center gap-1 font-mono text-[10px] pointer-events-none">
+                                <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-black/75 border border-rose-500/50 text-rose-200 font-bold backdrop-blur">
+                                    <span class="w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse"></span>
+                                    <span x-text="'LIVE ' + liveDuration"></span>
+                                </span>
+                                <span x-show="telemetry.resolution"
+                                      class="px-1.5 py-0.5 rounded bg-black/75 border border-white/15 text-slate-200 backdrop-blur"
+                                      x-text="telemetry.resolution"></span>
+                                <span x-show="telemetry.fps > 0"
+                                      class="px-1.5 py-0.5 rounded bg-black/75 border border-white/15 text-cyan-300 backdrop-blur"
+                                      x-text="telemetry.fps + ' FPS'"></span>
+                                <span x-show="telemetry.rttMs !== null"
+                                      class="px-1.5 py-0.5 rounded bg-black/75 border border-white/15 backdrop-blur"
+                                      :class="telemetry.rttMs < 120 ? 'text-emerald-300' : (telemetry.rttMs < 260 ? 'text-amber-300' : 'text-rose-300')"
+                                      x-text="telemetry.rttMs + 'ms'"></span>
+                            </div>
+
                             {{-- Top-Right Playback Controls Overlay --}}
                             <div class="absolute top-2 right-2 flex items-center gap-1.5 z-10">
+                                <button type="button"
+                                        x-show="useVideoElement() && streamState === 'live'" x-cloak
+                                        @click.prevent="captureCardSnapshot()"
+                                        title="Ambil Foto Bukti + Watermark WIB"
+                                        class="px-2 py-1 rounded bg-black/75 border border-amber-400/50 hover:border-amber-300 text-amber-200 text-[10px] font-mono font-bold backdrop-blur cursor-pointer">
+                                    FOTO
+                                </button>
                                 <template x-if="drone.stream_mode === 'RTMP_INGEST'">
                                     <button type="button"
                                             @click.prevent="toggleLowLatency()"
@@ -302,7 +383,7 @@
                         </div>
 
                         {{-- RTMP Quick-Copy Box & Mission Details --}}
-                        <div class="p-3.5 space-y-2.5 flex-1 flex flex-col justify-between">
+                        <div x-show="!tvWallMode" class="p-3.5 space-y-2.5 flex-1 flex flex-col justify-between">
                             <div class="space-y-2">
                                 <div class="flex items-center justify-between gap-2 text-xs">
                                     <span class="text-slate-600 dark:text-slate-300 truncate"
@@ -354,7 +435,17 @@
                                     </button>
                                 </div>
 
-                                <div x-show="isAdmin" class="flex items-center gap-1.5">
+                                <div x-show="isAdmin" class="flex flex-wrap items-center gap-1.5">
+                                    <button type="button" @click.prevent="openShareModal(drone)"
+                                            title="Buat Link Pantau Sementara (Kedaluwarsa Otomatis)"
+                                            class="px-2 py-1 rounded border border-indigo-500/40 bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-500/20 cursor-pointer">
+                                        Share
+                                    </button>
+                                    <button type="button" @click.prevent="openIncidentModal(drone)"
+                                            title="Catat Temuan / Insiden Udara"
+                                            class="px-2 py-1 rounded border border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300 hover:bg-amber-500/20 cursor-pointer">
+                                        Temuan
+                                    </button>
                                     <button type="button" @click.prevent="cycleStatus(drone)"
                                             title="Ubah Status Cepat (Live / Standby / Offline)"
                                             class="px-2 py-1 rounded border border-emerald-500/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/15 cursor-pointer"
@@ -395,6 +486,93 @@
             </div>
             <div id="drone-tactical-map" class="w-full h-[68vh] rounded-xl border border-amber-500/30 overflow-hidden z-10"></div>
         </section>
+
+        {{-- TAB 3: LOG RIWAYAT OPERASI & TEMUAN UDARA --}}
+        <section x-show="activeTab === 'logs' && !tvWallMode" x-cloak class="space-y-4">
+            <div class="hud-card hud-bracket rounded-xl border border-slate-200 dark:border-slate-800 p-4 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                    <h2 class="text-sm font-bold text-slate-900 dark:text-white">Log Riwayat Operasi &amp; Temuan Udara</h2>
+                    <p class="text-xs font-mono text-slate-500 dark:text-slate-400">Sesi terbang live tercatat otomatis setiap drone mengudara, lengkap dengan catatan temuan lapangan.</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2 font-mono text-xs">
+                    <select x-model="logTypeFilter" @change="fetchLogs()"
+                            class="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs text-slate-800 dark:text-slate-200">
+                        <option value="">Semua Log</option>
+                        <option value="flight_session">Sesi Terbang Live</option>
+                        <option value="incident">Temuan / Insiden Udara</option>
+                    </select>
+                    <button x-show="isAdmin && drones.length > 0" type="button" @click.prevent="openIncidentModal(drones[0])"
+                            class="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-bold cursor-pointer">
+                        + Catat Temuan
+                    </button>
+                    <a :href="baseUrl + '/api/drone-logs/export'"
+                       class="px-3 py-1.5 rounded-lg border border-emerald-500/50 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-700 dark:text-emerald-300 font-bold">
+                        Export CSV
+                    </a>
+                    <button type="button" @click.prevent="fetchLogs()"
+                            class="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-amber-500 cursor-pointer">
+                        Refresh
+                    </button>
+                </div>
+            </div>
+
+            <div class="hud-card hud-bracket rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-xs font-mono">
+                        <thead class="bg-slate-100 dark:bg-slate-900/90 text-[10px] uppercase tracking-wider text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
+                            <tr>
+                                <th class="px-4 py-3">Unit Drone</th>
+                                <th class="px-4 py-3">Jenis</th>
+                                <th class="px-4 py-3">Pilot / Sektor</th>
+                                <th class="px-4 py-3">Catatan / Temuan</th>
+                                <th class="px-4 py-3">Mulai - Selesai</th>
+                                <th class="px-4 py-3">Durasi</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-200 dark:divide-slate-800/80">
+                            <tr x-show="logsLoading">
+                                <td colspan="6" class="px-4 py-8 text-center text-slate-400">Memuat log operasi drone...</td>
+                            </tr>
+                            <tr x-show="!logsLoading && droneLogs.length === 0">
+                                <td colspan="6" class="px-4 py-8 text-center text-slate-400">Belum ada riwayat sesi terbang atau temuan udara tercatat.</td>
+                            </tr>
+                            <template x-for="log in droneLogs" :key="log.id">
+                                <tr class="hover:bg-slate-50 dark:hover:bg-white/[0.02]">
+                                    <td class="px-4 py-3 whitespace-nowrap">
+                                        <span class="px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/40 text-amber-700 dark:text-amber-300 font-bold" x-text="log.drone_code"></span>
+                                        <div class="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5" x-text="log.drone_name"></div>
+                                    </td>
+                                    <td class="px-4 py-3 whitespace-nowrap">
+                                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border"
+                                              :class="log.log_type === 'flight_session'
+                                                  ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-600 dark:text-emerald-300'
+                                                  : (log.severity === 'critical'
+                                                      ? 'bg-rose-500/15 border-rose-500/40 text-rose-500 dark:text-rose-300'
+                                                      : (log.severity === 'warning'
+                                                          ? 'bg-amber-500/15 border-amber-500/40 text-amber-600 dark:text-amber-300'
+                                                          : 'bg-cyan-500/15 border-cyan-500/40 text-cyan-600 dark:text-cyan-300'))"
+                                              x-text="log.log_type === 'flight_session' ? 'SESI LIVE' : ('TEMUAN · ' + (log.severity || 'INFO').toUpperCase())"></span>
+                                    </td>
+                                    <td class="px-4 py-3">
+                                        <div class="text-slate-800 dark:text-slate-200" x-text="log.pilot_name || '-'"></div>
+                                        <div class="text-[11px] text-slate-500 dark:text-slate-400" x-text="log.sector_mission || '-'"></div>
+                                    </td>
+                                    <td class="px-4 py-3 max-w-md text-slate-700 dark:text-slate-200 whitespace-pre-wrap" x-text="log.note || '-'"></td>
+                                    <td class="px-4 py-3 whitespace-nowrap text-[11px] text-slate-500 dark:text-slate-400">
+                                        <div x-text="formatDateTime(log.started_at)"></div>
+                                        <div x-show="log.log_type === 'flight_session'"
+                                             :class="!log.ended_at ? 'text-emerald-400 font-bold' : ''"
+                                             x-text="log.ended_at ? ('s/d ' + formatDateTime(log.ended_at)) : '● Sedang Mengudara'"></div>
+                                    </td>
+                                    <td class="px-4 py-3 whitespace-nowrap text-amber-600 dark:text-amber-300 font-bold"
+                                        x-text="log.log_type === 'flight_session' ? formatDuration(log.duration_seconds) : '-'"></td>
+                                </tr>
+                            </template>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
     </main>
 
     {{-- MODAL FOKUS LAYAR BESAR + REKAM KLIP 15D --}}
@@ -413,17 +591,28 @@
                        x-text="(focusDrone?.drone_model || '') + (focusDrone?.pilot_name ? ' · Pilot: ' + focusDrone.pilot_name : '') + (focusDrone?.sector_mission ? ' · ' + focusDrone.sector_mission : '')"></p>
                 </div>
 
-                <div class="flex items-center gap-2">
+                <div class="flex flex-wrap items-center gap-2">
                     <span x-show="focusDrone && focusDrone.stream_mode === 'RTMP_INGEST'"
                           class="px-2 py-1 rounded-md border font-mono text-[10px] font-bold"
                           :class="focusMode === 'webrtc' ? 'border-emerald-500/60 bg-emerald-500/15 text-emerald-300' : 'border-cyan-500/60 bg-cyan-500/15 text-cyan-200'"
                           x-text="focusMode === 'webrtc' ? '● WEBRTC REALTIME <1s' : '● HLS PROXY'"></span>
                     <button type="button"
                             x-show="focusDrone && (focusDrone.stream_mode === 'RTMP_INGEST' || focusDrone.stream_mode === 'HLS')"
+                            @click.prevent="captureFocusSnapshot()"
+                            class="px-3 py-1.5 rounded-lg border border-amber-500/60 bg-amber-500/15 hover:bg-amber-500/30 text-amber-200 font-mono text-xs font-bold cursor-pointer">
+                        Snapshot Foto
+                    </button>
+                    <button type="button"
+                            x-show="focusDrone && (focusDrone.stream_mode === 'RTMP_INGEST' || focusDrone.stream_mode === 'HLS')"
                             @click.prevent="recordFocusClip()"
                             :disabled="recordingClip"
                             class="px-3 py-1.5 rounded-lg border border-rose-500/60 bg-rose-500/15 hover:bg-rose-500/30 text-rose-200 font-mono text-xs font-bold cursor-pointer disabled:opacity-60"
                             x-text="recordingClip ? ('● MEREKAM ' + clipCountdown + 's') : '● Rekam Klip 15d'"></button>
+                    <button x-show="isAdmin && focusDrone" type="button"
+                            @click.prevent="openIncidentModal(focusDrone)"
+                            class="px-3 py-1.5 rounded-lg border border-cyan-500/50 bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-200 font-mono text-xs font-bold cursor-pointer">
+                        + Temuan
+                    </button>
                     <button type="button" @click.prevent="closeFocus()"
                             class="px-3 py-1.5 rounded-lg border border-slate-700 hover:border-amber-400 text-slate-200 font-mono text-xs cursor-pointer">
                         Tutup (Esc)
@@ -432,6 +621,18 @@
             </div>
 
             <div class="relative aspect-video bg-black flex-1 min-h-0">
+                <div x-show="focusTelemetry.resolution || focusTelemetry.fps > 0" x-cloak
+                     class="absolute top-3 left-3 z-10 flex flex-wrap items-center gap-1.5 font-mono text-[11px] pointer-events-none">
+                    <span x-show="focusTelemetry.resolution"
+                          class="px-2 py-0.5 rounded bg-black/75 border border-white/15 text-slate-200 backdrop-blur"
+                          x-text="focusTelemetry.resolution"></span>
+                    <span x-show="focusTelemetry.fps > 0"
+                          class="px-2 py-0.5 rounded bg-black/75 border border-white/15 text-cyan-300 backdrop-blur"
+                          x-text="focusTelemetry.fps + ' FPS'"></span>
+                    <span x-show="focusTelemetry.rttMs !== null"
+                          class="px-2 py-0.5 rounded bg-black/75 border border-white/15 text-emerald-300 backdrop-blur"
+                          x-text="focusTelemetry.rttMs + ' ms'"></span>
+                </div>
                 <video x-show="focusDrone && (focusDrone.stream_mode === 'RTMP_INGEST' || focusDrone.stream_mode === 'HLS')"
                        x-ref="focusVideoEl"
                        autoplay muted playsinline controls
@@ -666,9 +867,178 @@
             </div>
         </form>
     </div>
+
+    {{-- MODAL CATAT TEMUAN / INSIDEN UDARA --}}
+    <div x-show="incidentModalOpen" x-cloak
+         class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <form @submit.prevent="submitIncident()"
+              class="w-full max-w-lg hud-card hud-bracket rounded-2xl border border-amber-500/40 p-5 space-y-4"
+              @click.outside="incidentModalOpen = false">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                <div>
+                    <h3 class="text-base font-bold text-slate-900 dark:text-white">Catat Temuan / Insiden Udara</h3>
+                    <p class="text-xs font-mono text-amber-500">Laporan tersimpan ke riwayat operasi &amp; dapat diekspor ke CSV.</p>
+                </div>
+                <button type="button" @click.prevent="incidentModalOpen = false" class="text-slate-400 hover:text-white font-mono text-xs cursor-pointer">✕</button>
+            </div>
+
+            <div class="space-y-3 text-xs">
+                <div>
+                    <label class="block font-mono text-[10px] uppercase text-slate-500 dark:text-slate-400 mb-1">Unit Drone</label>
+                    <select x-model="incidentForm.drone_id" required
+                            class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-slate-900 dark:text-white font-mono">
+                        <template x-for="d in drones" :key="d.id">
+                            <option :value="d.id" x-text="d.drone_code + ' · ' + d.name"></option>
+                        </template>
+                    </select>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block font-mono text-[10px] uppercase text-slate-500 dark:text-slate-400 mb-1">Tingkat Urgensi</label>
+                        <select x-model="incidentForm.severity"
+                                class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-slate-900 dark:text-white font-mono">
+                            <option value="info">INFO (Pantauan Normal)</option>
+                            <option value="warning">WARNING (Perlu Perhatian)</option>
+                            <option value="critical">CRITICAL (Prioritas Tinggi)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block font-mono text-[10px] uppercase text-slate-500 dark:text-slate-400 mb-1">Lokasi / Sektor</label>
+                        <input type="text" x-model="incidentForm.sector_mission" placeholder="Sektor / Titik pantauan"
+                               class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-slate-900 dark:text-white">
+                    </div>
+                </div>
+                <div>
+                    <label class="block font-mono text-[10px] uppercase text-slate-500 dark:text-slate-400 mb-1">Deskripsi Temuan *</label>
+                    <textarea x-model="incidentForm.note" rows="3" required placeholder="Tuliskan kondisi lapangan, pergerakan massa, kendala lalu lintas, atau temuan visual..."
+                              class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-slate-900 dark:text-white"></textarea>
+                </div>
+            </div>
+
+            <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-800">
+                <button type="button" @click.prevent="incidentModalOpen = false"
+                        class="px-4 py-2 rounded-lg border border-slate-700 text-slate-300 font-mono text-xs cursor-pointer">Batal</button>
+                <button type="submit" :disabled="savingIncident"
+                        class="px-4 py-2 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-mono text-xs font-bold cursor-pointer disabled:opacity-60"
+                        x-text="savingIncident ? 'Menyimpan...' : 'Simpan Temuan'"></button>
+            </div>
+        </form>
+    </div>
+
+    {{-- MODAL LINK PANTAU SEMENTARA (EXPIRING GUEST SHARE LINK) --}}
+    <div x-show="shareModalDrone" x-cloak
+         class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="w-full max-w-xl hud-card hud-bracket rounded-2xl border border-indigo-500/45 p-5 space-y-4 max-h-[90vh] overflow-y-auto"
+             @click.outside="shareModalDrone = null">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                <div>
+                    <h3 class="text-base font-bold text-slate-900 dark:text-white" x-text="'Link Pantau Sementara: ' + (shareModalDrone?.drone_code || '')"></h3>
+                    <p class="text-xs font-mono text-indigo-400">Bagikan akses tonton live sementara tanpa perlu membuat akun login.</p>
+                </div>
+                <button type="button" @click.prevent="shareModalDrone = null" class="text-slate-400 hover:text-white font-mono text-xs cursor-pointer">✕</button>
+            </div>
+
+            <form @submit.prevent="createShareLink()" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+                <input type="text" x-model="shareForm.label" placeholder="Label (mis. Pimpinan Ops)"
+                       class="sm:col-span-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-slate-900 dark:text-white">
+                <select x-model.number="shareForm.expires_in_minutes"
+                        class="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-slate-900 dark:text-white font-mono">
+                    <option value="30">Aktif 30 Menit</option>
+                    <option value="60">Aktif 1 Jam</option>
+                    <option value="120">Aktif 2 Jam</option>
+                    <option value="360">Aktif 6 Jam</option>
+                    <option value="1440">Aktif 24 Jam</option>
+                </select>
+                <button type="submit" :disabled="creatingShare"
+                        class="px-3 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-mono font-bold cursor-pointer disabled:opacity-60"
+                        x-text="creatingShare ? 'Membuat...' : '+ Buat Link'"></button>
+            </form>
+
+            <div class="space-y-2 max-h-72 overflow-y-auto">
+                <div x-show="shareLinks.length === 0" class="text-center py-6 font-mono text-xs text-slate-400">
+                    Belum ada link pantau sementara untuk unit ini.
+                </div>
+                <template x-for="link in shareLinks" :key="link.id">
+                    <div class="rounded-xl border p-3 space-y-2 text-xs font-mono"
+                         :class="link.active ? 'border-emerald-500/40 bg-emerald-500/[0.05]' : 'border-slate-700 bg-slate-900/40 opacity-65'">
+                        <div class="flex items-center justify-between gap-2">
+                            <div class="font-bold text-slate-900 dark:text-white truncate" x-text="link.label"></div>
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold"
+                                  :class="link.active ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'"
+                                  x-text="link.active ? 'AKTIF' : 'NONAKTIF'"></span>
+                        </div>
+                        <div class="text-[11px] text-cyan-600 dark:text-cyan-300 break-all select-all" x-text="link.url"></div>
+                        <div class="flex flex-wrap items-center justify-between gap-2 text-[10px] text-slate-500 dark:text-slate-400">
+                            <span x-text="'Berlaku s/d: ' + formatDateTime(link.expires_at) + ' · Dilihat ' + link.views_count + 'x'"></span>
+                            <div class="flex items-center gap-1.5">
+                                <button type="button" x-show="link.active"
+                                        @click.prevent="copyText(link.url, 'Link pantau sementara disalin!')"
+                                        class="px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 hover:bg-cyan-500/30 font-bold cursor-pointer">Salin</button>
+                                <a x-show="link.active" :href="link.url" target="_blank" rel="noopener"
+                                   class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 hover:bg-emerald-500/30 font-bold">Buka</a>
+                                <button type="button" x-show="link.active"
+                                        @click.prevent="revokeShareLink(link)"
+                                        class="px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 hover:bg-rose-500/30 font-bold cursor-pointer">Cabut</button>
+                            </div>
+                        </div>
+                    </div>
+                </template>
+            </div>
+        </div>
+    </div>
 </div>
 
 <script>
+function captureDroneSnapshot(videoEl, drone) {
+    if (!videoEl || videoEl.readyState < 2) {
+        return false;
+    }
+    const w = videoEl.videoWidth || 1280;
+    const h = videoEl.videoHeight || 720;
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(videoEl, 0, 0, w, h);
+
+    const barH = Math.max(46, Math.round(h * 0.085));
+    ctx.fillStyle = 'rgba(5, 8, 15, 0.80)';
+    ctx.fillRect(0, h - barH, w, barH);
+    ctx.fillStyle = '#F59E0B';
+    ctx.fillRect(0, h - barH, 6, barH);
+
+    const titleSize = Math.max(13, Math.round(h * 0.023));
+    const subSize = Math.max(11, titleSize - 2);
+    ctx.font = `bold ${titleSize}px monospace`;
+    ctx.fillStyle = '#FFFFFF';
+    const title = `${drone.drone_code || 'DRN'} · ${drone.name || 'Live Drone'}${drone.sector_mission ? ' · ' + drone.sector_mission : ''}`;
+    ctx.fillText(title, 18, h - Math.round(barH * 0.48));
+
+    ctx.font = `${subSize}px monospace`;
+    ctx.fillStyle = '#67E8F9';
+    const nowStr = new Date().toLocaleString('id-ID', { hour12: false }) + ' WIB';
+    const pilotStr = drone.pilot_name ? ` · Pilot: ${drone.pilot_name}` : '';
+    const coordStr = (drone.latitude != null && drone.longitude != null)
+        ? ` · ${Number(drone.latitude).toFixed(5)}, ${Number(drone.longitude).toFixed(5)}`
+        : '';
+    ctx.fillText(`${nowStr}${pilotStr}${coordStr} · MONITORBOS AERIAL OPS`, 18, h - Math.round(barH * 0.16));
+
+    const a = document.createElement('a');
+    a.href = canvas.toDataURL('image/png');
+    a.download = `SNAPSHOT_${drone.drone_code || 'DRONE'}_${Date.now()}.png`;
+    a.click();
+    return true;
+}
+
+function escapeDroneHtml(str) {
+    return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
 async function connectWhepStream(webrtcBaseUrl, videoEl, onDisconnect) {
     if (!webrtcBaseUrl || typeof RTCPeerConnection === 'undefined' || !videoEl) {
         return { ok: false, reason: 'unsupported' };
@@ -768,6 +1138,11 @@ function dronePlayerCard(drone) {
         drone,
         hls: null,
         pc: null,
+        statsTimer: null,
+        durationTimer: null,
+        liveStartedMs: null,
+        liveDuration: '00:00:00',
+        telemetry: { resolution: '', fps: 0, rttMs: null },
         streamState: 'standby',
         preferWebRtc: true,
 
@@ -798,6 +1173,48 @@ function dronePlayerCard(drone) {
             this.$nextTick(() => this.attachStream());
         },
 
+        startTelemetry(video) {
+            clearInterval(this.statsTimer);
+            clearInterval(this.durationTimer);
+            const parsedStart = this.drone.last_live_at ? Date.parse(this.drone.last_live_at) : NaN;
+            this.liveStartedMs = Number.isFinite(parsedStart) ? parsedStart : Date.now();
+            const updateDuration = () => {
+                const sec = Math.max(0, Math.floor((Date.now() - this.liveStartedMs) / 1000));
+                const h = String(Math.floor(sec / 3600)).padStart(2, '0');
+                const m = String(Math.floor((sec % 3600) / 60)).padStart(2, '0');
+                const s = String(sec % 60).padStart(2, '0');
+                this.liveDuration = `${h}:${m}:${s}`;
+            };
+            updateDuration();
+            this.durationTimer = setInterval(updateDuration, 1000);
+
+            this.statsTimer = setInterval(async () => {
+                if (video && video.videoWidth > 0 && video.videoHeight > 0) {
+                    this.telemetry.resolution = `${video.videoWidth}x${video.videoHeight}`;
+                }
+                if (this.pc) {
+                    try {
+                        const stats = await this.pc.getStats();
+                        stats.forEach((report) => {
+                            if (report.type === 'inbound-rtp' && report.kind === 'video' && typeof report.framesPerSecond === 'number') {
+                                this.telemetry.fps = Math.round(report.framesPerSecond);
+                            }
+                            if (report.type === 'candidate-pair' && report.state === 'succeeded' && typeof report.currentRoundTripTime === 'number') {
+                                this.telemetry.rttMs = Math.round(report.currentRoundTripTime * 1000);
+                            }
+                        });
+                    } catch (_) {}
+                }
+            }, 1500);
+        },
+
+        captureCardSnapshot() {
+            const ok = captureDroneSnapshot(this.$refs.videoEl, this.drone);
+            if (!ok) {
+                alert('Video belum siap untuk diambil foto.');
+            }
+        },
+
         toggleLowLatency() {
             this.preferWebRtc = !this.preferWebRtc;
             this.destroyPlayer();
@@ -807,6 +1224,12 @@ function dronePlayerCard(drone) {
         },
 
         destroyPlayer() {
+            clearInterval(this.statsTimer);
+            clearInterval(this.durationTimer);
+            this.statsTimer = null;
+            this.durationTimer = null;
+            this.telemetry = { resolution: '', fps: 0, rttMs: null };
+            this.liveDuration = '00:00:00';
             if (this.pc) {
                 try { this.pc.onconnectionstatechange = null; this.pc.close(); } catch (_) {}
                 this.pc = null;
@@ -859,6 +1282,7 @@ function dronePlayerCard(drone) {
                 if (result.ok) {
                     this.pc = result.pc;
                     this.streamState = 'live';
+                    this.startTelemetry(video);
                     return;
                 }
 
@@ -894,6 +1318,7 @@ function dronePlayerCard(drone) {
                 hls.on(window.Hls.Events.MANIFEST_PARSED, () => {
                     this.streamState = 'live';
                     video.play().catch(() => {});
+                    this.startTelemetry(video);
                 });
                 hls.on(window.Hls.Events.ERROR, (_, data) => {
                     if (data && data.fatal) {
@@ -906,6 +1331,7 @@ function dronePlayerCard(drone) {
                 video.onloadedmetadata = () => {
                     this.streamState = 'live';
                     video.play().catch(() => {});
+                    this.startTelemetry(video);
                 };
                 video.onerror = () => {
                     this.streamState = 'standby';
@@ -941,10 +1367,24 @@ function dronePortal(config) {
         focusDrone: null,
         focusHls: null,
         focusPc: null,
+        focusStatsTimer: null,
+        focusTelemetry: { resolution: '', fps: 0, rttMs: null },
         focusMode: 'webrtc',
+        tvWallMode: false,
+        tvWallLiveOnly: true,
         syncingLive: false,
         recordingClip: false,
         clipCountdown: 15,
+        droneLogs: [],
+        logsLoading: false,
+        logTypeFilter: '',
+        incidentModalOpen: false,
+        savingIncident: false,
+        incidentForm: { drone_id: '', severity: 'info', sector_mission: '', note: '' },
+        shareModalDrone: null,
+        shareLinks: [],
+        creatingShare: false,
+        shareForm: { label: '', expires_in_minutes: 120 },
         mapInstance: null,
         mapTileLayer: null,
         mapMarkersLayer: null,
@@ -968,8 +1408,12 @@ function dronePortal(config) {
             this.updateClock();
             setInterval(() => this.updateClock(), 1000);
             window.addEventListener('keydown', (e) => {
-                if (e.key === 'Escape' && this.focusDrone) {
-                    this.closeFocus();
+                if (e.key === 'Escape') {
+                    if (this.focusDrone) {
+                        this.closeFocus();
+                    } else if (this.tvWallMode) {
+                        this.exitTvWall();
+                    }
                 }
             });
             this.fetchDrones().then(() => {
@@ -1037,6 +1481,9 @@ function dronePortal(config) {
                 if (json.changed && this.activeTab === 'map') {
                     this.$nextTick(() => this.renderMapMarkers());
                 }
+                if (json.changed && this.activeTab === 'logs') {
+                    this.fetchLogs();
+                }
             } catch (_) {
                 // Silent retry on next interval
             } finally {
@@ -1098,6 +1545,180 @@ function dronePortal(config) {
             this.activeTab = tab;
             if (tab === 'map') {
                 this.$nextTick(() => this.initMap());
+            } else if (tab === 'logs') {
+                this.fetchLogs();
+            }
+        },
+
+        displayedDrones() {
+            if (this.tvWallMode && this.tvWallLiveOnly) {
+                return this.drones.filter((d) => d.status === 'Live');
+            }
+            return this.drones;
+        },
+
+        enterTvWall() {
+            this.activeTab = 'wall';
+            this.tvWallMode = true;
+            this.tvWallLiveOnly = this.drones.some((d) => d.status === 'Live');
+            if (document.documentElement.requestFullscreen && !document.fullscreenElement) {
+                document.documentElement.requestFullscreen().catch(() => {});
+            }
+        },
+
+        exitTvWall() {
+            this.tvWallMode = false;
+            if (document.fullscreenElement && document.exitFullscreen) {
+                document.exitFullscreen().catch(() => {});
+            }
+        },
+
+        async fetchLogs() {
+            this.logsLoading = true;
+            try {
+                const params = new URLSearchParams();
+                if (this.logTypeFilter) params.set('log_type', this.logTypeFilter);
+                const res = await fetch(`${this.baseUrl}/api/drone-logs?${params.toString()}`, {
+                    headers: { 'Accept': 'application/json' },
+                });
+                const json = await res.json();
+                this.droneLogs = json.data || [];
+            } catch (_) {
+                this.showToast('Gagal memuat riwayat operasi drone.', 'error');
+            } finally {
+                this.logsLoading = false;
+            }
+        },
+
+        openIncidentModal(drone) {
+            this.incidentForm = {
+                drone_id: drone?.id || (this.drones[0]?.id ?? ''),
+                severity: 'info',
+                sector_mission: drone?.sector_mission || '',
+                note: '',
+            };
+            this.incidentModalOpen = true;
+        },
+
+        async submitIncident() {
+            if (!this.incidentForm.drone_id || !this.incidentForm.note.trim()) return;
+            this.savingIncident = true;
+            try {
+                const res = await fetch(`${this.baseUrl}/api/drones/${this.incidentForm.drone_id}/logs`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': this.csrfToken(),
+                    },
+                    body: JSON.stringify({
+                        severity: this.incidentForm.severity,
+                        sector_mission: this.incidentForm.sector_mission,
+                        note: this.incidentForm.note.trim(),
+                    }),
+                });
+                const json = await res.json();
+                if (res.ok) {
+                    this.incidentModalOpen = false;
+                    this.showToast(json.message || 'Temuan udara tersimpan.');
+                    if (this.activeTab === 'logs') {
+                        this.fetchLogs();
+                    }
+                } else {
+                    this.showToast(json.message || 'Gagal mencatat temuan.', 'error');
+                }
+            } catch (_) {
+                this.showToast('Gangguan koneksi saat mencatat temuan.', 'error');
+            } finally {
+                this.savingIncident = false;
+            }
+        },
+
+        async openShareModal(drone) {
+            this.shareModalDrone = drone;
+            this.shareLinks = [];
+            this.shareForm = { label: `Pantau ${drone.drone_code}`, expires_in_minutes: 120 };
+            await this.fetchShareLinks(drone.id);
+        },
+
+        async fetchShareLinks(droneId) {
+            try {
+                const res = await fetch(`${this.baseUrl}/api/drones/${droneId}/share-links`, {
+                    headers: { 'Accept': 'application/json' },
+                });
+                const json = await res.json();
+                if (res.ok) {
+                    this.shareLinks = json.data || [];
+                }
+            } catch (_) {}
+        },
+
+        async createShareLink() {
+            if (!this.shareModalDrone) return;
+            this.creatingShare = true;
+            try {
+                const res = await fetch(`${this.baseUrl}/api/drones/${this.shareModalDrone.id}/share-links`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': this.csrfToken(),
+                    },
+                    body: JSON.stringify(this.shareForm),
+                });
+                const json = await res.json();
+                if (res.ok && json.link) {
+                    this.showToast(json.message || 'Link pantau sementara dibuat.');
+                    this.copyText(json.link.url, 'Link pantau sementara otomatis disalin!');
+                    await this.fetchShareLinks(this.shareModalDrone.id);
+                } else {
+                    this.showToast(json.message || 'Gagal membuat link sementara.', 'error');
+                }
+            } catch (_) {
+                this.showToast('Gangguan koneksi saat membuat link.', 'error');
+            } finally {
+                this.creatingShare = false;
+            }
+        },
+
+        async revokeShareLink(link) {
+            if (!confirm('Cabut link pantau sementara ini sekarang?')) return;
+            try {
+                const res = await fetch(`${this.baseUrl}/api/drone-share-links/${link.id}`, {
+                    method: 'DELETE',
+                    headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': this.csrfToken() },
+                });
+                if (res.ok && this.shareModalDrone) {
+                    this.showToast('Link pantau sementara dicabut.');
+                    await this.fetchShareLinks(this.shareModalDrone.id);
+                }
+            } catch (_) {
+                this.showToast('Gagal mencabut link.', 'error');
+            }
+        },
+
+        formatDateTime(iso) {
+            if (!iso) return '-';
+            const d = new Date(iso);
+            if (Number.isNaN(d.getTime())) return '-';
+            return d.toLocaleString('id-ID', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }) + ' WIB';
+        },
+
+        formatDuration(seconds) {
+            const total = Number(seconds || 0);
+            if (total <= 0) return '-';
+            const h = Math.floor(total / 3600);
+            const m = Math.floor((total % 3600) / 60);
+            const s = total % 60;
+            if (h > 0) return `${h}j ${m}m ${s}d`;
+            if (m > 0) return `${m}m ${s}d`;
+            return `${s}d`;
+        },
+
+        openFocusById(id) {
+            const target = this.drones.find((d) => Number(d.id) === Number(id));
+            if (target) {
+                this.openFocus(target);
             }
         },
 
@@ -1277,6 +1898,7 @@ function dronePortal(config) {
                         });
                         if (res.ok && this.focusDrone && this.focusDrone.id === drone.id) {
                             this.focusPc = res.pc;
+                            this.startFocusStats(video);
                             return;
                         }
                         if (res.pc) {
@@ -1291,6 +1913,35 @@ function dronePortal(config) {
             }
         },
 
+        startFocusStats(video) {
+            clearInterval(this.focusStatsTimer);
+            this.focusTelemetry = { resolution: '', fps: 0, rttMs: null };
+            this.focusStatsTimer = setInterval(async () => {
+                if (video && video.videoWidth > 0 && video.videoHeight > 0) {
+                    this.focusTelemetry.resolution = `${video.videoWidth}x${video.videoHeight}`;
+                }
+                if (this.focusPc) {
+                    try {
+                        const stats = await this.focusPc.getStats();
+                        stats.forEach((r) => {
+                            if (r.type === 'inbound-rtp' && r.kind === 'video' && typeof r.framesPerSecond === 'number') {
+                                this.focusTelemetry.fps = Math.round(r.framesPerSecond);
+                            }
+                            if (r.type === 'candidate-pair' && r.state === 'succeeded' && typeof r.currentRoundTripTime === 'number') {
+                                this.focusTelemetry.rttMs = Math.round(r.currentRoundTripTime * 1000);
+                            }
+                        });
+                    } catch (_) {}
+                }
+            }, 1500);
+        },
+
+        captureFocusSnapshot() {
+            if (!this.focusDrone) return;
+            const ok = captureDroneSnapshot(this.$refs.focusVideoEl, this.focusDrone);
+            this.showToast(ok ? 'Snapshot foto bukti + watermark berhasil diunduh.' : 'Video live belum siap untuk diambil foto.', ok ? 'success' : 'error');
+        },
+
         attachFocusHls(drone, video) {
             this.cleanupFocusPlayers();
             this.focusMode = 'hls';
@@ -1300,14 +1951,21 @@ function dronePortal(config) {
                 this.focusHls = hls;
                 hls.loadSource(src);
                 hls.attachMedia(video);
-                hls.on(window.Hls.Events.MANIFEST_PARSED, () => video.play().catch(() => {}));
+                hls.on(window.Hls.Events.MANIFEST_PARSED, () => {
+                    video.play().catch(() => {});
+                    this.startFocusStats(video);
+                });
             } else {
                 video.src = src;
                 video.play().catch(() => {});
+                this.startFocusStats(video);
             }
         },
 
         cleanupFocusPlayers() {
+            clearInterval(this.focusStatsTimer);
+            this.focusStatsTimer = null;
+            this.focusTelemetry = { resolution: '', fps: 0, rttMs: null };
             if (this.focusPc) {
                 try { this.focusPc.onconnectionstatechange = null; this.focusPc.close(); } catch (_) {}
                 this.focusPc = null;
@@ -1433,12 +2091,24 @@ function dronePortal(config) {
                 });
 
                 const marker = window.L.marker([d.latitude, d.longitude], { icon }).addTo(this.mapMarkersLayer);
+                const safeCode = escapeDroneHtml(d.drone_code);
+                const safeStatus = escapeDroneHtml(d.status);
+                const safeName = escapeDroneHtml(d.name);
+                const safeModel = escapeDroneHtml(d.drone_model);
+                const safeMission = escapeDroneHtml(d.sector_mission || '-');
+                const watchBtnLabel = isLive ? '▶ Tonton Live Realtime' : 'Buka Player Fokus';
+                const watchBtnBg = isLive ? '#10B981' : '#F59E0B';
                 marker.bindPopup(`
-                    <div style="min-width:200px;font-family:monospace">
-                        <div style="font-weight:700;color:#FDBA74">${d.drone_code} · ${d.status}</div>
-                        <div style="font-weight:700;margin-top:2px">${d.name}</div>
-                        <div style="font-size:11px;opacity:.8">${d.drone_model}</div>
-                        <div style="font-size:11px;margin-top:4px">${d.sector_mission || '-'}</div>
+                    <div style="min-width:220px;font-family:monospace">
+                        <div style="font-weight:700;color:${isLive ? '#34D399' : '#FDBA74'}">${safeCode} · ${safeStatus}</div>
+                        <div style="font-weight:700;margin-top:2px">${safeName}</div>
+                        <div style="font-size:11px;opacity:.8">${safeModel}</div>
+                        <div style="font-size:11px;margin-top:4px">${safeMission}</div>
+                        <button type="button"
+                                onclick="window.dispatchEvent(new CustomEvent('drone-open-focus',{detail:{id:${Number(d.id)}}}))"
+                                style="margin-top:8px;width:100%;padding:6px 10px;border-radius:8px;border:0;background:${watchBtnBg};color:#09090B;font-weight:700;font-size:11px;cursor:pointer;">
+                            ${watchBtnLabel}
+                        </button>
                     </div>
                 `);
                 bounds.push([d.latitude, d.longitude]);
