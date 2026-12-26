@@ -3,6 +3,7 @@
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CameraController;
 use App\Http\Controllers\DroneController;
+use App\Http\Controllers\DroneShareController;
 use App\Http\Controllers\DroneStreamProxyController;
 use App\Http\Controllers\StreamProxyController;
 use App\Http\Controllers\SyncController;
@@ -10,9 +11,11 @@ use App\Http\Controllers\UserManagementController;
 use App\Http\Middleware\EnsureAdminRole;
 use Illuminate\Support\Facades\Route;
 
-// Public routes: ONLY Login (no public registration route)
+// Public routes: Login & Expiring Drone Share Viewer (no public registration route)
 Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
 Route::post('/login', [AuthController::class, 'login'])->name('login.attempt');
+Route::get('/drone/share/{token}', [DroneShareController::class, 'show'])->name('drone.share.show');
+Route::get('/drone/share/{token}/stream', [DroneShareController::class, 'stream'])->name('drone.share.stream');
 
 // Protected Command Center routes (Admin & Viewer)
 Route::middleware('auth')->group(function (): void {
@@ -38,6 +41,8 @@ Route::middleware('auth')->group(function (): void {
         Route::get('/drones', [DroneController::class, 'index'])->name('api.drones.index');
         Route::post('/drones/sync-live', [DroneController::class, 'syncLive'])->name('api.drones.sync_live');
         Route::post('/drones/{drone}/probe', [DroneController::class, 'probe'])->name('api.drones.probe');
+        Route::get('/drone-logs', [DroneController::class, 'logs'])->name('api.drone_logs.index');
+        Route::get('/drone-logs/export', [DroneController::class, 'exportLogs'])->name('api.drone_logs.export');
 
         // Admin-only mutation & user management endpoints
         Route::middleware(EnsureAdminRole::class)->group(function (): void {
@@ -54,6 +59,10 @@ Route::middleware('auth')->group(function (): void {
             Route::patch('/drones/{drone}/status', [DroneController::class, 'toggleStatus'])->name('api.drones.status');
             Route::post('/drones/{drone}/regenerate-key', [DroneController::class, 'regenerateKey'])->name('api.drones.regenerate_key');
             Route::delete('/drones/{drone}', [DroneController::class, 'destroy'])->name('api.drones.destroy');
+            Route::post('/drones/{drone}/logs', [DroneController::class, 'storeLog'])->name('api.drones.logs.store');
+            Route::get('/drones/{drone}/share-links', [DroneController::class, 'shareLinks'])->name('api.drones.share_links.index');
+            Route::post('/drones/{drone}/share-links', [DroneController::class, 'storeShareLink'])->name('api.drones.share_links.store');
+            Route::delete('/drone-share-links/{shareLink}', [DroneController::class, 'revokeShareLink'])->name('api.drone_share_links.revoke');
 
             Route::post('/sync/sources', [SyncController::class, 'sync'])->name('api.sync.sources');
             Route::post('/sync/bulk-import', [SyncController::class, 'bulkImport'])->name('api.sync.bulk');

@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Http\Requests\StoreDroneRequest;
 use App\Http\Requests\UpdateDroneRequest;
 use App\Models\Drone;
+use App\Models\DroneLog;
+use App\Models\DroneShareLink;
 use App\Models\UserPreference;
 use Illuminate\Http\Client\Pool;
 use Illuminate\Http\Client\Response;
@@ -13,6 +15,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
 
 class DroneController extends Controller
@@ -127,6 +130,7 @@ class DroneController extends Controller
         $streamMode = (string) $validated['stream_mode'];
         $nextStatus = (string) ($validated['status'] ?? $drone->status);
 
+        $previousStatus = $drone->status;
         $drone->update([
             'name' => trim((string) $validated['name']),
             'drone_model' => trim((string) ($validated['drone_model'] ?? '')) ?: 'DJI Mavic 2 Enterprise',
@@ -146,6 +150,12 @@ class DroneController extends Controller
             'last_live_at' => $nextStatus === 'Live' ? now() : $drone->last_live_at,
         ]);
 
+        if ($previousStatus !== 'Live' && $nextStatus === 'Live') {
+            $this->openFlightSession($drone, $request->user()?->id);
+        } elseif ($previousStatus === 'Live' && $nextStatus !== 'Live') {
+            $this->closeFlightSession($drone);
+        }
+
         return response()->json([
             'message' => "Unit drone {$drone->drone_code} berhasil diperbarui.",
             'drone' => $this->serializeDrone($drone->fresh()),
@@ -158,11 +168,18 @@ class DroneController extends Controller
             'status' => ['required', 'string', Rule::in(Drone::STATUSES)],
         ]);
 
+        $previousStatus = $drone->status;
         $nextStatus = (string) $validated['status'];
         $drone->update([
             'status' => $nextStatus,
             'last_live_at' => $nextStatus === 'Live' ? now() : $drone->last_live_at,
         ]);
+
+        if ($previousStatus !== 'Live' && $nextStatus === 'Live') {
+            $this->openFlightSession($drone, $request->user()?->id);
+        } elseif ($previousStatus === 'Live' && $nextStatus !== 'Live') {
+            $this->closeFlightSession($drone);
+        }
 
         return response()->json([
             'message' => "Status {$drone->drone_code} diubah ke {$nextStatus}.",
@@ -229,11 +246,13 @@ class DroneController extends Controller
                 'status' => 'Live',
                 'last_live_at' => now(),
             ]);
+            $this->openFlightSession($drone);
             $drone = $drone->fresh();
         } elseif (! $reachable && $drone->status === 'Live') {
             $drone->update([
                 'status' => 'Standby',
             ]);
+            $this->closeFlightSession($drone);
             $drone = $drone->fresh();
         }
 
@@ -285,11 +304,13 @@ class DroneController extends Controller
                         'status' => 'Live',
                         'last_live_at' => now(),
                     ]);
+                    $this->openFlightSession($drone);
                     $newlyLiveIds[] = $drone->id;
                 } elseif (! $reachable && $drone->status === 'Live') {
                     $drone->update([
                         'status' => 'Standby',
                     ]);
+                    $this->closeFlightSession($drone);
                     $newlyStandbyIds[] = $drone->id;
                 }
             }
@@ -340,6 +361,266 @@ class DroneController extends Controller
             'newly_live_ids' => $newlyLiveIds,
             'newly_standby_ids' => $newlyStandbyIds,
         ]);
+    }
+
+    /**
+     * List recent flight sessions and aerial incident/finding logs across all drones.
+     */
+    public function logs(Request $request): JsonResponse
+    {
+        $query = DroneLog::query()
+            ->with(['drone:id,drone_code,name,drone_model', 'user:id,name'])
+            ->latest('id');
+
+        $droneId = $request->query('drone_id');
+        if (is_numeric($droneId)) {
+            $query->where('drone_id', (int) $droneId);
+        }
+
+        $logType = trim((string) $request->query('log_type', ''));
+        if ($logType !== '' && in_array($logType, DroneLog::TYPES, true)) {
+            $query->where('log_type', $logType);
+        }
+
+        $logs = $query->limit(60)->get()->map(function (DroneLog $log): array {
+            $duration = $log->duration_seconds;
+            if ($log->log_type === 'flight_session' && $log->ended_at === null && $log->started_at !== null) {
+                $duration = max(1, (int) $log->started_at->diffInSeconds(now()));
+            }
+
+            return [
+                'id' => $log->id,
+                'drone_id' => $log->drone_id,
+                'drone_code' => $log->drone?->drone_code ?? '-',
+                'drone_name' => $log->drone?->name ?? 'Unit Terhapus',
+                'log_type' => $log->log_type,
+                'severity' => $log->severity,
+                'pilot_name' => $log->pilot_name,
+                'sector_mission' => $log->sector_mission,
+                'note' => $log->note,
+                'recorded_by' => $log->user?->name ?? 'Sistem Auto-Sync',
+                'started_at' => $log->started_at?->toIso8601String(),
+                'ended_at' => $log->ended_at?->toIso8601String(),
+                'duration_seconds' => $duration,
+                'created_at' => $log->created_at?->toIso8601String(),
+            ];
+        })->values();
+
+        return response()->json(['data' => $logs]);
+    }
+
+    /**
+     * Record an aerial observation or incident note for a drone unit.
+     */
+    public function storeLog(Request $request, Drone $drone): JsonResponse
+    {
+        $validated = $request->validate([
+            'severity' => ['required', 'string', Rule::in(DroneLog::SEVERITIES)],
+            'note' => ['required', 'string', 'max:1000'],
+            'sector_mission' => ['nullable', 'string', 'max:150'],
+        ]);
+
+        $log = DroneLog::query()->create([
+            'drone_id' => $drone->id,
+            'user_id' => $request->user()?->id,
+            'log_type' => 'incident',
+            'severity' => (string) $validated['severity'],
+            'pilot_name' => $drone->pilot_name,
+            'sector_mission' => trim((string) ($validated['sector_mission'] ?? '')) ?: $drone->sector_mission,
+            'note' => trim((string) $validated['note']),
+            'started_at' => now(),
+            'ended_at' => now(),
+            'duration_seconds' => 0,
+        ]);
+
+        return response()->json([
+            'message' => "Temuan udara untuk {$drone->drone_code} berhasil dicatat.",
+            'log' => $log,
+        ], 201);
+    }
+
+    /**
+     * Export drone flight sessions and incident reports to CSV.
+     */
+    public function exportLogs(): StreamedResponse
+    {
+        $filename = 'laporan-operasi-drone-'.now()->format('Ymd_His').'.csv';
+
+        return response()->streamDownload(function (): void {
+            $out = fopen('php://output', 'wb');
+            if ($out === false) {
+                return;
+            }
+
+            fwrite($out, "\xEF\xBB\xBF");
+            fputcsv($out, [
+                'ID',
+                'Kode Drone',
+                'Nama Unit',
+                'Jenis Log',
+                'Severity',
+                'Pilot',
+                'Sektor / Misi',
+                'Catatan / Temuan',
+                'Mulai (WIB)',
+                'Selesai (WIB)',
+                'Durasi (Detik)',
+                'Pencatat',
+            ]);
+
+            $sanitizeCell = static function (?string $val): string {
+                $str = (string) ($val ?? '');
+                if ($str !== '' && preg_match('/^[=+\-@\t\r]/', $str) === 1) {
+                    return "'".$str;
+                }
+
+                return $str;
+            };
+
+            DroneLog::query()
+                ->with(['drone:id,drone_code,name', 'user:id,name'])
+                ->latest('id')
+                ->chunk(200, function ($rows) use ($out, $sanitizeCell): void {
+                    foreach ($rows as $row) {
+                        fputcsv($out, [
+                            $row->id,
+                            $sanitizeCell($row->drone?->drone_code ?? '-'),
+                            $sanitizeCell($row->drone?->name ?? '-'),
+                            $row->log_type === 'flight_session' ? 'Sesi Terbang Live' : 'Temuan / Insiden Udara',
+                            strtoupper((string) $row->severity),
+                            $sanitizeCell($row->pilot_name ?? '-'),
+                            $sanitizeCell($row->sector_mission ?? '-'),
+                            $sanitizeCell($row->note ?? '-'),
+                            $row->started_at?->timezone('Asia/Jakarta')->format('Y-m-d H:i:s') ?? '-',
+                            $row->ended_at?->timezone('Asia/Jakarta')->format('Y-m-d H:i:s') ?? 'Masih Live',
+                            $row->duration_seconds ?? 0,
+                            $sanitizeCell($row->user?->name ?? 'Sistem Auto-Sync'),
+                        ]);
+                    }
+                });
+
+            fclose($out);
+        }, $filename, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+        ]);
+    }
+
+    /**
+     * List temporary share links for a drone unit.
+     */
+    public function shareLinks(Drone $drone): JsonResponse
+    {
+        $links = $drone->shareLinks()
+            ->with('creator:id,name')
+            ->latest('id')
+            ->limit(20)
+            ->get()
+            ->map(fn (DroneShareLink $link): array => $this->serializeShareLink($link))
+            ->values();
+
+        return response()->json(['data' => $links]);
+    }
+
+    /**
+     * Create an expiring guest live view link for a drone unit.
+     */
+    public function storeShareLink(Request $request, Drone $drone): JsonResponse
+    {
+        $validated = $request->validate([
+            'expires_in_minutes' => ['required', 'integer', 'min:15', 'max:4320'],
+            'label' => ['nullable', 'string', 'max:120'],
+        ]);
+
+        $link = DroneShareLink::query()->create([
+            'drone_id' => $drone->id,
+            'created_by' => $request->user()?->id,
+            'token' => DroneShareLink::generateToken(),
+            'label' => trim((string) ($validated['label'] ?? '')) ?: 'Pantau Sementara '.$drone->drone_code,
+            'expires_at' => now()->addMinutes((int) $validated['expires_in_minutes']),
+        ]);
+
+        return response()->json([
+            'message' => "Link pantau sementara untuk {$drone->drone_code} berhasil dibuat.",
+            'link' => $this->serializeShareLink($link->load('creator:id,name')),
+        ], 201);
+    }
+
+    /**
+     * Immediately revoke an active temporary share link.
+     */
+    public function revokeShareLink(DroneShareLink $shareLink): JsonResponse
+    {
+        $shareLink->update(['revoked_at' => now()]);
+
+        return response()->json([
+            'message' => 'Link pantau sementara berhasil dicabut.',
+            'link' => $this->serializeShareLink($shareLink->fresh()->load('creator:id,name')),
+        ]);
+    }
+
+    private function openFlightSession(Drone $drone, ?int $userId = null): void
+    {
+        $hasOpenSession = DroneLog::query()
+            ->where('drone_id', $drone->id)
+            ->where('log_type', 'flight_session')
+            ->whereNull('ended_at')
+            ->exists();
+
+        if ($hasOpenSession) {
+            return;
+        }
+
+        DroneLog::query()->create([
+            'drone_id' => $drone->id,
+            'user_id' => $userId,
+            'log_type' => 'flight_session',
+            'severity' => 'info',
+            'pilot_name' => $drone->pilot_name,
+            'sector_mission' => $drone->sector_mission,
+            'note' => 'Sesi live stream udara aktif.',
+            'started_at' => now(),
+        ]);
+    }
+
+    private function closeFlightSession(Drone $drone): void
+    {
+        $openSessions = DroneLog::query()
+            ->where('drone_id', $drone->id)
+            ->where('log_type', 'flight_session')
+            ->whereNull('ended_at')
+            ->get();
+
+        foreach ($openSessions as $session) {
+            $endedAt = now();
+            $duration = $session->started_at !== null
+                ? max(1, (int) $session->started_at->diffInSeconds($endedAt))
+                : 0;
+
+            $session->update([
+                'ended_at' => $endedAt,
+                'duration_seconds' => $duration,
+            ]);
+        }
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function serializeShareLink(DroneShareLink $link): array
+    {
+        return [
+            'id' => $link->id,
+            'drone_id' => $link->drone_id,
+            'token' => $link->token,
+            'label' => $link->label,
+            'url' => route('drone.share.show', ['token' => $link->token]),
+            'active' => $link->isActive(),
+            'views_count' => $link->views_count,
+            'created_by' => $link->creator?->name ?? 'Admin',
+            'expires_at' => $link->expires_at?->toIso8601String(),
+            'revoked_at' => $link->revoked_at?->toIso8601String(),
+            'created_at' => $link->created_at?->toIso8601String(),
+        ];
     }
 
     /**

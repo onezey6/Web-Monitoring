@@ -36,7 +36,7 @@ class StreamProxyService
      * Validate that target URL belongs to the drone's allowlisted origins (SSRF protection)
      * and proxy the drone's HLS playlist / segments with clean CORS headers.
      */
-    public function proxyDrone(Drone $drone, ?string $requestedUrl = null): Response|StreamedResponse
+    public function proxyDrone(Drone $drone, ?string $requestedUrl = null, ?string $proxyBase = null): Response|StreamedResponse
     {
         $targetUrl = $requestedUrl ? trim($requestedUrl) : $drone->resolved_playback_url;
 
@@ -44,10 +44,12 @@ class StreamProxyService
             throw new RuntimeException('URL target drone ditolak oleh kebijakan anti-SSRF proxy.');
         }
 
+        $effectiveProxyBase = $proxyBase ?: route('proxy.drone.stream', ['drone' => $drone->id]);
+
         return $this->proxyValidatedTarget(
-            cacheKey: 'drone:m3u8:'.$drone->id.':'.md5($targetUrl),
+            cacheKey: 'drone:m3u8:'.$drone->id.':'.md5($targetUrl.'|'.$effectiveProxyBase),
             targetUrl: $targetUrl,
-            proxyBase: route('proxy.drone.stream', ['drone' => $drone->id]),
+            proxyBase: $effectiveProxyBase,
             isEntryRequest: $requestedUrl === null
         );
     }

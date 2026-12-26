@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Str;
 
 class Drone extends Model
@@ -171,5 +172,15 @@ class Drone extends Model
         }
 
         return array_values(array_unique(array_filter($urls)));
+    }
+
+    public function logs(): HasMany
+    {
+        return $this->hasMany(DroneLog::class);
+    }
+
+    public function shareLinks(): HasMany
+    {
+        return $this->hasMany(DroneShareLink::class);
     }
 }
