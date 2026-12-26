@@ -36,6 +36,7 @@ Route::middleware('auth')->group(function (): void {
 
         // Dedicated Live Drone Portal API (separate from CCTV cameras)
         Route::get('/drones', [DroneController::class, 'index'])->name('api.drones.index');
+        Route::post('/drones/sync-live', [DroneController::class, 'syncLive'])->name('api.drones.sync_live');
         Route::post('/drones/{drone}/probe', [DroneController::class, 'probe'])->name('api.drones.probe');
 
         // Admin-only mutation & user management endpoints

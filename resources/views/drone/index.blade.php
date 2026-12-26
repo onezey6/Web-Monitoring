@@ -204,7 +204,9 @@
                     <article class="hud-card hud-bracket hud-glow rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col"
                              x-data="dronePlayerCard(drone)"
                              x-init="initPlayer()"
-                             @drone-reload-all.window="reconnect()">
+                             @drone-reload-all.window="reconnect()"
+                             @drone-signal-live.window="if ($event.detail?.id === drone.id && streamState !== 'live' && streamState !== 'connecting') reconnect()"
+                             @drone-signal-standby.window="if ($event.detail?.id === drone.id) { destroyPlayer(); streamState = 'standby'; }">
 
                         {{-- Card Top Telemetry Header --}}
                         <div class="px-3.5 py-2.5 border-b border-slate-200 dark:border-slate-800/90 flex items-center justify-between gap-2 bg-slate-50/70 dark:bg-black/30">
@@ -286,7 +288,7 @@
                                 <template x-if="drone.stream_mode === 'RTMP_INGEST'">
                                     <button type="button"
                                             @click.prevent="toggleLowLatency()"
-                                            :title="preferWebRtc ? 'Pindah ke HLS Proxy' : 'Pindah ke WebRTC Ultra-Low Latency (<1d)'"
+                                            :title="preferWebRtc ? 'Pindah ke HLS Proxy (Cadangan)' : 'Pindah ke WebRTC Realtime (<1 detik)'"
                                             class="px-2 py-1 rounded bg-black/75 border text-[10px] font-mono font-bold backdrop-blur cursor-pointer"
                                             :class="preferWebRtc ? 'border-emerald-400 text-emerald-300' : 'border-cyan-400/50 text-cyan-200'"
                                             x-text="preferWebRtc ? 'WEBRTC <1s' : 'HLS PROXY'"></button>
@@ -412,6 +414,10 @@
                 </div>
 
                 <div class="flex items-center gap-2">
+                    <span x-show="focusDrone && focusDrone.stream_mode === 'RTMP_INGEST'"
+                          class="px-2 py-1 rounded-md border font-mono text-[10px] font-bold"
+                          :class="focusMode === 'webrtc' ? 'border-emerald-500/60 bg-emerald-500/15 text-emerald-300' : 'border-cyan-500/60 bg-cyan-500/15 text-cyan-200'"
+                          x-text="focusMode === 'webrtc' ? '● WEBRTC REALTIME <1s' : '● HLS PROXY'"></span>
                     <button type="button"
                             x-show="focusDrone && (focusDrone.stream_mode === 'RTMP_INGEST' || focusDrone.stream_mode === 'HLS')"
                             @click.prevent="recordFocusClip()"
@@ -663,24 +669,113 @@
 </div>
 
 <script>
+async function connectWhepStream(webrtcBaseUrl, videoEl, onDisconnect) {
+    if (!webrtcBaseUrl || typeof RTCPeerConnection === 'undefined' || !videoEl) {
+        return { ok: false, reason: 'unsupported' };
+    }
+
+    const whepUrl = webrtcBaseUrl.replace(/\/+$/, '') + '/whep';
+    const pc = new RTCPeerConnection({
+        iceServers: [{ urls: 'stun:stun.l.google.com:19302' }],
+    });
+    const remoteStream = new MediaStream();
+    let trackAttached = false;
+    let disconnectTimer = null;
+
+    pc.addTransceiver('video', { direction: 'recvonly' });
+    pc.addTransceiver('audio', { direction: 'recvonly' });
+
+    pc.ontrack = (event) => {
+        if (event.track) {
+            remoteStream.addTrack(event.track);
+        }
+        if (!trackAttached) {
+            trackAttached = true;
+            videoEl.srcObject = remoteStream;
+            videoEl.play().catch(() => {});
+        }
+    };
+
+    pc.onconnectionstatechange = () => {
+        const state = pc.connectionState;
+        if (state === 'connected') {
+            clearTimeout(disconnectTimer);
+        } else if (state === 'failed' || state === 'closed') {
+            clearTimeout(disconnectTimer);
+            if (typeof onDisconnect === 'function') {
+                onDisconnect(trackAttached);
+            }
+        } else if (state === 'disconnected') {
+            clearTimeout(disconnectTimer);
+            disconnectTimer = setTimeout(() => {
+                if (pc.connectionState === 'disconnected' || pc.connectionState === 'failed') {
+                    if (typeof onDisconnect === 'function') {
+                        onDisconnect(trackAttached);
+                    }
+                }
+            }, 3500);
+        }
+    };
+
+    try {
+        const offer = await pc.createOffer();
+        await pc.setLocalDescription(offer);
+
+        await new Promise((resolve) => {
+            if (pc.iceGatheringState === 'complete') {
+                resolve();
+                return;
+            }
+            const timer = setTimeout(resolve, 350);
+            pc.onicegatheringstatechange = () => {
+                if (pc.iceGatheringState === 'complete') {
+                    clearTimeout(timer);
+                    resolve();
+                }
+            };
+        });
+
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 4000);
+        const res = await fetch(whepUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/sdp' },
+            body: pc.localDescription.sdp,
+            signal: controller.signal,
+        });
+        clearTimeout(timeoutId);
+
+        if (res.status === 404) {
+            pc.close();
+            return { ok: false, reason: 'not_live' };
+        }
+        if (!res.ok) {
+            pc.close();
+            return { ok: false, reason: 'http_error', status: res.status };
+        }
+
+        const answerSdp = await res.text();
+        await pc.setRemoteDescription({ type: 'answer', sdp: answerSdp });
+        return { ok: true, pc };
+    } catch (e) {
+        try { pc.close(); } catch (_) {}
+        return { ok: false, reason: 'network_error' };
+    }
+}
+
 function dronePlayerCard(drone) {
     return {
         drone,
         hls: null,
+        pc: null,
         streamState: 'standby',
-        preferWebRtc: false,
+        preferWebRtc: true,
 
         useVideoElement() {
-            if (this.drone.stream_mode === 'RTMP_INGEST') {
-                return !this.preferWebRtc;
-            }
-            return this.drone.stream_mode === 'HLS';
+            return this.drone.stream_mode === 'RTMP_INGEST' || this.drone.stream_mode === 'HLS';
         },
 
         activeIframeUrl() {
-            if (this.drone.stream_mode === 'RTMP_INGEST' && this.preferWebRtc) {
-                return this.drone.webrtc_playback_url;
-            }
             return this.drone.resolved_playback_url;
         },
 
@@ -696,31 +791,83 @@ function dronePlayerCard(drone) {
                 this.streamState = 'live';
                 return;
             }
-            this.$nextTick(() => this.attachHls());
+            if (this.drone.stream_mode === 'RTMP_INGEST' && this.drone.status !== 'Live') {
+                this.streamState = 'standby';
+                return;
+            }
+            this.$nextTick(() => this.attachStream());
         },
 
         toggleLowLatency() {
-            this.destroyHls();
             this.preferWebRtc = !this.preferWebRtc;
-            if (this.useVideoElement()) {
-                this.$nextTick(() => this.attachHls());
-            } else {
-                this.streamState = 'live';
+            this.destroyPlayer();
+            if (this.drone.status === 'Live' || this.streamState === 'live') {
+                this.$nextTick(() => this.attachStream());
             }
         },
 
-        destroyHls() {
+        destroyPlayer() {
+            if (this.pc) {
+                try { this.pc.onconnectionstatechange = null; this.pc.close(); } catch (_) {}
+                this.pc = null;
+            }
             if (this.hls) {
                 this.hls.destroy();
                 this.hls = null;
             }
+            const video = this.$refs.videoEl;
+            if (video) {
+                try {
+                    video.pause();
+                    video.srcObject = null;
+                    video.removeAttribute('src');
+                    video.load();
+                } catch (_) {}
+            }
         },
 
         reconnect() {
-            this.destroyHls();
+            this.destroyPlayer();
             if (!this.useVideoElement()) {
                 return;
             }
+            this.attachStream();
+        },
+
+        async attachStream() {
+            const video = this.$refs.videoEl;
+            if (!video) return;
+
+            this.destroyPlayer();
+            this.streamState = 'connecting';
+
+            if (this.drone.stream_mode === 'RTMP_INGEST' && this.preferWebRtc && this.drone.webrtc_playback_url) {
+                const result = await connectWhepStream(
+                    this.drone.webrtc_playback_url,
+                    video,
+                    (hadVideo) => {
+                        if (!hadVideo && this.drone.status === 'Live') {
+                            this.preferWebRtc = false;
+                            this.attachHls();
+                        } else {
+                            this.destroyPlayer();
+                            this.streamState = 'standby';
+                        }
+                    }
+                );
+
+                if (result.ok) {
+                    this.pc = result.pc;
+                    this.streamState = 'live';
+                    return;
+                }
+
+                if (result.reason === 'not_live') {
+                    this.streamState = 'standby';
+                    return;
+                }
+            }
+
             this.attachHls();
         },
 
@@ -728,7 +875,7 @@ function dronePlayerCard(drone) {
             const video = this.$refs.videoEl;
             if (!video) return;
 
-            this.destroyHls();
+            this.destroyPlayer();
             this.streamState = 'connecting';
             const src = this.playbackUrl();
 
@@ -750,7 +897,7 @@ function dronePlayerCard(drone) {
                 });
                 hls.on(window.Hls.Events.ERROR, (_, data) => {
                     if (data && data.fatal) {
-                        this.destroyHls();
+                        this.destroyPlayer();
                         this.streamState = 'standby';
                     }
                 });
@@ -793,6 +940,9 @@ function dronePortal(config) {
         pilotDetailDrone: null,
         focusDrone: null,
         focusHls: null,
+        focusPc: null,
+        focusMode: 'webrtc',
+        syncingLive: false,
         recordingClip: false,
         clipCountdown: 15,
         mapInstance: null,
@@ -822,7 +972,76 @@ function dronePortal(config) {
                     this.closeFocus();
                 }
             });
-            this.fetchDrones();
+            this.fetchDrones().then(() => {
+                this.syncLiveStatuses();
+            });
+            setInterval(() => {
+                if (!document.hidden) {
+                    this.syncLiveStatuses();
+                }
+            }, 4000);
+        },
+
+        async syncLiveStatuses() {
+            if (this.syncingLive) return;
+            this.syncingLive = true;
+            try {
+                const res = await fetch(`${this.baseUrl}/api/drones/sync-live`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': this.csrfToken(),
+                    },
+                    body: JSON.stringify({
+                        search: this.search.trim(),
+                        status: this.statusFilter,
+                    }),
+                });
+                if (!res.ok) return;
+                const json = await res.json();
+                if (json.kpi) {
+                    this.kpi = json.kpi;
+                }
+
+                const freshList = json.data || [];
+                const newlyLiveIds = new Set(json.newly_live_ids || []);
+                const newlyStandbyIds = new Set(json.newly_standby_ids || []);
+                const freshById = new Map(freshList.map((d) => [d.id, d]));
+
+                const currentIds = this.drones.map((d) => d.id).join(',');
+                const freshIds = freshList.map((d) => d.id).join(',');
+
+                if (currentIds !== freshIds) {
+                    this.drones = freshList;
+                } else {
+                    this.drones.forEach((existing) => {
+                        const updated = freshById.get(existing.id);
+                        if (!updated) return;
+                        existing.status = updated.status;
+                        existing.last_live_at = updated.last_live_at;
+                    });
+                }
+
+                freshList.forEach((d) => {
+                    if (d.status === 'Live') {
+                        window.dispatchEvent(new CustomEvent('drone-signal-live', { detail: { id: d.id } }));
+                        if (newlyLiveIds.has(d.id)) {
+                            this.showToast(`Sinyal LIVE aktif: ${d.drone_code} (${d.name})`);
+                        }
+                    } else if (newlyStandbyIds.has(d.id)) {
+                        window.dispatchEvent(new CustomEvent('drone-signal-standby', { detail: { id: d.id } }));
+                    }
+                });
+
+                if (json.changed && this.activeTab === 'map') {
+                    this.$nextTick(() => this.renderMapMarkers());
+                }
+            } catch (_) {
+                // Silent retry on next interval
+            } finally {
+                this.syncingLive = false;
+            }
         },
 
         updateClock() {
@@ -1044,27 +1263,71 @@ function dronePortal(config) {
         openFocus(drone) {
             this.focusDrone = drone;
             if (drone.stream_mode === 'RTMP_INGEST' || drone.stream_mode === 'HLS') {
-                this.$nextTick(() => {
+                this.$nextTick(async () => {
                     const video = this.$refs.focusVideoEl;
                     if (!video) return;
-                    if (this.focusHls) { this.focusHls.destroy(); this.focusHls = null; }
-                    const src = drone.use_proxy ? drone.proxy_stream_url : drone.resolved_playback_url;
-                    if (window.Hls && window.Hls.isSupported()) {
-                        const hls = new window.Hls({ lowLatencyMode: true, liveSyncDurationCount: 1 });
-                        this.focusHls = hls;
-                        hls.loadSource(src);
-                        hls.attachMedia(video);
-                        hls.on(window.Hls.Events.MANIFEST_PARSED, () => video.play().catch(() => {}));
-                    } else {
-                        video.src = src;
-                        video.play().catch(() => {});
+                    this.cleanupFocusPlayers();
+
+                    if (drone.stream_mode === 'RTMP_INGEST' && drone.webrtc_playback_url) {
+                        this.focusMode = 'webrtc';
+                        const res = await connectWhepStream(drone.webrtc_playback_url, video, (hadVideo) => {
+                            if (!hadVideo && this.focusDrone && this.focusDrone.id === drone.id) {
+                                this.attachFocusHls(drone, video);
+                            }
+                        });
+                        if (res.ok && this.focusDrone && this.focusDrone.id === drone.id) {
+                            this.focusPc = res.pc;
+                            return;
+                        }
+                        if (res.pc) {
+                            try { res.pc.close(); } catch (_) {}
+                        }
+                    }
+
+                    if (this.focusDrone && this.focusDrone.id === drone.id) {
+                        this.attachFocusHls(drone, video);
                     }
                 });
             }
         },
 
+        attachFocusHls(drone, video) {
+            this.cleanupFocusPlayers();
+            this.focusMode = 'hls';
+            const src = drone.use_proxy ? drone.proxy_stream_url : drone.resolved_playback_url;
+            if (window.Hls && window.Hls.isSupported()) {
+                const hls = new window.Hls({ lowLatencyMode: true, liveSyncDurationCount: 1 });
+                this.focusHls = hls;
+                hls.loadSource(src);
+                hls.attachMedia(video);
+                hls.on(window.Hls.Events.MANIFEST_PARSED, () => video.play().catch(() => {}));
+            } else {
+                video.src = src;
+                video.play().catch(() => {});
+            }
+        },
+
+        cleanupFocusPlayers() {
+            if (this.focusPc) {
+                try { this.focusPc.onconnectionstatechange = null; this.focusPc.close(); } catch (_) {}
+                this.focusPc = null;
+            }
+            if (this.focusHls) {
+                this.focusHls.destroy();
+                this.focusHls = null;
+            }
+            const video = this.$refs.focusVideoEl;
+            if (video) {
+                try {
+                    video.pause();
+                    video.srcObject = null;
+                    video.removeAttribute('src');
+                } catch (_) {}
+            }
+        },
+
         closeFocus() {
-            if (this.focusHls) { this.focusHls.destroy(); this.focusHls = null; }
+            this.cleanupFocusPlayers();
             this.focusDrone = null;
         },
 

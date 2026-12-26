@@ -228,11 +228,33 @@
                             <path stroke-linecap="round" stroke-linejoin="round" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
                         </svg>
                         <span>Live Drone</span>
-                        @if(($droneLiveCount ?? 0) > 0)
-                            <span class="px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-600 dark:text-emerald-300 text-[10px] font-bold">{{ $droneLiveCount }} LIVE</span>
-                        @elseif(($droneTotalCount ?? 0) > 0)
-                            <span class="px-1.5 py-0.2 rounded bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[10px]">{{ $droneTotalCount }}</span>
-                        @endif
+                        <span x-data="{
+                                live: {{ (int) ($droneLiveCount ?? 0) }},
+                                total: {{ (int) ($droneTotalCount ?? 0) }},
+                                sync() {
+                                    if (document.hidden) return;
+                                    fetch('{{ url('/api/drones/sync-live') }}', {
+                                        method: 'POST',
+                                        headers: {
+                                            'Accept': 'application/json',
+                                            'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]')?.content || ''
+                                        }
+                                    }).then(r => r.ok ? r.json() : null).then(j => {
+                                        if (j && j.kpi) { this.live = j.kpi.live || 0; this.total = j.kpi.total || 0; }
+                                    }).catch(() => {});
+                                }
+                            }"
+                            x-init="sync(); setInterval(() => sync(), 8000)"
+                            class="inline-flex items-center">
+                            <span x-show="live > 0" x-cloak
+                                  class="inline-flex items-center gap-1 px-1.5 py-0.2 rounded bg-emerald-500/20 border border-emerald-500/40 text-emerald-600 dark:text-emerald-300 text-[10px] font-bold">
+                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping"></span>
+                                <span x-text="live + ' LIVE'"></span>
+                            </span>
+                            <span x-show="live === 0 && total > 0"
+                                  class="px-1.5 py-0.2 rounded bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[10px]"
+                                  x-text="total"></span>
+                        </span>
                     </a>
                 </nav>
             </div>

@@ -167,4 +167,45 @@ class DroneMonitoringTest extends TestCase
             ->assertJsonPath('reachable', true)
             ->assertJsonPath('drone.status', 'Live');
     }
+
+    public function test_sync_live_automatically_updates_live_and_standby_drone_statuses_and_kpi(): void
+    {
+        $viewer = User::factory()->create(['role' => 'viewer']);
+
+        $activeDrone = Drone::factory()->create([
+            'drone_code' => 'DRN-001',
+            'stream_mode' => 'RTMP_INGEST',
+            'stream_key' => 'drone01-alpha',
+            'status' => 'Standby',
+        ]);
+
+        $stoppedDrone = Drone::factory()->create([
+            'drone_code' => 'DRN-002',
+            'stream_mode' => 'RTMP_INGEST',
+            'stream_key' => 'drone02-bravo',
+            'status' => 'Live',
+        ]);
+
+        Http::fake([
+            'http://100.11.3.55:8888/drone/drone01-alpha/index.m3u8' => Http::response(
+                "#EXTM3U\n#EXT-X-VERSION:3\n#EXTINF:2.0,\nseg001.ts\n",
+                200,
+                ['Content-Type' => 'application/vnd.apple.mpegurl']
+            ),
+            'http://100.11.3.55:8888/drone/drone02-bravo/index.m3u8' => Http::response('Not found', 404),
+        ]);
+
+        $response = $this->actingAs($viewer)->postJson('/api/drones/sync-live');
+
+        $response->assertOk()
+            ->assertJsonPath('changed', true)
+            ->assertJsonPath('kpi.total', 2)
+            ->assertJsonPath('kpi.live', 1)
+            ->assertJsonPath('kpi.standby', 1)
+            ->assertJsonPath('newly_live_ids.0', $activeDrone->id)
+            ->assertJsonPath('newly_standby_ids.0', $stoppedDrone->id);
+
+        $this->assertSame('Live', $activeDrone->fresh()->status);
+        $this->assertSame('Standby', $stoppedDrone->fresh()->status);
+    }
 }

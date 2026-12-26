@@ -6,6 +6,8 @@ use App\Http\Requests\StoreDroneRequest;
 use App\Http\Requests\UpdateDroneRequest;
 use App\Models\Drone;
 use App\Models\UserPreference;
+use Illuminate\Http\Client\Pool;
+use Illuminate\Http\Client\Response;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
@@ -228,6 +230,11 @@ class DroneController extends Controller
                 'last_live_at' => now(),
             ]);
             $drone = $drone->fresh();
+        } elseif (! $reachable && $drone->status === 'Live') {
+            $drone->update([
+                'status' => 'Standby',
+            ]);
+            $drone = $drone->fresh();
         }
 
         return response()->json([
@@ -237,6 +244,101 @@ class DroneController extends Controller
                 ? "Sinyal live {$drone->drone_code} terdeteksi aktif."
                 : "Belum ada sinyal RTMP/HLS masuk untuk {$drone->drone_code}. Pastikan DJI Pilot sudah menekan Start Live.",
             'drone' => $this->serializeDrone($drone),
+        ]);
+    }
+
+    /**
+     * Synchronize all RTMP_INGEST drones against MediaMTX in parallel so the dashboard
+     * reflects active live streams and standby transitions automatically in real time.
+     */
+    public function syncLive(Request $request): JsonResponse
+    {
+        $rtmpDrones = Drone::query()
+            ->where('stream_mode', 'RTMP_INGEST')
+            ->get();
+
+        $newlyLiveIds = [];
+        $newlyStandbyIds = [];
+
+        if ($rtmpDrones->isNotEmpty()) {
+            $responses = Http::pool(function (Pool $pool) use ($rtmpDrones): void {
+                foreach ($rtmpDrones as $drone) {
+                    $pool->as((string) $drone->id)
+                        ->connectTimeout(1.5)
+                        ->timeout(2.5)
+                        ->withOptions(['verify' => false])
+                        ->get($drone->hls_playback_url);
+                }
+            });
+
+            foreach ($rtmpDrones as $drone) {
+                $response = $responses[(string) $drone->id] ?? null;
+                $reachable = $response instanceof Response
+                    && $response->successful()
+                    && (
+                        str_contains($response->body(), '#EXTM3U')
+                        || str_contains(strtolower((string) $response->header('Content-Type')), 'mpegurl')
+                    );
+
+                if ($reachable && $drone->status !== 'Live') {
+                    $drone->update([
+                        'status' => 'Live',
+                        'last_live_at' => now(),
+                    ]);
+                    $newlyLiveIds[] = $drone->id;
+                } elseif (! $reachable && $drone->status === 'Live') {
+                    $drone->update([
+                        'status' => 'Standby',
+                    ]);
+                    $newlyStandbyIds[] = $drone->id;
+                }
+            }
+        }
+
+        $query = Drone::query();
+        $search = trim((string) $request->input('search', ''));
+        if ($search !== '') {
+            $query->where(function ($builder) use ($search): void {
+                $builder->where('name', 'like', "%{$search}%")
+                    ->orWhere('drone_code', 'like', "%{$search}%")
+                    ->orWhere('drone_model', 'like', "%{$search}%")
+                    ->orWhere('pilot_name', 'like', "%{$search}%")
+                    ->orWhere('sector_mission', 'like', "%{$search}%");
+            });
+        }
+
+        $status = trim((string) $request->input('status', 'ALL'));
+        if ($status !== '' && $status !== 'ALL' && in_array($status, Drone::STATUSES, true)) {
+            $query->where('status', $status);
+        }
+
+        $drones = $query
+            ->orderByRaw("CASE status WHEN 'Live' THEN 0 WHEN 'Standby' THEN 1 ELSE 2 END")
+            ->orderBy('drone_code')
+            ->get()
+            ->map(fn (Drone $drone): array => $this->serializeDrone($drone))
+            ->values();
+
+        $allCounts = Drone::query()
+            ->selectRaw('status, COUNT(*) as total')
+            ->groupBy('status')
+            ->pluck('total', 'status');
+
+        $live = (int) ($allCounts['Live'] ?? 0);
+        $standby = (int) ($allCounts['Standby'] ?? 0);
+        $offline = (int) ($allCounts['Offline'] ?? 0);
+
+        return response()->json([
+            'data' => $drones,
+            'kpi' => [
+                'total' => $live + $standby + $offline,
+                'live' => $live,
+                'standby' => $standby,
+                'offline' => $offline,
+            ],
+            'changed' => count($newlyLiveIds) > 0 || count($newlyStandbyIds) > 0,
+            'newly_live_ids' => $newlyLiveIds,
+            'newly_standby_ids' => $newlyStandbyIds,
         ]);
     }
 
