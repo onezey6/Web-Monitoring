@@ -22,10 +22,9 @@ rtmpAddress: :1935
 hls: yes
 hlsAddress: :8888
 hlsAllowOrigin: '*'
-hlsVariant: lowLatency
+hlsVariant: mpegts
 hlsSegmentCount: 5
-hlsSegmentDuration: 1s
-hlsPartDuration: 200ms
+hlsSegmentDuration: 2s
 
 # 3. Jalur Playback WebRTC Ultra-Low Latency (< 1 detik)
 webrtc: yes
