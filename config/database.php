@@ -39,7 +39,7 @@ return [
             'prefix' => '',
             'foreign_key_constraints' => env('DB_FOREIGN_KEYS', true),
             'busy_timeout' => 10000,
-            'journal_mode' => null,
+            'journal_mode' => env('DB_SQLITE_JOURNAL_MODE', 'WAL'),
             'synchronous' => 'NORMAL',
             'transaction_mode' => 'DEFERRED',
         ],

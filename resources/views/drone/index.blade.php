@@ -1039,12 +1039,14 @@ function escapeDroneHtml(str) {
         .replace(/'/g, '&#39;');
 }
 
-async function connectWhepStream(webrtcBaseUrl, videoEl, onDisconnect) {
-    if (!webrtcBaseUrl || typeof RTCPeerConnection === 'undefined' || !videoEl) {
+async function connectWhepStream(whepTargetUrl, videoEl, onDisconnect) {
+    if (!whepTargetUrl || typeof RTCPeerConnection === 'undefined' || !videoEl) {
         return { ok: false, reason: 'unsupported' };
     }
 
-    const whepUrl = webrtcBaseUrl.replace(/\/+$/, '') + '/whep';
+    const whepUrl = /\/whep(?:$|\?)/i.test(whepTargetUrl)
+        ? whepTargetUrl
+        : whepTargetUrl.replace(/\/+$/, '') + '/whep';
     const pc = new RTCPeerConnection({
         iceServers: [{ urls: 'stun:stun.l.google.com:19302' }],
     });
@@ -1140,6 +1142,8 @@ function dronePlayerCard(drone) {
         pc: null,
         statsTimer: null,
         durationTimer: null,
+        retryTimer: null,
+        retryAttempt: 0,
         liveStartedMs: null,
         liveDuration: '00:00:00',
         telemetry: { resolution: '', fps: 0, rttMs: null },
@@ -1224,6 +1228,8 @@ function dronePlayerCard(drone) {
         },
 
         destroyPlayer() {
+            clearTimeout(this.retryTimer);
+            this.retryTimer = null;
             clearInterval(this.statsTimer);
             clearInterval(this.durationTimer);
             this.statsTimer = null;
@@ -1249,7 +1255,27 @@ function dronePlayerCard(drone) {
             }
         },
 
+        scheduleAutoReconnect() {
+            if (this.drone.status !== 'Live' || this.retryAttempt >= 5) {
+                this.destroyPlayer();
+                this.streamState = 'standby';
+                return;
+            }
+            this.retryAttempt += 1;
+            const delayMs = Math.min(6000, this.retryAttempt * 2000);
+            this.destroyPlayer();
+            this.streamState = 'connecting';
+            this.retryTimer = setTimeout(() => {
+                if (this.drone.status === 'Live') {
+                    this.attachStream();
+                } else {
+                    this.streamState = 'standby';
+                }
+            }, delayMs);
+        },
+
         reconnect() {
+            this.retryAttempt = 0;
             this.destroyPlayer();
             if (!this.useVideoElement()) {
                 return;
@@ -1264,14 +1290,17 @@ function dronePlayerCard(drone) {
             this.destroyPlayer();
             this.streamState = 'connecting';
 
-            if (this.drone.stream_mode === 'RTMP_INGEST' && this.preferWebRtc && this.drone.webrtc_playback_url) {
+            const whepEndpoint = this.drone.webrtc_whep_url || this.drone.webrtc_playback_url;
+            if (this.drone.stream_mode === 'RTMP_INGEST' && this.preferWebRtc && whepEndpoint) {
                 const result = await connectWhepStream(
-                    this.drone.webrtc_playback_url,
+                    whepEndpoint,
                     video,
                     (hadVideo) => {
                         if (!hadVideo && this.drone.status === 'Live') {
                             this.preferWebRtc = false;
                             this.attachHls();
+                        } else if (hadVideo && this.drone.status === 'Live') {
+                            this.scheduleAutoReconnect();
                         } else {
                             this.destroyPlayer();
                             this.streamState = 'standby';
@@ -1281,12 +1310,14 @@ function dronePlayerCard(drone) {
 
                 if (result.ok) {
                     this.pc = result.pc;
+                    this.retryAttempt = 0;
                     this.streamState = 'live';
                     this.startTelemetry(video);
                     return;
                 }
 
                 if (result.reason === 'not_live') {
+                    this.retryAttempt = 0;
                     this.streamState = 'standby';
                     return;
                 }
@@ -1464,6 +1495,9 @@ function dronePortal(config) {
                         if (!updated) return;
                         existing.status = updated.status;
                         existing.last_live_at = updated.last_live_at;
+                        if (updated.webrtc_whep_url) {
+                            existing.webrtc_whep_url = updated.webrtc_whep_url;
+                        }
                     });
                 }
 
@@ -1889,11 +1923,18 @@ function dronePortal(config) {
                     if (!video) return;
                     this.cleanupFocusPlayers();
 
-                    if (drone.stream_mode === 'RTMP_INGEST' && drone.webrtc_playback_url) {
+                    const focusWhepUrl = drone.webrtc_whep_url || drone.webrtc_playback_url;
+                    if (drone.stream_mode === 'RTMP_INGEST' && focusWhepUrl) {
                         this.focusMode = 'webrtc';
-                        const res = await connectWhepStream(drone.webrtc_playback_url, video, (hadVideo) => {
+                        const res = await connectWhepStream(focusWhepUrl, video, (hadVideo) => {
                             if (!hadVideo && this.focusDrone && this.focusDrone.id === drone.id) {
                                 this.attachFocusHls(drone, video);
+                            } else if (hadVideo && this.focusDrone && this.focusDrone.id === drone.id) {
+                                setTimeout(() => {
+                                    if (this.focusDrone && this.focusDrone.id === drone.id) {
+                                        this.openFocus(this.focusDrone);
+                                    }
+                                }, 2500);
                             }
                         });
                         if (res.ok && this.focusDrone && this.focusDrone.id === drone.id) {

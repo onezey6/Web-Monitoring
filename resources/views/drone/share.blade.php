@@ -32,6 +32,7 @@
             'stream_mode' => $drone->stream_mode,
             'use_proxy' => $drone->use_proxy,
             'webrtc_playback_url' => $drone->webrtc_playback_url,
+            'webrtc_whep_url' => $webrtcWhepUrl,
             'resolved_playback_url' => $drone->resolved_playback_url,
             'proxy_stream_url' => $streamProxyUrl,
             'latitude' => $drone->latitude,
@@ -209,11 +210,12 @@ function guestDroneViewer(cfg) {
             this.destroyPlayer();
             this.streamState = 'connecting';
 
-            if (this.drone.stream_mode === 'RTMP_INGEST' && this.drone.webrtc_playback_url && typeof RTCPeerConnection !== 'undefined') {
-                const whepUrl = this.drone.webrtc_playback_url.replace(/\/+$/, '') + '/whep';
+            const whepUrl = this.drone.webrtc_whep_url || (this.drone.webrtc_playback_url ? this.drone.webrtc_playback_url.replace(/\/+$/, '') + '/whep' : '');
+            if (this.drone.stream_mode === 'RTMP_INGEST' && whepUrl && typeof RTCPeerConnection !== 'undefined') {
                 const pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
                 const stream = new MediaStream();
                 let attached = false;
+                let disconnectTimer = null;
                 pc.addTransceiver('video', { direction: 'recvonly' });
                 pc.addTransceiver('audio', { direction: 'recvonly' });
                 pc.ontrack = (e) => {
@@ -225,13 +227,24 @@ function guestDroneViewer(cfg) {
                     }
                 };
                 pc.onconnectionstatechange = () => {
-                    if (pc.connectionState === 'failed' || pc.connectionState === 'closed') {
+                    if (pc.connectionState === 'connected') {
+                        clearTimeout(disconnectTimer);
+                    } else if (pc.connectionState === 'failed' || pc.connectionState === 'closed') {
+                        clearTimeout(disconnectTimer);
                         if (!attached) {
                             this.attachHls();
                         } else {
                             this.destroyPlayer();
                             this.streamState = 'standby';
                         }
+                    } else if (pc.connectionState === 'disconnected') {
+                        clearTimeout(disconnectTimer);
+                        disconnectTimer = setTimeout(() => {
+                            if (pc.connectionState === 'disconnected' || pc.connectionState === 'failed') {
+                                this.destroyPlayer();
+                                this.streamState = 'standby';
+                            }
+                        }, 3500);
                     }
                 };
                 try {
@@ -249,6 +262,11 @@ function guestDroneViewer(cfg) {
                         headers: { 'Content-Type': 'application/sdp' },
                         body: pc.localDescription.sdp,
                     });
+                    if (res.status === 401 || res.status === 403) {
+                        pc.close();
+                        window.location.reload();
+                        return;
+                    }
                     if (res.status === 404) {
                         pc.close();
                         this.streamState = 'standby';

@@ -144,7 +144,7 @@ class DroneMonitoringTest extends TestCase
         ]);
 
         Http::fake([
-            'http://100.11.3.55:8888/drone/drn-005-testkey/index.m3u8' => Http::response(
+            'http://100.11.3.55:8888/drone/drn-005-testkey/index.m3u8*' => Http::response(
                 "#EXTM3U\n#EXT-X-VERSION:3\n#EXTINF:1.0,\nseg001.ts\n",
                 200,
                 ['Content-Type' => 'application/vnd.apple.mpegurl']
@@ -189,12 +189,12 @@ class DroneMonitoringTest extends TestCase
         ]);
 
         Http::fake([
-            'http://100.11.3.55:8888/drone/drone01-alpha/index.m3u8' => Http::response(
+            'http://100.11.3.55:8888/drone/drone01-alpha/index.m3u8*' => Http::response(
                 "#EXTM3U\n#EXT-X-VERSION:3\n#EXTINF:2.0,\nseg001.ts\n",
                 200,
                 ['Content-Type' => 'application/vnd.apple.mpegurl']
             ),
-            'http://100.11.3.55:8888/drone/drone02-bravo/index.m3u8' => Http::response('Not found', 404),
+            'http://100.11.3.55:8888/drone/drone02-bravo/index.m3u8*' => Http::response('Not found', 404),
         ]);
 
         $response = $this->actingAs($viewer)->postJson('/api/drones/sync-live');
@@ -303,5 +303,114 @@ class DroneMonitoringTest extends TestCase
             ->assertSee('Link Pantau Sementara Tidak Aktif');
 
         $this->get("/drone/share/{$token}/stream")->assertForbidden();
+    }
+
+    public function test_mediamtx_http_auth_enforces_registered_publish_signed_read_and_active_share_links(): void
+    {
+        $drone = Drone::factory()->create([
+            'drone_code' => 'DRN-001',
+            'stream_mode' => 'RTMP_INGEST',
+            'stream_key' => 'drn-001-secretkey',
+            'status' => 'Live',
+        ]);
+
+        // 1. Registered drone can publish RTMP; unregistered random path is rejected
+        $this->postJson('/api/mediamtx/auth', [
+            'action' => 'publish',
+            'path' => 'drone/drn-001-secretkey',
+            'protocol' => 'rtmp',
+        ])->assertOk();
+
+        $this->postJson('/api/mediamtx/auth', [
+            'action' => 'publish',
+            'path' => 'drone/unknown-hijack-key',
+            'protocol' => 'rtmp',
+        ])->assertUnauthorized();
+
+        // 2. Direct stranger read without mt/st token is strictly rejected (401)
+        $this->postJson('/api/mediamtx/auth', [
+            'action' => 'read',
+            'path' => 'drone/drn-001-secretkey',
+            'protocol' => 'webrtc',
+            'query' => '',
+        ])->assertUnauthorized();
+
+        // 3. Logged-in signed playback token (mt) is authorized
+        $validMt = Drone::generatePlaybackToken('drn-001-secretkey', 600);
+        $this->postJson('/api/mediamtx/auth', [
+            'action' => 'read',
+            'path' => 'drone/drn-001-secretkey',
+            'protocol' => 'webrtc',
+            'query' => 'mt='.urlencode($validMt),
+        ])->assertOk();
+
+        // Token bound to another stream key must fail
+        $this->postJson('/api/mediamtx/auth', [
+            'action' => 'read',
+            'path' => 'drone/other-drone-key',
+            'protocol' => 'webrtc',
+            'query' => 'mt='.urlencode($validMt),
+        ])->assertUnauthorized();
+
+        // 4. Active expiring share link token (st) is authorized, revoked share link is rejected
+        $shareLink = DroneShareLink::query()->create([
+            'drone_id' => $drone->id,
+            'token' => DroneShareLink::generateToken(),
+            'label' => 'Komandan Ops',
+            'expires_at' => now()->addHour(),
+        ]);
+
+        $this->postJson('/api/mediamtx/auth', [
+            'action' => 'read',
+            'path' => 'drone/drn-001-secretkey',
+            'protocol' => 'webrtc',
+            'query' => 'st='.$shareLink->token,
+        ])->assertOk();
+
+        $shareLink->update(['revoked_at' => now()]);
+
+        $this->postJson('/api/mediamtx/auth', [
+            'action' => 'read',
+            'path' => 'drone/drn-001-secretkey',
+            'protocol' => 'webrtc',
+            'query' => 'st='.$shareLink->token,
+        ])->assertUnauthorized();
+    }
+
+    public function test_sync_live_uses_fast_mediamtx_v3_paths_api_when_configured(): void
+    {
+        config(['cctv.drone.mediamtx_api_url' => 'https://live.monitorbos.id/_mtx_api']);
+
+        $viewer = User::factory()->create(['role' => 'viewer']);
+        $liveDrone = Drone::factory()->create([
+            'drone_code' => 'DRN-001',
+            'stream_mode' => 'RTMP_INGEST',
+            'stream_key' => 'drone01-api',
+            'status' => 'Standby',
+        ]);
+        $idleDrone = Drone::factory()->create([
+            'drone_code' => 'DRN-002',
+            'stream_mode' => 'RTMP_INGEST',
+            'stream_key' => 'drone02-api',
+            'status' => 'Live',
+        ]);
+
+        Http::fake([
+            'https://live.monitorbos.id/_mtx_api/v3/paths/list' => Http::response([
+                'items' => [
+                    ['name' => 'drone/drone01-api', 'ready' => true],
+                    ['name' => 'drone/drone02-api', 'ready' => false],
+                ],
+            ], 200),
+        ]);
+
+        $this->actingAs($viewer)->postJson('/api/drones/sync-live')
+            ->assertOk()
+            ->assertJsonPath('changed', true)
+            ->assertJsonPath('kpi.live', 1)
+            ->assertJsonPath('kpi.standby', 1);
+
+        $this->assertSame('Live', $liveDrone->fresh()->status);
+        $this->assertSame('Standby', $idleDrone->fresh()->status);
     }
 }

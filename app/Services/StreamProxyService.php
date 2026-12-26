@@ -38,17 +38,30 @@ class StreamProxyService
      */
     public function proxyDrone(Drone $drone, ?string $requestedUrl = null, ?string $proxyBase = null): Response|StreamedResponse
     {
-        $targetUrl = $requestedUrl ? trim($requestedUrl) : $drone->resolved_playback_url;
+        $rawTargetUrl = $requestedUrl ? trim($requestedUrl) : $drone->resolved_playback_url;
 
-        if (! $this->isAllowedForDrone($drone, $targetUrl)) {
+        if (! $this->isAllowedForDrone($drone, $rawTargetUrl)) {
             throw new RuntimeException('URL target drone ditolak oleh kebijakan anti-SSRF proxy.');
         }
 
         $effectiveProxyBase = $proxyBase ?: route('proxy.drone.stream', ['drone' => $drone->id]);
+        $upstreamUrl = $rawTargetUrl;
+
+        if ($drone->stream_mode === 'RTMP_INGEST') {
+            $hlsHost = strtolower((string) parse_url((string) config('cctv.drone.hls_base_url', ''), PHP_URL_HOST));
+            $targetHost = strtolower((string) parse_url($rawTargetUrl, PHP_URL_HOST));
+            if ($hlsHost !== '' && $targetHost === $hlsHost) {
+                $upstreamUrl = Drone::appendQueryParam(
+                    $rawTargetUrl,
+                    'mt',
+                    Drone::generatePlaybackToken($drone->stream_key, 900)
+                );
+            }
+        }
 
         return $this->proxyValidatedTarget(
-            cacheKey: 'drone:m3u8:'.$drone->id.':'.md5($targetUrl.'|'.$effectiveProxyBase),
-            targetUrl: $targetUrl,
+            cacheKey: 'drone:m3u8:'.$drone->id.':'.md5($rawTargetUrl.'|'.$effectiveProxyBase),
+            targetUrl: $upstreamUrl,
             proxyBase: $effectiveProxyBase,
             isEntryRequest: $requestedUrl === null
         );

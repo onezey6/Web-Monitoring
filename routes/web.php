@@ -5,6 +5,7 @@ use App\Http\Controllers\CameraController;
 use App\Http\Controllers\DroneController;
 use App\Http\Controllers\DroneShareController;
 use App\Http\Controllers\DroneStreamProxyController;
+use App\Http\Controllers\MediaMtxAuthController;
 use App\Http\Controllers\StreamProxyController;
 use App\Http\Controllers\SyncController;
 use App\Http\Controllers\UserManagementController;
@@ -16,6 +17,7 @@ Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
 Route::post('/login', [AuthController::class, 'login'])->name('login.attempt');
 Route::get('/drone/share/{token}', [DroneShareController::class, 'show'])->name('drone.share.show');
 Route::get('/drone/share/{token}/stream', [DroneShareController::class, 'stream'])->name('drone.share.stream');
+Route::post('/api/mediamtx/auth', MediaMtxAuthController::class)->name('api.mediamtx.auth');
 
 // Protected Command Center routes (Admin & Viewer)
 Route::middleware('auth')->group(function (): void {

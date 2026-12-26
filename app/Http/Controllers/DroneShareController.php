@@ -37,6 +37,7 @@ class DroneShareController extends Controller
             'drone' => $shareLink->drone,
             'expired' => false,
             'streamProxyUrl' => route('drone.share.stream', ['token' => $shareLink->token]),
+            'webrtcWhepUrl' => $shareLink->drone->shareWebrtcWhepUrl($shareLink->token),
         ]);
     }
 

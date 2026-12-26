@@ -156,6 +156,89 @@ class Drone extends Model
     }
 
     /**
+     * Resolve signing secret for MediaMTX playback token HMAC verification.
+     */
+    public static function signingSecret(): string
+    {
+        $configured = trim((string) config('cctv.drone.auth_secret', ''));
+
+        return $configured !== '' ? $configured : (string) config('app.key', '');
+    }
+
+    /**
+     * Generate a short-lived HMAC playback token bound to a specific drone stream key.
+     */
+    public static function generatePlaybackToken(string $streamKey, int $ttlSeconds = 21600): string
+    {
+        $exp = time() + max(60, $ttlSeconds);
+        $sig = hash_hmac('sha256', "{$streamKey}|{$exp}", self::signingSecret());
+
+        return "{$exp}.{$sig}";
+    }
+
+    /**
+     * Verify a signed MediaMTX playback token for the given drone stream key.
+     */
+    public static function verifyPlaybackToken(string $streamKey, string $token): bool
+    {
+        $parts = explode('.', trim($token), 2);
+        if (count($parts) !== 2 || ! ctype_digit($parts[0])) {
+            return false;
+        }
+
+        $exp = (int) $parts[0];
+        if ($exp < time()) {
+            return false;
+        }
+
+        $expected = hash_hmac('sha256', "{$streamKey}|{$exp}", self::signingSecret());
+
+        return hash_equals($expected, $parts[1]);
+    }
+
+    /**
+     * Safely append a query parameter to a URL without duplicating existing keys.
+     */
+    public static function appendQueryParam(string $url, string $key, string $value): string
+    {
+        if (preg_match('/(?:^|[?&])'.preg_quote($key, '/').'=/', $url) === 1) {
+            return $url;
+        }
+
+        $separator = str_contains($url, '?') ? '&' : '?';
+
+        return $url.$separator.rawurlencode($key).'='.rawurlencode($value);
+    }
+
+    /**
+     * Signed WHEP endpoint URL for authenticated Command Center users.
+     */
+    public function getSignedWebrtcWhepUrlAttribute(): string
+    {
+        $base = rtrim($this->webrtc_playback_url, '/').'/whep';
+
+        return self::appendQueryParam($base, 'mt', self::generatePlaybackToken($this->stream_key));
+    }
+
+    /**
+     * Signed HLS playlist URL for server-side MediaMTX polling & proxy requests.
+     */
+    public function getSignedHlsPlaybackUrlAttribute(): string
+    {
+        return self::appendQueryParam($this->hls_playback_url, 'mt', self::generatePlaybackToken($this->stream_key, 900));
+    }
+
+    /**
+     * Scoped WHEP endpoint URL bound to an active expiring guest share link token.
+     */
+    public function shareWebrtcWhepUrl(string $shareToken): string
+    {
+        $base = rtrim($this->webrtc_playback_url, '/').'/whep';
+
+        return self::appendQueryParam($base, 'st', $shareToken);
+    }
+
+    /**
      * Return all allowlisted stream URLs for SSRF protection on the drone stream proxy.
      *
      * @return array<int, string>

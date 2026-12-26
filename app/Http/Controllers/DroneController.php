@@ -224,7 +224,9 @@ class DroneController extends Controller
             ]);
         }
 
-        $targetUrl = $drone->resolved_playback_url;
+        $targetUrl = $drone->stream_mode === 'RTMP_INGEST'
+            ? $drone->signed_hls_playback_url
+            : $drone->resolved_playback_url;
         $reachable = false;
         $httpStatus = null;
 
@@ -280,38 +282,61 @@ class DroneController extends Controller
         $newlyStandbyIds = [];
 
         if ($rtmpDrones->isNotEmpty()) {
-            $responses = Http::pool(function (Pool $pool) use ($rtmpDrones): void {
+            $readyKeys = $this->fetchReadyKeysFromMediaMtxApi();
+
+            if ($readyKeys !== null) {
                 foreach ($rtmpDrones as $drone) {
-                    $pool->as((string) $drone->id)
-                        ->connectTimeout(1.5)
-                        ->timeout(2.5)
-                        ->withOptions(['verify' => false])
-                        ->get($drone->hls_playback_url);
+                    $reachable = in_array($drone->stream_key, $readyKeys, true);
+
+                    if ($reachable && $drone->status !== 'Live') {
+                        $drone->update([
+                            'status' => 'Live',
+                            'last_live_at' => now(),
+                        ]);
+                        $this->openFlightSession($drone);
+                        $newlyLiveIds[] = $drone->id;
+                    } elseif (! $reachable && $drone->status === 'Live') {
+                        $drone->update([
+                            'status' => 'Standby',
+                        ]);
+                        $this->closeFlightSession($drone);
+                        $newlyStandbyIds[] = $drone->id;
+                    }
                 }
-            });
+            } else {
+                $responses = Http::pool(function (Pool $pool) use ($rtmpDrones): void {
+                    foreach ($rtmpDrones as $drone) {
+                        $pool->as((string) $drone->id)
+                            ->connectTimeout(1.5)
+                            ->timeout(2.5)
+                            ->withOptions(['verify' => false])
+                            ->get($drone->signed_hls_playback_url);
+                    }
+                });
 
-            foreach ($rtmpDrones as $drone) {
-                $response = $responses[(string) $drone->id] ?? null;
-                $reachable = $response instanceof Response
-                    && $response->successful()
-                    && (
-                        str_contains($response->body(), '#EXTM3U')
-                        || str_contains(strtolower((string) $response->header('Content-Type')), 'mpegurl')
-                    );
+                foreach ($rtmpDrones as $drone) {
+                    $response = $responses[(string) $drone->id] ?? null;
+                    $reachable = $response instanceof Response
+                        && $response->successful()
+                        && (
+                            str_contains($response->body(), '#EXTM3U')
+                            || str_contains(strtolower((string) $response->header('Content-Type')), 'mpegurl')
+                        );
 
-                if ($reachable && $drone->status !== 'Live') {
-                    $drone->update([
-                        'status' => 'Live',
-                        'last_live_at' => now(),
-                    ]);
-                    $this->openFlightSession($drone);
-                    $newlyLiveIds[] = $drone->id;
-                } elseif (! $reachable && $drone->status === 'Live') {
-                    $drone->update([
-                        'status' => 'Standby',
-                    ]);
-                    $this->closeFlightSession($drone);
-                    $newlyStandbyIds[] = $drone->id;
+                    if ($reachable && $drone->status !== 'Live') {
+                        $drone->update([
+                            'status' => 'Live',
+                            'last_live_at' => now(),
+                        ]);
+                        $this->openFlightSession($drone);
+                        $newlyLiveIds[] = $drone->id;
+                    } elseif (! $reachable && $drone->status === 'Live') {
+                        $drone->update([
+                            'status' => 'Standby',
+                        ]);
+                        $this->closeFlightSession($drone);
+                        $newlyStandbyIds[] = $drone->id;
+                    }
                 }
             }
         }
@@ -624,6 +649,58 @@ class DroneController extends Controller
     }
 
     /**
+     * Query MediaMTX v3 REST API (/v3/paths/list) in a single fast request when configured.
+     *
+     * @return array<int, string>|null List of active stream keys, or null to fall back to HLS probing.
+     */
+    private function fetchReadyKeysFromMediaMtxApi(): ?array
+    {
+        $apiBase = trim((string) config('cctv.drone.mediamtx_api_url', ''));
+        if ($apiBase === '') {
+            return null;
+        }
+
+        $appPrefix = trim((string) config('cctv.drone.rtmp_app', 'drone'), '/').'/';
+        $url = rtrim($apiBase, '/').'/v3/paths/list';
+
+        try {
+            $request = Http::connectTimeout(1.5)
+                ->timeout(2.5)
+                ->withOptions(['verify' => false]);
+
+            $secret = Drone::signingSecret();
+            if ($secret !== '') {
+                $request = $request->withBasicAuth('api', $secret);
+            }
+
+            $response = $request->get($url);
+            if (! $response->successful()) {
+                return null;
+            }
+
+            $items = $response->json('items');
+            if (! is_array($items)) {
+                return null;
+            }
+
+            $readyKeys = [];
+            foreach ($items as $item) {
+                if (! is_array($item) || empty($item['ready']) || empty($item['name'])) {
+                    continue;
+                }
+                $name = trim((string) $item['name'], '/');
+                if (str_starts_with($name, $appPrefix)) {
+                    $readyKeys[] = substr($name, strlen($appPrefix));
+                }
+            }
+
+            return array_values(array_unique($readyKeys));
+        } catch (Throwable) {
+            return null;
+        }
+    }
+
+    /**
      * @return array<string, mixed>
      */
     private function serializeDrone(Drone $drone): array
@@ -648,6 +725,7 @@ class DroneController extends Controller
             'rtmp_ingest_url' => $drone->rtmp_ingest_url,
             'hls_playback_url' => $drone->hls_playback_url,
             'webrtc_playback_url' => $drone->webrtc_playback_url,
+            'webrtc_whep_url' => $drone->signed_webrtc_whep_url,
             'resolved_playback_url' => $drone->resolved_playback_url,
             'proxy_stream_url' => route('proxy.drone.stream', ['drone' => $drone->id]),
         ];
