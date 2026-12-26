@@ -36,9 +36,6 @@ webrtcLocalUDPAddress: :8189
 # Di VPS publik, aktifkan authMethod: http dan authHTTPAddress ke domain Laravel Anda:
 # authMethod: http
 # authHTTPAddress: https://monitorbos.id/api/mediamtx/auth
-# authHTTPExclude:
-#   - action: api
-#     ips: [127.0.0.1/32, '::1/128']
 
 # API internal MediaMTX untuk deteksi cepat status live (/v3/paths/list)
 api: yes
