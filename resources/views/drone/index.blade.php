@@ -242,7 +242,7 @@
                             <video x-show="useVideoElement()"
                                    x-ref="videoEl"
                                    autoplay muted playsinline controls
-                                   class="w-full h-full object-contain bg-black"></video>
+                                   class="w-full h-full object-cover bg-black"></video>
 
                             {{-- WebRTC / YouTube Embed Iframe --}}
                             <template x-if="!useVideoElement()">
@@ -429,7 +429,7 @@
                 <video x-show="focusDrone && (focusDrone.stream_mode === 'RTMP_INGEST' || focusDrone.stream_mode === 'HLS')"
                        x-ref="focusVideoEl"
                        autoplay muted playsinline controls
-                       class="w-full h-full object-contain bg-black"></video>
+                       class="w-full h-full object-cover bg-black"></video>
                 <template x-if="focusDrone && (focusDrone.stream_mode === 'WEBRTC' || focusDrone.stream_mode === 'YOUTUBE_EMBED')">
                     <iframe :src="focusDrone.resolved_playback_url"
                             class="w-full h-full border-0 bg-black"
