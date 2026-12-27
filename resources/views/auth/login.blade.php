@@ -82,7 +82,6 @@
          passFocused: false,
          userFocused: false,
          blinking: false,
-         bgMode: 'mesh',
          loginGranted: false,
          loginDenied: false,
          ajaxError: '',
@@ -92,29 +91,18 @@
          leftY: 0,
          rightX: 0,
          rightY: 0,
+         mouseX: window.innerWidth / 2,
+         mouseY: window.innerHeight / 2,
          blinkTimer: null,
-         bgTimer: null,
          rafId: null,
          init() {
              this.startBackgroundEngines();
-             this.bgTimer = setInterval(() => {
-                 this.bgMode = this.bgMode === 'mesh' ? 'matrix' : 'mesh';
-             }, 8000);
              this.blinkTimer = setInterval(() => {
                  if (!this.passFocused) {
                      this.blinking = true;
                      setTimeout(() => { this.blinking = false; }, 170);
                  }
              }, 4400);
-         },
-         toggleBgManual() {
-             this.bgMode = this.bgMode === 'mesh' ? 'matrix' : 'mesh';
-             if (this.bgTimer) {
-                 clearInterval(this.bgTimer);
-                 this.bgTimer = setInterval(() => {
-                     this.bgMode = this.bgMode === 'mesh' ? 'matrix' : 'mesh';
-                 }, 8000);
-             }
          },
          toggleTheme() {
              const next = this.theme === 'dark' ? 'light' : 'dark';
@@ -145,6 +133,8 @@
              return 'GERAKKAN KURSOR · KLIK SANDI UNTUK MODE PRIVASI';
          },
          handleMouseMove(e) {
+             this.mouseX = e.clientX;
+             this.mouseY = e.clientY;
              if (this.passFocused && !this.showPassword) return;
              const svg = this.$refs.dualSvg;
              if (!svg) return;
@@ -184,84 +174,198 @@
              });
          },
          startBackgroundEngines() {
-             const meshCanvas = this.$refs.meshCanvas;
-             const rainCanvas = this.$refs.rainCanvas;
-             if (!meshCanvas || !rainCanvas) return;
-             const mCtx = meshCanvas.getContext('2d');
-             const rCtx = rainCanvas.getContext('2d');
-             if (!mCtx || !rCtx) return;
+             const bgCanvas = this.$refs.bgCanvas;
+             if (!bgCanvas) return;
+             const ctx = bgCanvas.getContext('2d');
+             if (!ctx) return;
+
+             let W = window.innerWidth;
+             let H = window.innerHeight;
+             let nodes = [];
+
+             const initNodes = () => {
+                 const count = Math.min(30, Math.max(18, Math.floor(W / 48)));
+                 nodes = Array.from({ length: count }, (_, i) => ({
+                     x: Math.random() * W,
+                     y: Math.random() * H,
+                     vx: (Math.random() - 0.5) * 0.62,
+                     vy: (Math.random() - 0.5) * 0.62,
+                     kind: i % 3 === 0 ? 'drone' : 'cctv',
+                     ph: Math.random() * Math.PI * 2,
+                 }));
+             };
 
              const resize = () => {
-                 meshCanvas.width = window.innerWidth;
-                 meshCanvas.height = window.innerHeight;
-                 rainCanvas.width = window.innerWidth;
-                 rainCanvas.height = window.innerHeight;
+                 W = bgCanvas.width = window.innerWidth;
+                 H = bgCanvas.height = window.innerHeight;
+                 initNodes();
              };
              resize();
              window.addEventListener('resize', resize);
 
-             const nodeCount = Math.min(48, Math.max(24, Math.floor(window.innerWidth / 34)));
-             const nodes = Array.from({ length: nodeCount }, () => ({
-                 x: Math.random() * meshCanvas.width,
-                 y: Math.random() * meshCanvas.height,
-                 vx: (Math.random() - 0.5) * 0.55,
-                 vy: (Math.random() - 0.5) * 0.55,
-             }));
+             const drawDrone = (x, y, ang, sc, t, col, bodyFill) => {
+                 ctx.save();
+                 ctx.translate(x, y);
+                 ctx.rotate(ang);
+                 ctx.scale(sc, sc);
+                 ctx.strokeStyle = col;
+                 ctx.lineWidth = 2;
+                 ctx.beginPath();
+                 ctx.moveTo(-14, -14); ctx.lineTo(14, 14);
+                 ctx.moveTo(14, -14); ctx.lineTo(-14, 14);
+                 ctx.stroke();
 
-             const colCount = Math.min(54, Math.max(24, Math.floor(window.innerWidth / 28)));
-             const drops = Array.from({ length: colCount }, () => Math.random() * 30);
-             const chars = '01CAM-617510682LIVE';
+                 ctx.fillStyle = bodyFill;
+                 ctx.strokeStyle = col;
+                 ctx.lineWidth = 1.6;
+                 ctx.beginPath();
+                 ctx.rect(-6, -8, 12, 16);
+                 ctx.fill();
+                 ctx.stroke();
 
-             const render = () => {
+                 ctx.fillStyle = '#F59E0B';
+                 ctx.beginPath();
+                 ctx.arc(0, -8, 2.2, 0, Math.PI * 2);
+                 ctx.fill();
+
+                 [[-14, -14], [14, -14], [14, 14], [-14, 14]].forEach(([ax, ay], i) => {
+                     ctx.strokeStyle = col + '66';
+                     ctx.lineWidth = 1.1;
+                     ctx.beginPath();
+                     ctx.arc(ax, ay, 7.5, 0, Math.PI * 2);
+                     ctx.stroke();
+
+                     const s = t * 0.03 * (i % 2 === 0 ? 1 : -1) + i;
+                     ctx.strokeStyle = '#E2E8F0';
+                     ctx.lineWidth = 1.3;
+                     ctx.beginPath();
+                     ctx.moveTo(ax + Math.cos(s) * 6.5, ay + Math.sin(s) * 6.5);
+                     ctx.lineTo(ax - Math.cos(s) * 6.5, ay - Math.sin(s) * 6.5);
+                     ctx.stroke();
+                 });
+                 ctx.restore();
+             };
+
+             const drawCctvNode = (x, y, sweep, sc, col, bodyFill) => {
+                 ctx.save();
+                 ctx.translate(x, y);
+                 const len = 76 * sc;
+                 const g = ctx.createRadialGradient(0, 0, 4, 0, 0, len);
+                 g.addColorStop(0, col + '44');
+                 g.addColorStop(1, col + '00');
+                 ctx.fillStyle = g;
+                 ctx.beginPath();
+                 ctx.moveTo(0, 0);
+                 ctx.arc(0, 0, len, sweep - 0.34, sweep + 0.34);
+                 ctx.closePath();
+                 ctx.fill();
+
+                 ctx.fillStyle = bodyFill;
+                 ctx.strokeStyle = col;
+                 ctx.lineWidth = 1.8;
+                 ctx.beginPath();
+                 ctx.arc(0, 0, 9 * sc, 0, Math.PI * 2);
+                 ctx.fill();
+                 ctx.stroke();
+
+                 ctx.rotate(sweep);
+                 ctx.fillStyle = col;
+                 ctx.fillRect(-4 * sc, -2.5 * sc, 7 * sc, 5 * sc);
+                 ctx.beginPath();
+                 ctx.moveTo(3 * sc, -1.8 * sc);
+                 ctx.lineTo(6.5 * sc, -3.2 * sc);
+                 ctx.lineTo(6.5 * sc, 3.2 * sc);
+                 ctx.lineTo(3 * sc, 1.8 * sc);
+                 ctx.closePath();
+                 ctx.fill();
+                 ctx.restore();
+             };
+
+             const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+             const render = (t) => {
                  const isDark = this.theme === 'dark';
+                 const bodyFill = isDark ? '#04120A' : '#FFFFFF';
+                 const cctvColor = isDark ? '#4ADE80' : '#15803D';
+                 const droneColor = isDark ? '#F59E0B' : '#D97706';
 
-                 if (this.bgMode === 'mesh') {
-                     mCtx.clearRect(0, 0, meshCanvas.width, meshCanvas.height);
-                     for (let i = 0; i < nodes.length; i++) {
-                         const n = nodes[i];
-                         n.x += n.vx;
-                         n.y += n.vy;
-                         if (n.x < 0 || n.x > meshCanvas.width) n.vx *= -1;
-                         if (n.y < 0 || n.y > meshCanvas.height) n.vy *= -1;
+                 ctx.fillStyle = isDark ? '#030A07' : '#EEF5F0';
+                 ctx.fillRect(0, 0, W, H);
 
-                         mCtx.fillStyle = isDark ? 'rgba(74,222,128,0.7)' : 'rgba(22,163,74,0.55)';
-                         mCtx.beginPath();
-                         mCtx.arc(n.x, n.y, 2.2, 0, Math.PI * 2);
-                         mCtx.fill();
-
-                         for (let j = i + 1; j < nodes.length; j++) {
-                             const m = nodes[j];
-                             const dist = Math.hypot(n.x - m.x, n.y - m.y);
-                             if (dist < 140) {
-                                 const alpha = ((1 - dist / 140) * (isDark ? 0.34 : 0.24)).toFixed(3);
-                                 mCtx.strokeStyle = isDark
-                                     ? 'rgba(16,185,129,' + alpha + ')'
-                                     : 'rgba(14,116,144,' + alpha + ')';
-                                 mCtx.lineWidth = 1;
-                                 mCtx.beginPath();
-                                 mCtx.moveTo(n.x, n.y);
-                                 mCtx.lineTo(m.x, m.y);
-                                 mCtx.stroke();
-                             }
+                 // Subtle Multi-Screen Telemetry Wall Grid & Waveforms
+                 const cols = W < 640 ? 2 : 4;
+                 const rows = 3;
+                 const cw = W / cols;
+                 const ch = H / rows;
+                 for (let r = 0; r < rows; r++) {
+                     for (let c = 0; c < cols; c++) {
+                         ctx.strokeStyle = isDark ? 'rgba(74,222,128,0.07)' : 'rgba(21,128,61,0.08)';
+                         ctx.lineWidth = 1;
+                         ctx.strokeRect(c * cw + 12, r * ch + 12, cw - 24, ch - 24);
+                         ctx.beginPath();
+                         for (let px = 22; px < cw - 24; px += 10) {
+                             const wy = r * ch + ch - 28 + Math.sin(px * 0.06 + t * 0.004 + r * 2 + c) * 7;
+                             if (px === 22) ctx.moveTo(c * cw + px, wy);
+                             else ctx.lineTo(c * cw + px, wy);
                          }
-                     }
-                 } else {
-                     rCtx.fillStyle = isDark ? 'rgba(3,7,18,0.12)' : 'rgba(241,245,249,0.18)';
-                     rCtx.fillRect(0, 0, rainCanvas.width, rainCanvas.height);
-                     rCtx.fillStyle = isDark ? 'rgba(74,222,128,0.55)' : 'rgba(22,163,74,0.45)';
-                     rCtx.font = '11px monospace';
-                     const colStep = rainCanvas.width / colCount;
-                     for (let i = 0; i < drops.length; i++) {
-                         const ch = chars[Math.floor(Math.random() * chars.length)];
-                         rCtx.fillText(ch, i * colStep, drops[i] * 16);
-                         if (drops[i] * 16 > rainCanvas.height && Math.random() > 0.965) {
-                             drops[i] = 0;
-                         }
-                         drops[i] += 0.35;
+                         ctx.strokeStyle = (r + c) % 2 === 0
+                             ? (isDark ? 'rgba(56,189,248,0.13)' : 'rgba(2,132,199,0.14)')
+                             : (isDark ? 'rgba(74,222,128,0.13)' : 'rgba(21,128,61,0.14)');
+                         ctx.stroke();
                      }
                  }
 
-                 this.rafId = requestAnimationFrame(render);
+                 // Move & Connect CCTV + Drone Optical Constellation
+                 for (let i = 0; i < nodes.length; i++) {
+                     const n = nodes[i];
+                     if (!reduceMotion) {
+                         n.x += n.vx;
+                         n.y += n.vy;
+                         if (n.x < 30 || n.x > W - 30) n.vx *= -1;
+                         if (n.y < 30 || n.y > H - 30) n.vy *= -1;
+                     }
+
+                     const md = Math.hypot(n.x - this.mouseX, n.y - this.mouseY);
+                     if (md < 220) {
+                         const ma = ((1 - md / 220) * (isDark ? 0.48 : 0.35)).toFixed(3);
+                         ctx.strokeStyle = 'rgba(245,158,11,' + ma + ')';
+                         ctx.lineWidth = 1.2;
+                         ctx.beginPath();
+                         ctx.moveTo(n.x, n.y);
+                         ctx.lineTo(this.mouseX, this.mouseY);
+                         ctx.stroke();
+                     }
+
+                     for (let j = i + 1; j < nodes.length; j++) {
+                         const m = nodes[j];
+                         const dist = Math.hypot(n.x - m.x, n.y - m.y);
+                         if (dist < 180) {
+                             const a = ((1 - dist / 180) * (isDark ? 0.38 : 0.25)).toFixed(3);
+                             ctx.strokeStyle = (n.kind === 'drone' || m.kind === 'drone')
+                                 ? 'rgba(56,189,248,' + a + ')'
+                                 : (isDark ? 'rgba(74,222,128,' + a + ')' : 'rgba(21,128,61,' + a + ')');
+                             ctx.lineWidth = 1;
+                             ctx.beginPath();
+                             ctx.moveTo(n.x, n.y);
+                             ctx.lineTo(m.x, m.y);
+                             ctx.stroke();
+                         }
+                     }
+                 }
+
+                 for (let i = 0; i < nodes.length; i++) {
+                     const n = nodes[i];
+                     if (n.kind === 'drone') {
+                         drawDrone(n.x, n.y, Math.atan2(n.vy, n.vx) + Math.PI / 2, 0.78, t, droneColor, bodyFill);
+                     } else {
+                         const sweep = n.ph + Math.sin(t * 0.001 + n.ph) * 0.6;
+                         drawCctvNode(n.x, n.y, sweep, 0.75, cctvColor, bodyFill);
+                     }
+                 }
+
+                 if (!reduceMotion) {
+                     this.rafId = requestAnimationFrame(render);
+                 }
              };
 
              this.rafId = requestAnimationFrame(render);
@@ -367,39 +471,17 @@
          class="fixed inset-0 z-50 flex items-center justify-center pointer-events-none">
         <div class="px-6 py-4 rounded-2xl bg-slate-950/90 border border-emerald-400/60 shadow-[0_0_45px_rgba(16,185,129,0.45)] text-center font-mono">
             <div class="text-xs text-emerald-400 font-bold tracking-[0.22em] animate-pulse">● ACCESS GRANTED</div>
-            <div class="text-lg sm:text-xl font-extrabold text-white mt-1">MENGAKTIFKAN 16-CH CCTV WALL...</div>
+            <div class="text-lg sm:text-xl font-extrabold text-white mt-1">MENGAKTIFKAN MONITORBOS COMMAND...</div>
         </div>
     </div>
 
-    {{-- ANIMATED BACKGROUND LAYER 1: JARINGAN NODE RADAR + SONAR --}}
-    <div class="fixed inset-0 pointer-events-none transition-opacity duration-1000 z-0"
-         :class="bgMode === 'mesh' ? 'opacity-100' : 'opacity-0'">
-        <canvas x-ref="meshCanvas" class="w-full h-full block"></canvas>
-        <div class="absolute inset-0 flex items-center justify-center">
-            <div class="w-72 h-72 sm:w-96 sm:h-96 rounded-full border border-cyan-500/30 dark:border-cyan-400/25 dual-sonar"></div>
-        </div>
+    {{-- ANIMATED BACKGROUND OPSI 3: JARING OPTIK CCTV × DRONE & TELEMETRY WALL --}}
+    <div class="fixed inset-0 pointer-events-none z-0">
+        <canvas x-ref="bgCanvas" class="w-full h-full block"></canvas>
     </div>
 
-    {{-- ANIMATED BACKGROUND LAYER 3: ORBITAL HUD + MATRIX TELEMETRY --}}
-    <div class="fixed inset-0 pointer-events-none transition-opacity duration-1000 z-0 overflow-hidden"
-         :class="bgMode === 'matrix' ? 'opacity-100' : 'opacity-0'">
-        <canvas x-ref="rainCanvas" class="w-full h-full block opacity-75"></canvas>
-        <svg viewBox="0 0 800 600" class="absolute inset-0 w-full h-full opacity-45">
-            <circle cx="400" cy="300" r="240" fill="none" stroke="rgba(74,222,128,0.32)" stroke-width="1.3" stroke-dasharray="16 12" class="dual-orbit-cw" />
-            <circle cx="400" cy="300" r="190" fill="none" stroke="rgba(16,185,129,0.28)" stroke-width="1.1" stroke-dasharray="8 10" class="dual-orbit-ccw" />
-        </svg>
-    </div>
-
-    {{-- Top-right Controls: Background Switcher + Theme Toggle --}}
+    {{-- Top-right Theme Toggle --}}
     <div class="fixed top-4 right-4 z-20 flex items-center gap-2">
-        <button type="button"
-                @click="toggleBgManual()"
-                title="Ganti Background Animasi (Otomatis bergantian tiap 8 detik)"
-                class="hud-glass border border-slate-300 dark:border-cyan-500/30 rounded-lg px-3 py-2 text-[11px] font-mono flex items-center gap-2 hover:border-cyan-500 transition-all duration-200 cursor-pointer">
-            <span class="w-2 h-2 rounded-full bg-cyan-400 animate-pulse"></span>
-            <span x-text="bgMode === 'mesh' ? 'BG: NODE RADAR' : 'BG: ORBITAL MATRIX'"></span>
-        </button>
-
         <button type="button"
                 @click="toggleTheme()"
                 class="hud-glass border border-slate-300 dark:border-cyan-500/30 rounded-lg px-3 py-2 text-xs font-mono flex items-center gap-2 hover:border-cyan-500 transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 cursor-pointer">
@@ -417,12 +499,12 @@
         </button>
     </div>
 
-    {{-- Split-Screen Dual Sentinel Eye Login Card --}}
-    <div class="relative z-10 w-full max-w-4xl hud-bracket border border-slate-300/90 dark:border-cyan-400/35 bg-white/80 dark:bg-slate-950/75 backdrop-blur-xl rounded-2xl shadow-[0_24px_64px_rgba(0,0,0,0.45)] overflow-hidden grid grid-cols-1 lg:grid-cols-12 transition-all duration-500"
+    {{-- Split-Screen Crystal Glass Transparent Login Card --}}
+    <div class="relative z-10 w-full max-w-4xl hud-bracket border border-slate-300/80 dark:border-cyan-400/40 bg-white/45 dark:bg-[#04120A]/20 backdrop-blur-[5px] rounded-2xl shadow-[0_24px_64px_rgba(0,0,0,0.48),inset_0_1px_0_rgba(134,239,172,0.22)] overflow-hidden grid grid-cols-1 lg:grid-cols-12 transition-all duration-500"
          :class="[loginGranted ? 'opacity-0 scale-95 blur-sm pointer-events-none' : 'opacity-100 scale-100', loginDenied ? 'login-denied-shake' : '']">
 
         {{-- Left Column: Interactive Dual Sentinel Cyber Eyes --}}
-        <div class="lg:col-span-6 p-6 sm:p-8 flex flex-col items-center justify-center relative overflow-hidden border-b lg:border-b-0 lg:border-r border-slate-200 dark:border-cyan-500/20 bg-slate-100/75 dark:bg-[#04100A]/75">
+        <div class="lg:col-span-6 p-6 sm:p-8 flex flex-col items-center justify-center relative overflow-hidden border-b lg:border-b-0 lg:border-r border-slate-200/70 dark:border-cyan-500/25 bg-white/25 dark:bg-[#020C07]/15">
             <div class="absolute -top-16 -left-16 w-56 h-56 rounded-full bg-cyan-500/15 blur-3xl pointer-events-none"></div>
             <div class="absolute -bottom-16 -right-16 w-56 h-56 rounded-full bg-emerald-500/15 blur-3xl pointer-events-none"></div>
 
@@ -488,8 +570,8 @@
             </div>
         </div>
 
-        {{-- Right Column: Login Form --}}
-        <div class="lg:col-span-6 p-6 sm:p-8 flex flex-col justify-center bg-white/85 dark:bg-[#08150D]/85">
+        {{-- Right Column: Login Form (Crystal Glass Transparan) --}}
+        <div class="lg:col-span-6 p-6 sm:p-8 flex flex-col justify-center bg-white/45 dark:bg-[#04100A]/25">
             <div class="flex items-center gap-3 mb-6">
                 <div class="w-11 h-11 rounded-xl bg-cyan-500/10 border border-cyan-500/40 flex items-center justify-center shrink-0">
                     <svg class="w-6 h-6 text-cyan-600 dark:text-hudcyan" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
@@ -527,7 +609,7 @@
                            autocomplete="username"
                            @focus="focusUser()"
                            @blur="userFocused = false"
-                           class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white/90 dark:bg-slate-950/80 px-3.5 py-2.5 text-sm font-mono text-slate-900 dark:text-white placeholder-slate-400 focus:border-cyan-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/20 transition-all">
+                           class="w-full rounded-lg border border-slate-300/90 dark:border-cyan-500/35 bg-white/70 dark:bg-[#020A06]/45 backdrop-blur-sm px-3.5 py-2.5 text-sm font-mono text-slate-900 dark:text-white placeholder-slate-400 focus:border-cyan-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/20 transition-all">
                 </div>
 
                 <div>
@@ -543,7 +625,7 @@
                                autocomplete="current-password"
                                @focus="passFocused = true; userFocused = false"
                                @blur="setTimeout(() => { if (document.activeElement !== $refs.passInput) passFocused = false }, 120)"
-                               class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white/90 dark:bg-slate-950/80 px-3.5 py-2.5 pr-11 text-sm font-mono text-slate-900 dark:text-white placeholder-slate-400 focus:border-cyan-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/20 transition-all">
+                               class="w-full rounded-lg border border-slate-300/90 dark:border-cyan-500/35 bg-white/70 dark:bg-[#020A06]/45 backdrop-blur-sm px-3.5 py-2.5 pr-11 text-sm font-mono text-slate-900 dark:text-white placeholder-slate-400 focus:border-cyan-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/20 transition-all">
                         <button type="button"
                                 @click="togglePasswordVisibility()"
                                 aria-label="Toggle password visibility"
