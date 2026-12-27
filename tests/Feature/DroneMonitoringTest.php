@@ -574,4 +574,28 @@ class DroneMonitoringTest extends TestCase
         $this->assertDatabaseMissing('drone_reports', ['id' => $report->id]);
         $this->assertFalse(Storage::disk('local')->exists($storedPath));
     }
+
+    public function test_drone_and_fpv_simulator_requires_auth_and_renders_for_admin_and_viewer(): void
+    {
+        $this->get('/drone/simulator')->assertRedirect('/login');
+
+        $admin = User::factory()->create(['role' => 'admin']);
+        $viewer = User::factory()->create(['role' => 'viewer']);
+
+        $this->actingAs($admin)
+            ->get('/drone')
+            ->assertOk()
+            ->assertSee('Simulator FPV');
+
+        foreach ([$admin, $viewer] as $user) {
+            $this->actingAs($user)
+                ->get('/drone/simulator')
+                ->assertOk()
+                ->assertSee('Simulator Drone')
+                ->assertSee('drone-fpv-simulator.js')
+                ->assertSee('Mavic GPS')
+                ->assertSee('FPV Acro')
+                ->assertSee('DJI Mavic 2 Enterprise');
+        }
+    }
 }

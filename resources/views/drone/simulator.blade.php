@@ -1,0 +1,503 @@
+@extends('layouts.app', ['initialTheme' => $preference->active_theme])
+
+@section('title', 'Simulator Drone & FPV 3D // MONITORBOS COMMAND')
+
+@section('content')
+<script defer src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script defer src="{{ asset('js/drone-fpv-simulator.js') }}?v=1"></script>
+
+<div x-data="droneSimulatorPage()"
+     x-init="init()"
+     class="h-screen w-screen overflow-hidden flex flex-col bg-[#060D14] text-slate-100 select-none">
+
+    {{-- TOP COCKPIT COMMAND BAR --}}
+    <header class="shrink-0 h-14 px-3 sm:px-4 hud-glass border-b border-cyan-500/30 flex items-center justify-between gap-2 z-30">
+        <div class="flex items-center gap-2 min-w-0">
+            <a href="{{ route('drone.index') }}"
+               class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-amber-500/50 bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 font-mono text-xs font-bold transition-colors shrink-0">
+                <span>&larr; Live Drone</span>
+            </a>
+            <a href="{{ route('cctv') }}"
+               class="hidden md:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-700 hover:border-cyan-400 text-slate-300 font-mono text-xs transition-colors shrink-0">
+                Live CCTV
+            </a>
+            <div class="hidden lg:block pl-2 border-l border-slate-700 min-w-0">
+                <div class="font-bold text-sm text-white truncate">Simulator Drone &amp; FPV 3D</div>
+                <div class="font-mono text-[10px] text-cyan-300 truncate">Latihan Lapangan · DJI Mavic 2 Enterprise &amp; FPV Acro</div>
+            </div>
+        </div>
+
+        {{-- Flight Mode Switcher --}}
+        <div class="inline-flex items-center rounded-lg border border-slate-700 bg-black/60 p-0.5 font-mono text-[11px] shrink-0">
+            <button type="button" @click.prevent="setFlightMode('mavic_gps')"
+                    class="px-2.5 py-1 rounded-md font-bold transition-colors cursor-pointer"
+                    :class="state.flightMode === 'mavic_gps' ? 'bg-emerald-500 text-slate-950' : 'text-slate-300 hover:text-white'">
+                Mavic GPS
+            </button>
+            <button type="button" @click.prevent="setFlightMode('fpv_angle')"
+                    class="px-2.5 py-1 rounded-md font-bold transition-colors cursor-pointer"
+                    :class="state.flightMode === 'fpv_angle' ? 'bg-cyan-500 text-slate-950' : 'text-slate-300 hover:text-white'">
+                FPV Angle
+            </button>
+            <button type="button" @click.prevent="setFlightMode('fpv_acro')"
+                    class="px-2.5 py-1 rounded-md font-bold transition-colors cursor-pointer"
+                    :class="state.flightMode === 'fpv_acro' ? 'bg-rose-500 text-white' : 'text-slate-300 hover:text-white'">
+                FPV Acro
+            </button>
+        </div>
+
+        {{-- Arena, Remote Setup & Reset --}}
+        <div class="flex items-center gap-1.5 shrink-0 font-mono text-xs">
+            <select x-model="selectedArena" @change="setArena(selectedArena)"
+                    style="color-scheme: dark"
+                    class="hidden sm:block rounded-lg border border-slate-700 bg-slate-900/90 px-2.5 py-1.5 text-[11px] text-amber-300 font-semibold cursor-pointer">
+                <option value="training">Arena: Sirkuit 10 Gate FPV</option>
+                <option value="city">Arena: Patroli Kota &amp; Monas</option>
+            </select>
+
+            <button type="button" @click.prevent="remoteModalOpen = true"
+                    class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border font-bold text-[11px] transition-colors cursor-pointer"
+                    :class="state.gamepad.connected
+                        ? 'border-emerald-400 bg-emerald-500/20 text-emerald-300'
+                        : 'border-cyan-500/50 bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-200'">
+                <span class="w-2 h-2 rounded-full" :class="state.gamepad.connected ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'"></span>
+                <span x-text="state.gamepad.connected ? 'Remote USB OK' : 'Setup Remote'"></span>
+            </button>
+
+            <button type="button" @click.prevent="toggleSound()"
+                    :title="soundOn ? 'Matikan Suara Motor' : 'Aktifkan Suara Motor Drone'"
+                    class="px-2.5 py-1.5 rounded-lg border text-[11px] font-bold cursor-pointer"
+                    :class="soundOn ? 'border-emerald-500/60 bg-emerald-500/15 text-emerald-300' : 'border-slate-700 text-slate-400 hover:text-white'"
+                    x-text="soundOn ? 'SFX ON' : 'SFX OFF'"></button>
+
+            <button type="button" @click.prevent="resetDrone()"
+                    title="Reset Posisi ke Helipad H (Tombol R)"
+                    class="px-2.5 py-1.5 rounded-lg border border-rose-500/50 bg-rose-500/15 hover:bg-rose-500/30 text-rose-200 text-[11px] font-bold cursor-pointer">
+                Reset [R]
+            </button>
+        </div>
+    </header>
+
+    {{-- MAIN 3D FLIGHT VIEWPORT --}}
+    <main class="relative flex-1 min-h-0 overflow-hidden bg-[#08131d]">
+        {{-- Three.js WebGL Mount --}}
+        <div x-ref="simContainer" class="absolute inset-0 w-full h-full"></div>
+
+        {{-- Artificial Horizon & Gate Indicator Canvas --}}
+        <canvas x-ref="osdCanvas" class="absolute inset-0 w-full h-full pointer-events-none z-10"></canvas>
+
+        {{-- Loading Notice --}}
+        <div x-show="!engineReady" class="absolute inset-0 z-30 flex items-center justify-center bg-[#060D14]/95">
+            <div class="text-center font-mono space-y-2">
+                <div class="text-sm font-bold text-cyan-300 animate-pulse">MEMUAT ENGINE SIMULATOR 3D...</div>
+                <div class="text-xs text-slate-400" x-text="initError || 'Menyiapkan fisika drone & arena latihan'"></div>
+            </div>
+        </div>
+
+        {{-- LEFT FLOATING TELEMETRY & FLIGHT TUNING PANEL --}}
+        <aside class="absolute top-3 left-3 z-20 w-52 space-y-2 font-mono text-[11px]">
+            <div class="rounded-xl bg-black/65 border border-cyan-500/35 p-3 backdrop-blur-md space-y-2">
+                <div class="flex items-center justify-between text-[10px] text-cyan-300 font-bold border-b border-slate-800 pb-1">
+                    <span>TELEMETRI DRONE</span>
+                    <span x-text="state.airborne ? 'TERBANG' : 'DARAT'"
+                          :class="state.airborne ? 'text-emerald-400' : 'text-amber-300'"></span>
+                </div>
+
+                <div class="grid grid-cols-2 gap-1.5">
+                    <div class="rounded bg-white/[0.04] px-2 py-1">
+                        <div class="text-[9px] text-slate-400">TINGGI (ALT)</div>
+                        <div class="text-sm font-bold text-white" x-text="state.altitude + ' m'"></div>
+                    </div>
+                    <div class="rounded bg-white/[0.04] px-2 py-1">
+                        <div class="text-[9px] text-slate-400">KECEPATAN</div>
+                        <div class="text-sm font-bold text-cyan-300" x-text="state.speedKmh + ' km/h'"></div>
+                    </div>
+                    <div class="rounded bg-white/[0.04] px-2 py-1">
+                        <div class="text-[9px] text-slate-400">BATERAI</div>
+                        <div class="text-sm font-bold"
+                             :class="state.batteryPct > 30 ? 'text-emerald-400' : 'text-rose-400'"
+                             x-text="state.batteryPct + '%'"></div>
+                    </div>
+                    <div class="rounded bg-white/[0.04] px-2 py-1">
+                        <div class="text-[9px] text-slate-400" x-text="state.flightMode === 'mavic_gps' ? 'GIMBAL' : 'UPTILT'"></div>
+                        <div class="text-sm font-bold text-amber-300"
+                             x-text="(state.flightMode === 'mavic_gps' ? state.gimbalPitchDeg : state.fpvUptiltDeg) + '°'"></div>
+                    </div>
+                </div>
+
+                {{-- Camera View Quick Selector --}}
+                <div class="pt-1 space-y-1">
+                    <div class="text-[9px] text-slate-400">SUDUT KAMERA [C]</div>
+                    <div class="grid grid-cols-3 gap-1 text-[10px]">
+                        <button type="button" @click.prevent="setCameraView('fpv')"
+                                class="py-1 rounded border cursor-pointer"
+                                :class="state.cameraView === 'fpv' ? 'border-cyan-400 bg-cyan-500/25 text-white font-bold' : 'border-slate-700 text-slate-400'">FPV</button>
+                        <button type="button" @click.prevent="setCameraView('chase')"
+                                class="py-1 rounded border cursor-pointer"
+                                :class="state.cameraView === 'chase' ? 'border-cyan-400 bg-cyan-500/25 text-white font-bold' : 'border-slate-700 text-slate-400'">3D</button>
+                        <button type="button" @click.prevent="setCameraView('los')"
+                                class="py-1 rounded border cursor-pointer"
+                                :class="state.cameraView === 'los' ? 'border-cyan-400 bg-cyan-500/25 text-white font-bold' : 'border-slate-700 text-slate-400'">LOS</button>
+                    </div>
+                </div>
+
+                {{-- Mavic Speed Tier or FPV Camera Uptilt --}}
+                <div x-show="state.flightMode === 'mavic_gps'" class="pt-1 space-y-1">
+                    <div class="text-[9px] text-slate-400">SPEED MAVIC 2</div>
+                    <div class="grid grid-cols-3 gap-1 text-[10px]">
+                        <button type="button" @click.prevent="setMavicTier('tripod')"
+                                class="py-1 rounded border cursor-pointer"
+                                :class="state.mavicSpeedTier === 'tripod' ? 'border-emerald-400 bg-emerald-500/25 text-emerald-200 font-bold' : 'border-slate-700 text-slate-400'">Tripod</button>
+                        <button type="button" @click.prevent="setMavicTier('normal')"
+                                class="py-1 rounded border cursor-pointer"
+                                :class="state.mavicSpeedTier === 'normal' ? 'border-emerald-400 bg-emerald-500/25 text-emerald-200 font-bold' : 'border-slate-700 text-slate-400'">P-GPS</button>
+                        <button type="button" @click.prevent="setMavicTier('sport')"
+                                class="py-1 rounded border cursor-pointer"
+                                :class="state.mavicSpeedTier === 'sport' ? 'border-amber-400 bg-amber-500/25 text-amber-200 font-bold' : 'border-slate-700 text-slate-400'">Sport</button>
+                    </div>
+                </div>
+
+                <div x-show="state.flightMode !== 'mavic_gps'" x-cloak class="pt-1 space-y-1">
+                    <div class="flex justify-between text-[9px] text-slate-400">
+                        <span>CAMERA UPTILT FPV</span>
+                        <span class="text-amber-300" x-text="state.fpvUptiltDeg + '°'"></span>
+                    </div>
+                    <input type="range" min="0" max="40" step="2" :value="state.fpvUptiltDeg"
+                           @input="setFpvUptilt($event.target.value)"
+                           class="w-full accent-amber-400 cursor-pointer">
+                </div>
+
+                {{-- Wind Resistance Selector --}}
+                <div class="pt-1 space-y-1">
+                    <div class="text-[9px] text-slate-400">SIMULASI ANGIN LAPANGAN</div>
+                    <div class="grid grid-cols-3 gap-1 text-[10px]">
+                        <button type="button" @click.prevent="setWind(0)"
+                                class="py-1 rounded border cursor-pointer"
+                                :class="state.windLevel === 0 ? 'border-cyan-400 bg-cyan-500/20 text-white font-bold' : 'border-slate-700 text-slate-400'">0 m/s</button>
+                        <button type="button" @click.prevent="setWind(4)"
+                                class="py-1 rounded border cursor-pointer"
+                                :class="state.windLevel === 4 ? 'border-amber-400 bg-amber-500/20 text-amber-200 font-bold' : 'border-slate-700 text-slate-400'">4 m/s</button>
+                        <button type="button" @click.prevent="setWind(9)"
+                                class="py-1 rounded border cursor-pointer"
+                                :class="state.windLevel === 9 ? 'border-rose-400 bg-rose-500/20 text-rose-200 font-bold' : 'border-slate-700 text-slate-400'">9 m/s</button>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        {{-- RIGHT FLOATING GATE CIRCUIT & TRAINING SCORE --}}
+        <aside class="absolute top-3 right-3 z-20 w-48 font-mono text-[11px] space-y-2">
+            <div class="rounded-xl bg-black/65 border border-emerald-500/35 p-3 backdrop-blur-md space-y-1.5">
+                <div class="text-[10px] font-bold text-emerald-300 border-b border-slate-800 pb-1">MISI LATIHAN GATE</div>
+                <div class="flex justify-between">
+                    <span class="text-slate-400">Target:</span>
+                    <span class="font-bold text-white" x-text="'GATE ' + state.nextGate + ' / ' + state.totalGates"></span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-slate-400">Dilewati:</span>
+                    <span class="font-bold text-emerald-400" x-text="state.gatesPassed"></span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-slate-400">Waktu Lap:</span>
+                    <span class="font-bold text-amber-300" x-text="state.lapElapsedSec.toFixed(1) + 's'"></span>
+                </div>
+                <div class="flex justify-between" x-show="state.bestLapSec !== null" x-cloak>
+                    <span class="text-slate-400">Best Lap:</span>
+                    <span class="font-bold text-cyan-300" x-text="state.bestLapSec + 's'"></span>
+                </div>
+            </div>
+
+            <div x-show="state.landedScore" x-cloak
+                 class="rounded-xl bg-emerald-950/90 border border-emerald-400 px-3 py-2 text-center text-[10px] font-bold text-emerald-200">
+                <span x-text="state.landedScore"></span>
+            </div>
+        </aside>
+
+        {{-- CRASH OVERLAY --}}
+        <div x-show="state.crashed" x-cloak
+             class="absolute inset-0 z-30 bg-rose-950/60 backdrop-blur-sm flex items-center justify-center p-4">
+            <div class="rounded-2xl bg-slate-950/95 border-2 border-rose-500 p-6 max-w-md text-center font-mono space-y-3 shadow-2xl">
+                <div class="text-lg font-black text-rose-400">IMPACT DETECTED</div>
+                <p class="text-xs text-slate-200" x-text="state.crashMessage"></p>
+                <button type="button" @click.prevent="resetDrone()"
+                        class="px-5 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs cursor-pointer">
+                    Reset ke Helipad H [R]
+                </button>
+            </div>
+        </div>
+
+        {{-- BOTTOM DUAL-STICK VISUALIZER (MODE 2) + CONTROLS GUIDE --}}
+        <div class="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-1.5 pointer-events-none">
+            <div class="flex items-center gap-4 px-4 py-2 rounded-2xl bg-black/65 border border-white/15 backdrop-blur-md">
+                {{-- Left Stick: Throttle / Yaw --}}
+                <div class="flex items-center gap-2.5">
+                    <div class="relative w-14 h-14 rounded-full border border-cyan-500/50 bg-slate-950/80">
+                        <div class="absolute inset-x-0 top-1/2 h-px bg-cyan-500/20"></div>
+                        <div class="absolute inset-y-0 left-1/2 w-px bg-cyan-500/20"></div>
+                        <div class="absolute w-3.5 h-3.5 rounded-full bg-amber-400 border border-white shadow"
+                             :style="'left:calc(50% + ' + (state.sticks.yaw * 20) + 'px - 7px); top:calc(50% - ' + (state.sticks.throttle * 20) + 'px - 7px);'"></div>
+                    </div>
+                    <div class="font-mono text-[10px] leading-tight">
+                        <div class="text-amber-300 font-bold">STIK KIRI</div>
+                        <div class="text-slate-400">THR / YAW</div>
+                        <div class="text-slate-300">W·S / A·D</div>
+                    </div>
+                </div>
+
+                <div class="h-10 w-px bg-slate-700"></div>
+
+                {{-- Right Stick: Pitch / Roll --}}
+                <div class="flex items-center gap-2.5">
+                    <div class="font-mono text-[10px] leading-tight text-right">
+                        <div class="text-cyan-300 font-bold">STIK KANAN</div>
+                        <div class="text-slate-400">PITCH / ROLL</div>
+                        <div class="text-slate-300">&uarr;&darr; / &larr;&rarr;</div>
+                    </div>
+                    <div class="relative w-14 h-14 rounded-full border border-cyan-500/50 bg-slate-950/80">
+                        <div class="absolute inset-x-0 top-1/2 h-px bg-cyan-500/20"></div>
+                        <div class="absolute inset-y-0 left-1/2 w-px bg-cyan-500/20"></div>
+                        <div class="absolute w-3.5 h-3.5 rounded-full bg-cyan-400 border border-white shadow"
+                             :style="'left:calc(50% + ' + (state.sticks.roll * 20) + 'px - 7px); top:calc(50% - ' + (state.sticks.pitch * 20) + 'px - 7px);'"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="hidden sm:block px-3 py-1 rounded-full bg-black/60 border border-white/10 font-mono text-[10px] text-slate-300">
+                Q/E: Gimbal Kamera · C: Ganti Kamera · M: Ganti Mode Terbang · Space: Rem Hover · R: Reset Helipad
+            </div>
+        </div>
+    </main>
+
+    {{-- MODAL KALIBRASI REMOTE USB & PANDUAN DJI MAVIC 2 ENTERPRISE --}}
+    <div x-show="remoteModalOpen" x-cloak
+         class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="w-full max-w-2xl hud-card hud-bracket rounded-2xl border border-cyan-500/45 p-5 space-y-4 max-h-[92vh] overflow-y-auto select-text"
+             @click.outside="remoteModalOpen = false">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                <div>
+                    <h2 class="text-base font-bold text-white">Setup &amp; Kalibrasi Remote USB (DJI Mavic 2 Enterprise / FPV)</h2>
+                    <p class="text-xs font-mono text-cyan-300">Web Gamepad API · Mode 2 Real-Time Stick Calibration</p>
+                </div>
+                <button type="button" @click.prevent="remoteModalOpen = false" class="text-slate-400 hover:text-white font-mono text-xs cursor-pointer">✕</button>
+            </div>
+
+            {{-- Live Detection Status --}}
+            <div class="rounded-xl border p-3.5 font-mono text-xs space-y-2"
+                 :class="state.gamepad.connected ? 'border-emerald-500/50 bg-emerald-500/10' : 'border-amber-500/40 bg-amber-500/10'">
+                <div class="flex items-center justify-between">
+                    <span class="font-bold" :class="state.gamepad.connected ? 'text-emerald-300' : 'text-amber-300'"
+                          x-text="state.gamepad.connected ? '● REMOTE USB TERDETEKSI' : '○ BELUM ADA GAMEPAD / REMOTE TERDETEKSI'"></span>
+                    <span class="text-[10px] text-slate-400" x-show="state.gamepad.connected" x-text="state.gamepad.axes.length + ' Axis'"></span>
+                </div>
+                <div class="text-[11px] text-slate-200 break-all" x-text="state.gamepad.connected ? state.gamepad.name : 'Colokkan remote USB lalu gerakkan salah satu stik agar browser mengenalinya.'"></div>
+
+                {{-- Raw Live Axis Monitor --}}
+                <div x-show="state.gamepad.connected && state.gamepad.axes.length > 0" class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2">
+                    <template x-for="(val, idx) in state.gamepad.axes.slice(0, 8)" :key="idx">
+                        <div class="rounded bg-black/50 border border-slate-800 p-1.5">
+                            <div class="flex justify-between text-[10px]">
+                                <span class="text-cyan-300" x-text="'Axis ' + idx"></span>
+                                <span class="text-white" x-text="val.toFixed(2)"></span>
+                            </div>
+                            <div class="mt-1 h-1.5 rounded bg-slate-800 overflow-hidden relative">
+                                <div class="absolute top-0 bottom-0 bg-emerald-400"
+                                     :style="'left:' + Math.min(50, (val + 1) * 50) + '%; width:' + Math.abs(val * 50) + '%;'"></div>
+                            </div>
+                        </div>
+                    </template>
+                </div>
+            </div>
+
+            {{-- Channel Mapping Controls --}}
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs font-mono">
+                <div class="rounded-lg border border-slate-800 bg-black/40 p-2.5 space-y-1.5">
+                    <div class="text-amber-300 font-bold text-[10px]">THROTTLE (NAIK/TURUN)</div>
+                    <select x-model.number="cal.throttleAxis" @change="applyCal()" style="color-scheme:dark" class="w-full rounded bg-slate-900 border border-slate-700 px-2 py-1 text-white">
+                        <template x-for="i in [0,1,2,3,4,5,6,7]" :key="i"><option :value="i" x-text="'Axis ' + i"></option></template>
+                    </select>
+                    <label class="inline-flex items-center gap-1.5 text-[10px] text-slate-300 cursor-pointer">
+                        <input type="checkbox" x-model="cal.invertThrottle" @change="applyCal()" class="rounded"> Invert
+                    </label>
+                </div>
+
+                <div class="rounded-lg border border-slate-800 bg-black/40 p-2.5 space-y-1.5">
+                    <div class="text-amber-300 font-bold text-[10px]">YAW (PUTAR)</div>
+                    <select x-model.number="cal.yawAxis" @change="applyCal()" style="color-scheme:dark" class="w-full rounded bg-slate-900 border border-slate-700 px-2 py-1 text-white">
+                        <template x-for="i in [0,1,2,3,4,5,6,7]" :key="i"><option :value="i" x-text="'Axis ' + i"></option></template>
+                    </select>
+                    <label class="inline-flex items-center gap-1.5 text-[10px] text-slate-300 cursor-pointer">
+                        <input type="checkbox" x-model="cal.invertYaw" @change="applyCal()" class="rounded"> Invert
+                    </label>
+                </div>
+
+                <div class="rounded-lg border border-slate-800 bg-black/40 p-2.5 space-y-1.5">
+                    <div class="text-cyan-300 font-bold text-[10px]">PITCH (MAJU/MUNDUR)</div>
+                    <select x-model.number="cal.pitchAxis" @change="applyCal()" style="color-scheme:dark" class="w-full rounded bg-slate-900 border border-slate-700 px-2 py-1 text-white">
+                        <template x-for="i in [0,1,2,3,4,5,6,7]" :key="i"><option :value="i" x-text="'Axis ' + i"></option></template>
+                    </select>
+                    <label class="inline-flex items-center gap-1.5 text-[10px] text-slate-300 cursor-pointer">
+                        <input type="checkbox" x-model="cal.invertPitch" @change="applyCal()" class="rounded"> Invert
+                    </label>
+                </div>
+
+                <div class="rounded-lg border border-slate-800 bg-black/40 p-2.5 space-y-1.5">
+                    <div class="text-cyan-300 font-bold text-[10px]">ROLL (KIRI/KANAN)</div>
+                    <select x-model.number="cal.rollAxis" @change="applyCal()" style="color-scheme:dark" class="w-full rounded bg-slate-900 border border-slate-700 px-2 py-1 text-white">
+                        <template x-for="i in [0,1,2,3,4,5,6,7]" :key="i"><option :value="i" x-text="'Axis ' + i"></option></template>
+                    </select>
+                    <label class="inline-flex items-center gap-1.5 text-[10px] text-slate-300 cursor-pointer">
+                        <input type="checkbox" x-model="cal.invertRoll" @change="applyCal()" class="rounded"> Invert
+                    </label>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs font-mono">
+                <label class="rounded-lg border border-slate-800 bg-black/40 p-2.5 flex items-center gap-2 cursor-pointer">
+                    <input type="checkbox" x-model="cal.centeredThrottle" @change="applyCal()" class="rounded">
+                    <span class="text-[10px] text-slate-300">Stik Throttle Pegas Tengah (Remote DJI Mavic 2)</span>
+                </label>
+                <div class="rounded-lg border border-slate-800 bg-black/40 p-2.5">
+                    <div class="flex justify-between text-[10px] text-slate-400">
+                        <span>Deadzone</span>
+                        <span class="text-white" x-text="Math.round(cal.deadzone * 100) + '%'"></span>
+                    </div>
+                    <input type="range" min="0" max="0.18" step="0.01" x-model.number="cal.deadzone" @input="applyCal()" class="w-full accent-cyan-400">
+                </div>
+                <div class="rounded-lg border border-slate-800 bg-black/40 p-2.5">
+                    <div class="flex justify-between text-[10px] text-slate-400">
+                        <span>Expo (Kehalusan Stik)</span>
+                        <span class="text-white" x-text="Math.round(cal.expo * 100) + '%'"></span>
+                    </div>
+                    <input type="range" min="0" max="0.6" step="0.05" x-model.number="cal.expo" @input="applyCal()" class="w-full accent-amber-400">
+                </div>
+            </div>
+
+            {{-- Step-by-Step Guide for DJI Mavic 2 Enterprise Remote --}}
+            <div class="rounded-xl border border-amber-500/35 bg-amber-500/[0.08] p-3.5 text-xs text-slate-200 space-y-1.5 leading-relaxed">
+                <div class="font-mono font-bold text-amber-300 text-[11px]">CARA COLOK REMOTE BAWAAN DJI MAVIC 2 ENTERPRISE KE PC / LAPTOP:</div>
+                <ol class="list-decimal list-inside space-y-1 text-[11px] text-slate-300">
+                    <li>Nyalakan remote <strong>DJI Mavic 2 Enterprise</strong> lalu sambungkan kabel <strong>Micro-USB / USB-A</strong> ke laptop/PC Windows.</li>
+                    <li>Karena remote bawaan Mavic 2 tidak otomatis menjadi Joystick Windows, pasang driver <strong>DJI Assistant 2 (For Mavic)</strong> + jembatan gratis <strong>vJoy</strong> &amp; <strong>SimuConnector / dji-rc-to-vjoy</strong> agar stik terbaca sebagai <em>Virtual Gamepad HID</em> di Windows.</li>
+                    <li>Setelah aktif, gerakkan stik kiri/kanan pada remote → panel <strong>Axis 0–7</strong> di atas akan langsung bergerak otomatis, lalu sesuaikan pemetaan Axis &amp; Invert bila perlu.</li>
+                    <li>Untuk remote <strong>RadioMaster / DJI FPV RC 2 / Stik Xbox &amp; PS</strong>, cukup colok USB (<em>Plug &amp; Play</em> langsung terbaca tanpa bridge).</li>
+                </ol>
+            </div>
+
+            <div class="flex items-center justify-between pt-2 border-t border-slate-800">
+                <button type="button" @click.prevent="resetCal()"
+                        class="px-3 py-1.5 rounded-lg border border-slate-700 hover:border-amber-400 text-slate-300 font-mono text-xs cursor-pointer">
+                    Reset Kalibrasi Default
+                </button>
+                <button type="button" @click.prevent="remoteModalOpen = false"
+                        class="px-4 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white font-mono text-xs font-bold cursor-pointer">
+                    Selesai &amp; Terbang
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+function droneSimulatorPage() {
+    return {
+        engine: null,
+        engineReady: false,
+        initError: '',
+        selectedArena: 'training',
+        soundOn: false,
+        remoteModalOpen: false,
+        cal: {
+            throttleAxis: 1,
+            yawAxis: 0,
+            pitchAxis: 3,
+            rollAxis: 2,
+            invertThrottle: true,
+            invertYaw: false,
+            invertPitch: true,
+            invertRoll: false,
+            deadzone: 0.06,
+            expo: 0.25,
+            centeredThrottle: true,
+        },
+        state: {
+            arena: 'training',
+            flightMode: 'mavic_gps',
+            mavicSpeedTier: 'normal',
+            cameraView: 'fpv',
+            fpvUptiltDeg: 22,
+            windLevel: 0,
+            altitude: 0,
+            speedKmh: 0,
+            heading: 0,
+            gimbalPitchDeg: -10,
+            batteryPct: 100,
+            airborne: false,
+            crashed: false,
+            crashMessage: '',
+            landedScore: '',
+            nextGate: 1,
+            totalGates: 10,
+            gatesPassed: 0,
+            lapElapsedSec: 0,
+            bestLapSec: null,
+            sticks: { throttle: 0, yaw: 0, pitch: 0, roll: 0 },
+            gamepad: { connected: false, name: '', axes: [], buttonsCount: 0 },
+        },
+
+        init() {
+            const boot = () => {
+                if (!window.THREE || !window.DroneFpvSimulator) {
+                    setTimeout(boot, 80);
+                    return;
+                }
+                try {
+                    this.engine = new window.DroneFpvSimulator.DroneSimulatorEngine(
+                        this.$refs.simContainer,
+                        this.$refs.osdCanvas,
+                        (snapshot) => {
+                            this.state = snapshot;
+                            if (snapshot.calibration && !this.remoteModalOpen) {
+                                this.cal = { ...snapshot.calibration };
+                            }
+                        }
+                    );
+                    this.cal = { ...this.engine.calibration };
+                    const ok = this.engine.init();
+                    this.engineReady = ok;
+                    if (!ok) {
+                        this.initError = 'WebGL tidak tersedia di browser ini.';
+                    }
+                } catch (e) {
+                    this.initError = 'Gagal memulai WebGL 3D: ' + (e?.message || 'Unknown error');
+                }
+            };
+            this.$nextTick(boot);
+        },
+
+        setFlightMode(mode) { this.engine?.setFlightMode(mode); },
+        setArena(name) { this.engine?.setArena(name); },
+        setCameraView(view) { this.engine?.setCameraView(view); },
+        setMavicTier(tier) { this.engine?.setMavicSpeedTier(tier); },
+        setWind(mps) { this.engine?.setWindLevel(mps); },
+        setFpvUptilt(deg) { this.engine?.setFpvUptilt(deg); },
+        resetDrone() { this.engine?.resetDrone(); },
+
+        toggleSound() {
+            this.soundOn = !this.soundOn;
+            this.engine?.setSoundEnabled(this.soundOn);
+        },
+
+        applyCal() {
+            this.engine?.updateCalibration(this.cal);
+        },
+
+        resetCal() {
+            this.engine?.resetCalibration();
+            if (this.engine) {
+                this.cal = { ...this.engine.calibration };
+            }
+        },
+    };
+}
+</script>
+@endsection
