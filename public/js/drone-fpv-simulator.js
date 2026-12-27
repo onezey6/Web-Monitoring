@@ -63,6 +63,14 @@
             subtitle: 'Jembatan Gantung · Air Terjun · Danau · 4 Turbin Angin',
             nextKey: null,
         },
+        {
+            key: 'combat',
+            number: 5,
+            title: 'Mode Tempur · Zona Operasi FPV',
+            subtitle: 'Tank MBT · Truk Radar EW · SAM · Konvoi · Bunker',
+            nextKey: null,
+            isCombat: true,
+        },
     ];
 
     function getLevelMeta(key) {
@@ -253,6 +261,53 @@
                 osc.stop(now + idx * 0.085 + 0.15);
             });
             setTimeout(() => ctx.close().catch(() => {}), 650);
+        } catch (_) {}
+    }
+
+    function playExplosionAudio(enabled, big) {
+        if (!enabled) return;
+        try {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (!AudioCtx) return;
+            const ctx = new AudioCtx();
+            const now = ctx.currentTime;
+            const dur = big ? 1.15 : 0.78;
+
+            // Filtered noise blast
+            const sampleRate = ctx.sampleRate;
+            const buf = ctx.createBuffer(1, Math.floor(sampleRate * dur), sampleRate);
+            const data = buf.getChannelData(0);
+            for (let i = 0; i < data.length; i++) {
+                data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / data.length, 1.5);
+            }
+            const noise = ctx.createBufferSource();
+            noise.buffer = buf;
+            const filter = ctx.createBiquadFilter();
+            filter.type = 'lowpass';
+            filter.frequency.setValueAtTime(big ? 780 : 620, now);
+            filter.frequency.exponentialRampToValueAtTime(65, now + dur);
+            const nGain = ctx.createGain();
+            nGain.gain.setValueAtTime(big ? 0.32 : 0.24, now);
+            nGain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+            noise.connect(filter);
+            filter.connect(nGain);
+            nGain.connect(ctx.destination);
+            noise.start(now);
+
+            // Deep sub-bass punch
+            const osc = ctx.createOscillator();
+            const oGain = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(big ? 115 : 95, now);
+            osc.frequency.exponentialRampToValueAtTime(24, now + 0.45);
+            oGain.gain.setValueAtTime(big ? 0.34 : 0.24, now);
+            oGain.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
+            osc.connect(oGain);
+            oGain.connect(ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.5);
+
+            setTimeout(() => ctx.close().catch(() => {}), 1400);
         } catch (_) {}
     }
 
@@ -769,6 +824,77 @@
             return bundle;
         }
 
+        dirtField() {
+            return this._makeCanvasTex(
+                'dirt_warzone',
+                512,
+                512,
+                (ctx, w, h) => {
+                    const rand = mulberry32(9911);
+                    ctx.fillStyle = '#5c5340';
+                    ctx.fillRect(0, 0, w, h);
+
+                    for (let i = 0; i < 190; i++) {
+                        const x = rand() * w;
+                        const y = rand() * h;
+                        const r = 16 + rand() * 52;
+                        const g = ctx.createRadialGradient(x, y, 2, x, y, r);
+                        const roll = rand();
+                        g.addColorStop(
+                            0,
+                            roll > 0.62
+                                ? 'rgba(72,82,48,0.22)'
+                                : roll > 0.3
+                                ? 'rgba(116,98,70,0.22)'
+                                : 'rgba(54,46,36,0.26)'
+                        );
+                        g.addColorStop(1, 'rgba(0,0,0,0)');
+                        ctx.fillStyle = g;
+                        ctx.beginPath();
+                        ctx.arc(x, y, r, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+
+                    for (let i = 0; i < 4800; i++) {
+                        const x = rand() * w;
+                        const y = rand() * h;
+                        const v = rand();
+                        ctx.fillStyle =
+                            v > 0.66
+                                ? 'rgba(138,122,92,0.24)'
+                                : v > 0.33
+                                ? 'rgba(64,58,44,0.28)'
+                                : 'rgba(84,96,56,0.18)';
+                        ctx.fillRect(x, y, 2, 2);
+                    }
+                },
+                { repeat: [44, 44] }
+            );
+        }
+
+        dirtRoad(repY) {
+            const ry = repY || 22;
+            return this._makeCanvasTex(
+                'dirt_road_' + ry,
+                256,
+                256,
+                (ctx, w, h) => {
+                    const rand = mulberry32(8123);
+                    ctx.fillStyle = '#6b5e49';
+                    ctx.fillRect(0, 0, w, h);
+                    // Armored tread tracks
+                    ctx.fillStyle = 'rgba(42,35,26,0.34)';
+                    ctx.fillRect(w * 0.18, 0, w * 0.16, h);
+                    ctx.fillRect(w * 0.66, 0, w * 0.16, h);
+                    for (let i = 0; i < 1600; i++) {
+                        ctx.fillStyle = rand() > 0.5 ? 'rgba(155,138,108,0.24)' : 'rgba(48,40,30,0.26)';
+                        ctx.fillRect(rand() * w, rand() * h, 2, 3);
+                    }
+                },
+                { repeat: [1, ry] }
+            );
+        }
+
         rotorBlur() {
             return this._makeCanvasTex('rotor_blur', 256, 256, (ctx, w, h) => {
                 const cx = w / 2;
@@ -1008,6 +1134,28 @@
             this._pendingPalms = [];
             this._lastShadowSnapX = 99999;
             this._lastShadowSnapZ = 99999;
+
+            // Combat Mode State (FPV Kamikaze + Tactical Drop)
+            this.simMode = 'training'; // 'training' | 'combat'
+            this.lastTrainingArena = 'training';
+            this.payloadMesh = null;
+            this.combatTargets = [];
+            this.explosions = [];
+            this.smokePuffs = [];
+            this.droppedBombs = [];
+            this.armed = true;
+            this.combatWave = 1;
+            this.combatScore = 0;
+            this.targetsDestroyed = 0;
+            this.totalCombatTargets = 0;
+            this.dronesRemaining = 10;
+            this.dropCooldown = 0;
+            this.ewJamStrength = 0;
+            this.signalLostTimer = 0;
+            this.signalLostMessage = '';
+            this.missionStatus = 'active'; // 'active' | 'victory' | 'out_of_drones'
+            this.lastKillFeed = '';
+            this.lastKillFeedTimer = 0;
 
             // Live FPS Monitor
             this._fpsFrames = 0;
@@ -1501,6 +1649,32 @@
             this.gimbalPivot.add(lensRing);
 
             this.droneGroup.add(this.gimbalPivot);
+
+            // Tactical Payload Warhead under belly (visible only in Combat Mode when Armed)
+            this.payloadMesh = new THREE.Group();
+            this.payloadMesh.position.set(0, -0.11, -0.02);
+            const warheadBody = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.055, 0.06, 0.34, 10),
+                new THREE.MeshStandardMaterial({ color: 0x3f4a36, roughness: 0.55, metalness: 0.3 })
+            );
+            warheadBody.rotation.x = Math.PI / 2;
+            this.payloadMesh.add(warheadBody);
+            const warheadBand = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.061, 0.061, 0.055, 10),
+                new THREE.MeshBasicMaterial({ color: 0xef4444 })
+            );
+            warheadBand.rotation.x = Math.PI / 2;
+            warheadBand.position.z = -0.11;
+            this.payloadMesh.add(warheadBand);
+            const warheadTip = new THREE.Mesh(
+                new THREE.ConeGeometry(0.055, 0.1, 10),
+                new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.4, metalness: 0.5 })
+            );
+            warheadTip.rotation.x = -Math.PI / 2;
+            warheadTip.position.z = -0.21;
+            this.payloadMesh.add(warheadTip);
+            this.payloadMesh.visible = false;
+            this.droneGroup.add(this.payloadMesh);
 
             const armOffsets = [
                 { x: -0.45, y: 0.04, z: -0.38, led: 0x22c55e, dir: 1, front: true },
@@ -2236,6 +2410,10 @@
         buildArena(arenaName) {
             const validKeys = LEVELS.map((l) => l.key);
             this.arena = validKeys.includes(arenaName) ? arenaName : 'training';
+            this.simMode = this.arena === 'combat' ? 'combat' : 'training';
+            if (this.simMode === 'training') {
+                this.lastTrainingArena = this.arena;
+            }
 
             if (this.worldGroup) {
                 this.scene.remove(this.worldGroup);
@@ -2251,6 +2429,10 @@
             this.waterTextures = [];
             this.waterStreams = [];
             this.fountains = [];
+            this.combatTargets = [];
+            this.explosions = [];
+            this.smokePuffs = [];
+            this.droppedBombs = [];
             this.windsockPivot = null;
             this.buildingMaterials = [];
             this.lampSprites = [];
@@ -2269,6 +2451,8 @@
                 this.buildCityMonasArena();
             } else if (this.arena === 'coastal') {
                 this.buildCoastalLighthouseArena();
+            } else if (this.arena === 'combat') {
+                this.buildCombatArena();
             } else {
                 this.buildMountainValleyArena();
             }
@@ -3362,6 +3546,653 @@
         }
 
         // =========================================================================
+        // MODE TEMPUR: MEDAN OPERASI FPV KAMIKAZE & TACTICAL DROP
+        // =========================================================================
+        buildTankMesh() {
+            const THREE = this.THREE;
+            const g = new THREE.Group();
+            const armorMat = new THREE.MeshStandardMaterial({ color: 0x4b5742, roughness: 0.72, metalness: 0.3 });
+            const trackMat = new THREE.MeshStandardMaterial({ color: 0x1f2421, roughness: 0.9 });
+            const barrelMat = new THREE.MeshStandardMaterial({ color: 0x394233, roughness: 0.55, metalness: 0.45 });
+
+            // Lower armored hull + twin track pods
+            const hull = new THREE.Mesh(new THREE.BoxGeometry(3.6, 1.35, 6.8), armorMat);
+            hull.position.y = 1.05;
+            hull.castShadow = true;
+            hull.receiveShadow = true;
+            g.add(hull);
+
+            [-1.75, 1.75].forEach((tx) => {
+                const track = new THREE.Mesh(new THREE.BoxGeometry(0.75, 1.05, 7.1), trackMat);
+                track.position.set(tx, 0.55, 0);
+                g.add(track);
+            });
+
+            // Rotating turret + long cannon barrel
+            const turret = new THREE.Group();
+            turret.position.set(0, 2.05, -0.2);
+            const tBody = new THREE.Mesh(new THREE.BoxGeometry(2.7, 1.05, 3.4), armorMat);
+            tBody.castShadow = true;
+            turret.add(tBody);
+
+            const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 5.4, 8), barrelMat);
+            barrel.rotation.x = Math.PI / 2;
+            barrel.position.set(0, 0.08, 3.6);
+            barrel.castShadow = true;
+            turret.add(barrel);
+
+            g.add(turret);
+            return { group: g, turret };
+        }
+
+        buildRadarTruckMesh() {
+            const THREE = this.THREE;
+            const g = new THREE.Group();
+            const oliveMat = new THREE.MeshStandardMaterial({ color: 0x525e46, roughness: 0.75, metalness: 0.22 });
+            const cabMat = new THREE.MeshStandardMaterial({ color: 0x3f4a37, roughness: 0.7 });
+            const tireMat = new THREE.MeshStandardMaterial({ color: 0x181c20, roughness: 0.92 });
+            const dishMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.35, metalness: 0.55, side: THREE.DoubleSide });
+
+            const chassis = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.75, 7.6), cabMat);
+            chassis.position.y = 1.0;
+            g.add(chassis);
+
+            const cab = new THREE.Mesh(new THREE.BoxGeometry(2.5, 1.85, 2.3), oliveMat);
+            cab.position.set(0, 2.1, 2.5);
+            cab.castShadow = true;
+            g.add(cab);
+
+            const shelter = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.1, 4.6), oliveMat);
+            shelter.position.set(0, 2.35, -1.2);
+            shelter.castShadow = true;
+            g.add(shelter);
+
+            [-2.4, 0, 2.4].forEach((wz) => {
+                [-1.35, 1.35].forEach((wx) => {
+                    const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.58, 0.38, 10), tireMat);
+                    wheel.rotation.z = Math.PI / 2;
+                    wheel.position.set(wx, 0.58, wz);
+                    g.add(wheel);
+                });
+            });
+
+            // Spinning EW Radar Dish on top
+            const dishPivot = new THREE.Group();
+            dishPivot.position.set(0, 3.9, -1.2);
+            const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 1.2, 8), cabMat);
+            dishPivot.add(mast);
+            const dish = new THREE.Mesh(new THREE.BoxGeometry(3.2, 1.4, 0.24), dishMat);
+            dish.position.set(0, 0.9, 0);
+            dish.castShadow = true;
+            dishPivot.add(dish);
+
+            const glow = new THREE.Sprite(
+                new THREE.SpriteMaterial({
+                    map: this.textures.softGlow(),
+                    color: 0xf43f5e,
+                    transparent: true,
+                    opacity: 0.85,
+                    blending: THREE.AdditiveBlending,
+                    depthWrite: false,
+                })
+            );
+            glow.position.set(0, 1.75, 0);
+            glow.scale.set(2.4, 2.4, 1);
+            dishPivot.add(glow);
+
+            g.add(dishPivot);
+            return { group: g, radarDish: dishPivot };
+        }
+
+        buildSamLauncherMesh() {
+            const THREE = this.THREE;
+            const g = new THREE.Group();
+            const oliveMat = new THREE.MeshStandardMaterial({ color: 0x4d5a42, roughness: 0.72, metalness: 0.28 });
+            const podMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.5, metalness: 0.5 });
+
+            const base = new THREE.Mesh(new THREE.BoxGeometry(3.2, 1.5, 6.8), oliveMat);
+            base.position.y = 1.05;
+            base.castShadow = true;
+            g.add(base);
+
+            const podGroup = new THREE.Group();
+            podGroup.position.set(0, 2.7, -0.5);
+            podGroup.rotation.x = -0.58;
+            [-0.75, 0.75].forEach((px) => {
+                [-0.45, 0.45].forEach((py) => {
+                    const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.34, 4.8, 10), podMat);
+                    tube.rotation.x = Math.PI / 2;
+                    tube.position.set(px, py, 0);
+                    tube.castShadow = true;
+                    podGroup.add(tube);
+                });
+            });
+            g.add(podGroup);
+            return { group: g };
+        }
+
+        buildConvoyTruckMesh() {
+            const THREE = this.THREE;
+            const g = new THREE.Group();
+            const cabMat = new THREE.MeshStandardMaterial({ color: 0x4b5540, roughness: 0.72 });
+            const tarpMat = new THREE.MeshStandardMaterial({ color: 0x6e6a50, roughness: 0.88 });
+            const tireMat = new THREE.MeshStandardMaterial({ color: 0x161a1d, roughness: 0.92 });
+
+            const cab = new THREE.Mesh(new THREE.BoxGeometry(2.3, 1.8, 2.2), cabMat);
+            cab.position.set(0, 1.55, 2.1);
+            cab.castShadow = true;
+            g.add(cab);
+
+            const cargo = new THREE.Mesh(new THREE.BoxGeometry(2.45, 2.15, 4.6), tarpMat);
+            cargo.position.set(0, 1.9, -1.4);
+            cargo.castShadow = true;
+            g.add(cargo);
+
+            [-2.4, 1.8].forEach((wz) => {
+                [-1.25, 1.25].forEach((wx) => {
+                    const w = new THREE.Mesh(new THREE.CylinderGeometry(0.54, 0.54, 0.36, 10), tireMat);
+                    w.rotation.z = Math.PI / 2;
+                    w.position.set(wx, 0.54, wz);
+                    g.add(w);
+                });
+            });
+
+            return { group: g };
+        }
+
+        buildBunkerMesh() {
+            const THREE = this.THREE;
+            const g = new THREE.Group();
+            const concMat = new THREE.MeshStandardMaterial({ color: 0x6b7280, roughness: 0.88 });
+            const darkMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.95 });
+            const crateMat = new THREE.MeshStandardMaterial({ color: 0x3f6212, roughness: 0.78 });
+
+            const main = new THREE.Mesh(new THREE.BoxGeometry(11.5, 4.4, 8.5), concMat);
+            main.position.y = 2.2;
+            main.castShadow = true;
+            main.receiveShadow = true;
+            g.add(main);
+
+            const slit = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.85, 0.4), darkMat);
+            slit.position.set(0, 2.9, 4.15);
+            g.add(slit);
+
+            // Ammo depot crates right next to bunker
+            for (let i = 0; i < 4; i++) {
+                const crate = new THREE.Mesh(new THREE.BoxGeometry(1.7, 1.35, 1.7), crateMat);
+                crate.position.set(7.4 + (i % 2) * 1.9, 0.68 + Math.floor(i / 2) * 1.35, 1.2);
+                crate.castShadow = true;
+                g.add(crate);
+            }
+
+            return { group: g };
+        }
+
+        buildCombatArena() {
+            const THREE = this.THREE;
+            const waveSpeedBoost = 1 + (this.combatWave - 1) * 0.16;
+
+            // Warzone Arid Valley Ground
+            const ground = new THREE.Mesh(
+                new THREE.PlaneGeometry(1020, 1020),
+                new THREE.MeshStandardMaterial({ map: this.textures.dirtField(), roughness: 0.96 })
+            );
+            ground.rotation.x = -Math.PI / 2;
+            ground.receiveShadow = true;
+            this.worldGroup.add(ground);
+
+            this.buildHorizonMountains(1.25);
+            this.buildHelipadComplex(0, 0, 0, 'FPV LAUNCH', false);
+
+            // Dirt Supply Highways (Cross + Perimeter Road for Moving Convoys & Tanks)
+            const roadNS = new THREE.Mesh(
+                new THREE.PlaneGeometry(15, 360),
+                new THREE.MeshStandardMaterial({ map: this.textures.dirtRoad(22), roughness: 0.92 })
+            );
+            roadNS.rotation.x = -Math.PI / 2;
+            roadNS.position.set(0, 0.04, -100);
+            roadNS.receiveShadow = true;
+
+            const roadEW = new THREE.Mesh(
+                new THREE.PlaneGeometry(15, 360),
+                new THREE.MeshStandardMaterial({ map: this.textures.dirtRoad(22), roughness: 0.92 })
+            );
+            roadEW.rotation.x = -Math.PI / 2;
+            roadEW.rotation.z = Math.PI / 2;
+            roadEW.position.set(0, 0.045, -105);
+            roadEW.receiveShadow = true;
+            this.worldGroup.add(roadNS, roadEW);
+
+            // Blast craters & defensive concrete barricades along trenches
+            const craterMat = new THREE.MeshStandardMaterial({ color: 0x292520, roughness: 0.98 });
+            const barrierMat = new THREE.MeshStandardMaterial({ color: 0x78716c, roughness: 0.88 });
+            const rand = mulberry32(7711);
+            for (let i = 0; i < 18; i++) {
+                const cx = (rand() - 0.5) * 210;
+                const cz = -28 - rand() * 170;
+                const crater = new THREE.Mesh(new THREE.CircleGeometry(2.5 + rand() * 3.8, 12), craterMat);
+                crater.rotation.x = -Math.PI / 2;
+                crater.position.set(cx, 0.06, cz);
+                this.worldGroup.add(crater);
+            }
+            for (let i = -3; i <= 3; i++) {
+                if (i === 0) continue;
+                const bar = new THREE.Mesh(new THREE.BoxGeometry(5.5, 1.4, 1.1), barrierMat);
+                bar.position.set(i * 14, 0.7, -58);
+                bar.castShadow = true;
+                this.worldGroup.add(bar);
+            }
+
+            // Surrounding Rocky Ridge Hills + Sparse Pines
+            const hills = [
+                [-128, -90, 52, 42],
+                [132, -96, 56, 48],
+                [-95, -185, 62, 54],
+                [95, -188, 60, 52],
+                [0, -215, 68, 58],
+                [-145, 25, 48, 32],
+                [145, 25, 48, 32],
+            ];
+            hills.forEach(([hx, hz, hr, hh]) => this.addHill(hx, hz, hr, hh, 0x6e6859, true));
+
+            for (let i = 0; i < 52; i++) {
+                const tx = (rand() - 0.5) * 240;
+                const tz = -180 + rand() * 210;
+                if (Math.abs(tx) < 16 || Math.abs(tz + 105) < 16 || Math.hypot(tx, tz) < 20) continue;
+                this.addTree(tx, tz, 0.85 + rand() * 0.95);
+            }
+
+            // SPAWN 12 MECHANICAL 3D COMBAT TARGETS
+            let tid = 1;
+            const addTarget = (cfg) => {
+                this.worldGroup.add(cfg.mesh);
+                this.combatTargets.push({
+                    id: tid++,
+                    destroyed: false,
+                    smokeTimer: 0,
+                    ...cfg,
+                });
+            };
+
+            // 1) 3 Main Battle Tanks (2 patrolling EW highway, 1 defending North Ridge)
+            const tankSpecs = [
+                { x: -35, z: -101, moving: true, axis: 'x', lane: -101, min: -125, max: 125, speed: 6.5 * waveSpeedBoost },
+                { x: 45, z: -109, moving: true, axis: 'x', lane: -109, min: -125, max: 125, speed: -6.2 * waveSpeedBoost },
+                { x: 0, z: -145, moving: false },
+            ];
+            tankSpecs.forEach((ts) => {
+                const built = this.buildTankMesh();
+                built.group.position.set(ts.x, 0, ts.z);
+                addTarget({
+                    type: 'tank',
+                    label: 'TANK MBT',
+                    points: 250,
+                    pos: new THREE.Vector3(ts.x, 1.5, ts.z),
+                    hitRadius: 5.5,
+                    mesh: built.group,
+                    turret: built.turret,
+                    moving: Boolean(ts.moving),
+                    axis: ts.axis,
+                    lane: ts.lane,
+                    min: ts.min,
+                    max: ts.max,
+                    speed: ts.speed || 0,
+                    posVal: ts.x,
+                    isJammer: false,
+                });
+            });
+
+            // 2) 2 EW Radar Jammer Trucks (Emit FPV static jamming until destroyed!)
+            [
+                [-68, -74],
+                [72, -138],
+            ].forEach(([rx, rz]) => {
+                const built = this.buildRadarTruckMesh();
+                built.group.position.set(rx, 0, rz);
+                built.group.rotation.y = rx < 0 ? 0.5 : -0.6;
+                addTarget({
+                    type: 'radar',
+                    label: 'RADAR EW',
+                    points: 300,
+                    pos: new THREE.Vector3(rx, 2.4, rz),
+                    hitRadius: 5.8,
+                    mesh: built.group,
+                    radarDish: built.radarDish,
+                    moving: false,
+                    isJammer: true,
+                });
+            });
+
+            // 3) 2 SAM Rocket Launchers on Flanking Positions
+            [
+                [-64, -142],
+                [68, -72],
+            ].forEach(([sx, sz]) => {
+                const built = this.buildSamLauncherMesh();
+                built.group.position.set(sx, 0, sz);
+                built.group.rotation.y = sx < 0 ? 0.4 : -0.4;
+                addTarget({
+                    type: 'sam',
+                    label: 'SAM ROCKET',
+                    points: 250,
+                    pos: new THREE.Vector3(sx, 1.8, sz),
+                    hitRadius: 5.5,
+                    mesh: built.group,
+                    moving: false,
+                    isJammer: false,
+                });
+            });
+
+            // 4) 3 Moving Logistics Convoy Trucks cruising North-South & East-West
+            const convoySpecs = [
+                { axis: 'z', lane: 3.8, posVal: -155, min: -175, max: -24, speed: 10.5 * waveSpeedBoost },
+                { axis: 'z', lane: -3.8, posVal: -65, min: -175, max: -24, speed: -9.8 * waveSpeedBoost },
+                { axis: 'x', lane: -105, posVal: -95, min: -135, max: 135, speed: 11.2 * waveSpeedBoost },
+            ];
+            convoySpecs.forEach((cs) => {
+                const built = this.buildConvoyTruckMesh();
+                const sx = cs.axis === 'x' ? cs.posVal : cs.lane;
+                const sz = cs.axis === 'z' ? cs.posVal : cs.lane;
+                built.group.position.set(sx, 0, sz);
+                addTarget({
+                    type: 'convoy',
+                    label: 'KONVOI',
+                    points: 200,
+                    pos: new THREE.Vector3(sx, 1.6, sz),
+                    hitRadius: 5.4,
+                    mesh: built.group,
+                    moving: true,
+                    axis: cs.axis,
+                    lane: cs.lane,
+                    min: cs.min,
+                    max: cs.max,
+                    speed: cs.speed,
+                    posVal: cs.posVal,
+                    isJammer: false,
+                });
+            });
+
+            // 5) 2 Fortified Command Bunkers & Ammo Depots
+            [
+                [-34, -162],
+                [36, -162],
+            ].forEach(([bx, bz]) => {
+                const built = this.buildBunkerMesh();
+                built.group.position.set(bx, 0, bz);
+                addTarget({
+                    type: 'bunker',
+                    label: 'BUNKER HQ',
+                    points: 350,
+                    pos: new THREE.Vector3(bx, 2.4, bz),
+                    hitRadius: 7.4,
+                    mesh: built.group,
+                    moving: false,
+                    isJammer: false,
+                    bigBlast: true,
+                });
+            });
+
+            this.totalCombatTargets = this.combatTargets.length;
+            this.targetsDestroyed = 0;
+            this.missionStatus = 'active';
+        }
+
+        spawnExplosion(pos, big) {
+            const THREE = this.THREE;
+            playExplosionAudio(this.sound.enabled, big);
+
+            // 1. Expanding Fireball Sphere
+            const fbMat = new THREE.MeshBasicMaterial({
+                color: 0xff7b1c,
+                transparent: true,
+                opacity: 0.95,
+            });
+            const fb = new THREE.Mesh(new THREE.SphereGeometry(big ? 2.4 : 1.6, 12, 10), fbMat);
+            fb.position.copy(pos);
+            this.worldGroup.add(fb);
+
+            // 2. Ground Shockwave Ring
+            const ringMat = new THREE.MeshBasicMaterial({
+                color: 0xfde047,
+                transparent: true,
+                opacity: 0.85,
+                side: THREE.DoubleSide,
+                depthWrite: false,
+            });
+            const ring = new THREE.Mesh(new THREE.RingGeometry(0.8, 2.2, 24), ringMat);
+            ring.rotation.x = -Math.PI / 2;
+            ring.position.set(pos.x, Math.max(0.2, pos.y * 0.25), pos.z);
+            this.worldGroup.add(ring);
+
+            this.explosions.push({
+                fb,
+                fbMat,
+                ring,
+                ringMat,
+                life: 0,
+                maxLife: big ? 1.15 : 0.85,
+                maxScale: big ? 9.5 : 6.2,
+            });
+
+            // 3. Fiery Debris Spark Burst
+            const count = big ? 38 : 24;
+            const positions = new Float32Array(count * 3);
+            const velocities = [];
+            for (let i = 0; i < count; i++) {
+                positions[i * 3] = pos.x;
+                positions[i * 3 + 1] = pos.y + 0.5;
+                positions[i * 3 + 2] = pos.z;
+                const ang = Math.random() * Math.PI * 2;
+                const spd = (big ? 10 : 7) + Math.random() * (big ? 18 : 13);
+                velocities.push(new THREE.Vector3(Math.cos(ang) * spd, 7 + Math.random() * 14, Math.sin(ang) * spd));
+            }
+            const geo = new THREE.BufferGeometry();
+            geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+            const mat = new THREE.PointsMaterial({
+                color: 0xfb923c,
+                size: big ? 1.3 : 0.95,
+                transparent: true,
+                opacity: 1.0,
+                map: this.textures.softGlow(),
+                blending: THREE.AdditiveBlending,
+                depthWrite: false,
+            });
+            const points = new THREE.Points(geo, mat);
+            this.worldGroup.add(points);
+            this.burstParticles.push({ points, velocities, life: 0, maxLife: big ? 1.25 : 0.95 });
+        }
+
+        charTargetWreck(target) {
+            const THREE = this.THREE;
+            target.destroyed = true;
+            target.moving = false;
+
+            const charMat = new THREE.MeshStandardMaterial({ color: 0x1c1c1e, roughness: 0.96, metalness: 0.1 });
+            target.mesh.traverse((child) => {
+                if (child.isMesh) {
+                    child.material = charMat;
+                } else if (child.isSprite) {
+                    child.visible = false;
+                }
+            });
+
+            // Attach 3 lightweight cycling dark smoke sprites rising from the wreck
+            const cloudTex = this.textures.cloudPuff();
+            for (let i = 0; i < 3; i++) {
+                const smMat = new THREE.SpriteMaterial({
+                    map: cloudTex,
+                    color: 0x1f242b,
+                    transparent: true,
+                    opacity: 0.65,
+                    depthWrite: false,
+                });
+                const sp = new THREE.Sprite(smMat);
+                sp.position.set(target.pos.x, target.pos.y + 1.5, target.pos.z);
+                sp.scale.set(5, 5, 1);
+                this.worldGroup.add(sp);
+                this.smokePuffs.push({
+                    sprite: sp,
+                    mat: smMat,
+                    originX: target.pos.x,
+                    originY: target.pos.y + 1.0,
+                    originZ: target.pos.z,
+                    phase: i / 3,
+                });
+            }
+        }
+
+        applyBlastDamage(originPos, blastRadius, isKamikaze) {
+            let hitCount = 0;
+            const hitNames = [];
+            for (let i = 0; i < this.combatTargets.length; i++) {
+                const t = this.combatTargets[i];
+                if (t.destroyed) continue;
+                const d = originPos.distanceTo(t.pos);
+                if (d <= blastRadius + t.hitRadius * 0.55) {
+                    this.charTargetWreck(t);
+                    this.targetsDestroyed += 1;
+                    this.combatScore += t.points;
+                    hitCount += 1;
+                    hitNames.push(t.label);
+                    if (t.bigBlast) {
+                        this.spawnExplosion(t.pos, true);
+                    }
+                }
+            }
+
+            if (hitCount > 0) {
+                this.lastKillFeed = `HANCUR: ${hitNames.join(' + ')} (+${hitCount > 1 ? 'MULTI-KILL!' : 'HIT'})`;
+                this.lastKillFeedTimer = 3.5;
+                if (this.targetsDestroyed >= this.totalCombatTargets && !isKamikaze) {
+                    this.missionStatus = 'victory';
+                    playChime([660, 880, 1100, 1320], 0.1);
+                }
+                this.pushTelemetry(true);
+            }
+            return { hitCount, hitNames };
+        }
+
+        triggerKamikazeDetonate(reason) {
+            if (this.simMode !== 'combat' || this.signalLostTimer > 0 || this.missionStatus !== 'active') return;
+            const blastPos = this.pos.clone();
+            this.spawnExplosion(blastPos, true);
+            const res = this.applyBlastDamage(blastPos, 11.5, true);
+
+            this.dronesRemaining = Math.max(0, this.dronesRemaining - 1);
+            this.vel.set(0, 0, 0);
+            this.airborne = false;
+            this.signalLostTimer = 1.65;
+            this.signalLostMessage =
+                res.hitCount > 0
+                    ? `TARGET HANCUR: ${res.hitNames.join(', ')}!`
+                    : reason || 'DETONASI KAMIKAZE — MELUNCURKAN DRONE BARU...';
+            this.pushTelemetry(true);
+        }
+
+        dropMunition() {
+            if (this.simMode !== 'combat' || this.signalLostTimer > 0 || this.missionStatus !== 'active') return;
+            if (!this.airborne || this.dropCooldown > 0) return;
+
+            const THREE = this.THREE;
+            this.dropCooldown = 1.05;
+
+            const bomb = new THREE.Group();
+            const body = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.11, 0.14, 0.62, 8),
+                new THREE.MeshStandardMaterial({ color: 0x365314, roughness: 0.55, metalness: 0.4 })
+            );
+            bomb.add(body);
+            const tip = new THREE.Mesh(
+                new THREE.ConeGeometry(0.14, 0.24, 8),
+                new THREE.MeshBasicMaterial({ color: 0xf59e0b })
+            );
+            tip.rotation.x = Math.PI;
+            tip.position.y = -0.42;
+            bomb.add(tip);
+
+            bomb.position.set(this.pos.x, this.pos.y - 0.35, this.pos.z);
+            this.worldGroup.add(bomb);
+            this.droppedBombs.push({
+                mesh: bomb,
+                vel: new THREE.Vector3(this.vel.x * 0.72, Math.min(-1.5, this.vel.y - 1.5), this.vel.z * 0.72),
+            });
+            playChime([520, 340], 0.06);
+        }
+
+        setSimMode(mode) {
+            if (mode === 'combat') {
+                this.combatWave = 1;
+                this.combatScore = 0;
+                this.dronesRemaining = 10;
+                this.armed = true;
+                this.signalLostTimer = 0;
+                this.signalLostMessage = '';
+                this.missionStatus = 'active';
+                this.lastKillFeed = '';
+                this.buildArena('combat');
+                this.deployFreshDrone();
+            } else {
+                this.signalLostTimer = 0;
+                this.signalLostMessage = '';
+                this.ewJamStrength = 0;
+                this.buildArena(this.lastTrainingArena || 'training');
+                this.resetDrone();
+            }
+        }
+
+        toggleArmed() {
+            this.armed = !this.armed;
+            playChime(this.armed ? [740, 1080] : [480, 320], 0.06);
+            this.pushTelemetry(true);
+        }
+
+        nextCombatWave() {
+            this.combatWave += 1;
+            this.dronesRemaining = 10;
+            this.armed = true;
+            this.signalLostTimer = 0;
+            this.signalLostMessage = '';
+            this.missionStatus = 'active';
+            this.buildArena('combat');
+            this.deployFreshDrone();
+        }
+
+        restartCombatMission() {
+            this.combatWave = 1;
+            this.combatScore = 0;
+            this.dronesRemaining = 10;
+            this.armed = true;
+            this.signalLostTimer = 0;
+            this.signalLostMessage = '';
+            this.missionStatus = 'active';
+            this.lastKillFeed = '';
+            this.buildArena('combat');
+            this.deployFreshDrone();
+        }
+
+        deployFreshDrone() {
+            this.pos.set(0, 0.45, 0);
+            this.vel.set(0, 0, 0);
+            this.quat.identity();
+            this.fpvSmoothQuat.identity();
+            this.yawRad = 0;
+            this.pitchRad = 0;
+            this.rollRad = 0;
+            this.gimbalPitchDeg = this.flightMode === 'mavic_gps' ? -10 : 0;
+            this.smoothGimbalPitchDeg = this.gimbalPitchDeg;
+            this.smoothSticks = { throttle: 0, yaw: 0, pitch: 0, roll: 0 };
+            this.batteryPct = 100;
+            this.airborne = false;
+            this.crashed = false;
+            this.crashMessage = '';
+            this.landedScore = '';
+            this.ewJamStrength = 0;
+            this.cameraSnapPending = true;
+            this.syncDroneTransform(0.016);
+            this.pushTelemetry(true);
+        }
+
+        // =========================================================================
         // GAMEPLAY, STATE, PHYSICS & CAMERA
         // =========================================================================
 
@@ -3551,7 +4382,17 @@
                 e.preventDefault();
             }
             if (e.code === 'KeyR') {
-                this.resetDrone();
+                if (this.simMode === 'combat') {
+                    this.deployFreshDrone();
+                } else {
+                    this.resetDrone();
+                }
+            } else if (e.code === 'KeyF' && this.simMode === 'combat') {
+                this.toggleArmed();
+            } else if (e.code === 'KeyG' && this.simMode === 'combat') {
+                this.dropMunition();
+            } else if (e.code === 'KeyX' && this.simMode === 'combat') {
+                if (this.armed) this.triggerKamikazeDetonate('DETONASI MANUAL!');
             } else if (e.code === 'KeyC') {
                 const order = ['fpv', 'chase', 'los'];
                 this.setCameraView(order[(order.indexOf(this.cameraView) + 1) % order.length]);
@@ -3677,9 +4518,35 @@
 
         stepPhysics(dt, nowMs) {
             this.simClockSec += dt;
+            if (this.dropCooldown > 0) this.dropCooldown = Math.max(0, this.dropCooldown - dt);
+            if (this.lastKillFeedTimer > 0) {
+                this.lastKillFeedTimer = Math.max(0, this.lastKillFeedTimer - dt);
+                if (this.lastKillFeedTimer === 0) this.lastKillFeed = '';
+            }
 
-            if (this.crashed) {
+            // Handle post-kamikaze SIGNAL LOST countdown & auto-redeploy
+            if (this.simMode === 'combat' && this.signalLostTimer > 0) {
+                this.signalLostTimer = Math.max(0, this.signalLostTimer - dt);
+                this.stepCombatEntities(dt);
+                if (this.signalLostTimer === 0) {
+                    this.signalLostMessage = '';
+                    if (this.targetsDestroyed >= this.totalCombatTargets) {
+                        this.missionStatus = 'victory';
+                        playChime([660, 880, 1100, 1320], 0.1);
+                        this.pushTelemetry(true);
+                    } else if (this.dronesRemaining > 0) {
+                        this.deployFreshDrone();
+                    } else {
+                        this.missionStatus = 'out_of_drones';
+                        this.pushTelemetry(true);
+                    }
+                }
+                return;
+            }
+
+            if (this.crashed || (this.simMode === 'combat' && this.missionStatus !== 'active')) {
                 this.vel.multiplyScalar(Math.exp(-4.5 * dt));
+                if (this.simMode === 'combat') this.stepCombatEntities(dt);
                 return;
             }
 
@@ -3799,7 +4666,21 @@
             if (!onElevatedPad) {
                 if (this.pos.y <= 0.45) {
                     const impactSpeed = Math.abs(this.vel.y);
+                    // Kamikaze high-speed ground strike near target when ARMED
+                    if (this.simMode === 'combat' && this.armed && this.airborne && (impactSpeed > 5.0 || this.vel.length() > 11)) {
+                        const nearTarget = this.combatTargets.some(
+                            (t) => !t.destroyed && this.pos.distanceTo(t.pos) <= 13.0
+                        );
+                        if (nearTarget) {
+                            this.triggerKamikazeDetonate('IMPACT DEKAT TARGET!');
+                            return;
+                        }
+                    }
                     if (this.airborne && impactSpeed > 9.5 && this.flightMode !== 'mavic_gps') {
+                        if (this.simMode === 'combat' && this.armed) {
+                            this.triggerKamikazeDetonate('IMPACT TANAH — DRONE MELEDAK!');
+                            return;
+                        }
                         this.triggerCrash('HARD IMPACT PERMUKAAN! Tekan R untuk Reset.');
                         return;
                     }
@@ -3820,6 +4701,12 @@
                         this.lapStartedAt = performance.now();
                     }
                 }
+            }
+
+            // Combat Mode Target Hit Detection, EW Jamming & Dropped Munitions
+            if (this.simMode === 'combat') {
+                this.stepCombatEntities(dt);
+                if (this.signalLostTimer > 0) return;
             }
 
             // Obstacle Colliders (skip when cleanly perched on rooftop helipad)
@@ -3913,6 +4800,80 @@
 
             if (this.lapStartedAt && this.airborne) {
                 this.lapElapsedSec = Number(((performance.now() - this.lapStartedAt) / 1000).toFixed(1));
+            }
+        }
+
+        stepCombatEntities(dt) {
+            let maxJam = 0;
+
+            for (let i = 0; i < this.combatTargets.length; i++) {
+                const t = this.combatTargets[i];
+                if (t.destroyed) continue;
+
+                // Patrol movement for Tanks & Convoys
+                if (t.moving) {
+                    t.posVal += t.speed * dt;
+                    if (t.posVal > t.max) t.posVal = t.min;
+                    if (t.posVal < t.min) t.posVal = t.max;
+                    if (t.axis === 'x') {
+                        t.mesh.position.set(t.posVal, 0, t.lane);
+                        t.mesh.rotation.y = t.speed >= 0 ? Math.PI / 2 : -Math.PI / 2;
+                        t.pos.set(t.posVal, 1.6, t.lane);
+                    } else {
+                        t.mesh.position.set(t.lane, 0, t.posVal);
+                        t.mesh.rotation.y = t.speed >= 0 ? 0 : Math.PI;
+                        t.pos.set(t.lane, 1.6, t.posVal);
+                    }
+                }
+
+                // Tank turret slow sweep & Radar dish spin
+                if (t.turret) {
+                    t.turret.rotation.y = Math.sin(this.simClockSec * 0.55 + t.id) * 0.85;
+                }
+                if (t.radarDish) {
+                    t.radarDish.rotation.y += 2.2 * dt;
+                }
+
+                // EW Jamming interference near active Radar Trucks
+                const distToDrone = this.pos.distanceTo(t.pos);
+                if (t.isJammer && distToDrone < 68) {
+                    maxJam = Math.max(maxJam, clamp(1 - distToDrone / 68, 0, 0.92));
+                }
+
+                // Direct Kamikaze Impact check!
+                if (this.armed && this.signalLostTimer <= 0 && this.missionStatus === 'active' && distToDrone <= t.hitRadius) {
+                    this.triggerKamikazeDetonate('DIRECT HIT!');
+                    return;
+                }
+            }
+
+            this.ewJamStrength = lerp(this.ewJamStrength, maxJam, dampFactor(6, dt));
+
+            // Step Dropped Gravity Munitions ([G])
+            for (let i = this.droppedBombs.length - 1; i >= 0; i--) {
+                const b = this.droppedBombs[i];
+                b.vel.y -= 15.0 * dt;
+                b.mesh.position.addScaledVector(b.vel, dt);
+
+                let hit = b.mesh.position.y <= 0.45;
+                if (!hit) {
+                    for (let j = 0; j < this.combatTargets.length; j++) {
+                        const t = this.combatTargets[j];
+                        if (!t.destroyed && b.mesh.position.distanceTo(t.pos) <= t.hitRadius) {
+                            hit = true;
+                            break;
+                        }
+                    }
+                }
+
+                if (hit) {
+                    const impactPos = b.mesh.position.clone();
+                    impactPos.y = Math.max(0.5, impactPos.y);
+                    this.worldGroup.remove(b.mesh);
+                    this.droppedBombs.splice(i, 1);
+                    this.spawnExplosion(impactPos, false);
+                    this.applyBlastDamage(impactPos, 10.5, false);
+                }
             }
         }
 
@@ -4032,6 +4993,42 @@
                 bp.points.material.opacity = 1 - bp.life / bp.maxLife;
             }
 
+            // 3D Fireball & Shockwave Explosions
+            for (let i = this.explosions.length - 1; i >= 0; i--) {
+                const ex = this.explosions[i];
+                ex.life += dt;
+                const u = ex.life / ex.maxLife;
+                if (u >= 1) {
+                    this.worldGroup.remove(ex.fb, ex.ring);
+                    ex.fb.geometry.dispose();
+                    ex.fbMat.dispose();
+                    ex.ring.geometry.dispose();
+                    ex.ringMat.dispose();
+                    this.explosions.splice(i, 1);
+                    continue;
+                }
+                const s = 1 + Math.pow(u, 0.45) * ex.maxScale;
+                ex.fb.scale.set(s, s * 0.85, s);
+                ex.fbMat.opacity = Math.max(0, 1 - u * 1.15);
+                const rs = 1 + u * ex.maxScale * 1.65;
+                ex.ring.scale.set(rs, rs, 1);
+                ex.ringMat.opacity = Math.max(0, (1 - u) * 0.85);
+            }
+
+            // Wreckage Rising Dark Smoke Plumes
+            for (let i = 0; i < this.smokePuffs.length; i++) {
+                const sm = this.smokePuffs[i];
+                const u = (t * 0.28 + sm.phase) % 1.0;
+                sm.sprite.position.set(
+                    sm.originX + u * (2.5 + this.windLevel * 0.7),
+                    sm.originY + u * 18.0,
+                    sm.originZ + Math.sin(t + sm.phase * 6) * 0.8
+                );
+                const sc = 4.2 + u * 9.5;
+                sm.sprite.scale.set(sc, sc * 0.85, 1);
+                sm.mat.opacity = Math.sin(u * Math.PI) * 0.62;
+            }
+
             // Ambient air-speed motes
             if (this.airParticles && this.camera) {
                 const spd = this.vel.length();
@@ -4076,7 +5073,10 @@
 
             this.droneGroup.position.set(this.pos.x, this.pos.y + hoverBobY, this.pos.z);
             this.droneGroup.quaternion.copy(this.quat);
-            this.droneGroup.visible = this.cameraView !== 'fpv';
+            this.droneGroup.visible = this.cameraView !== 'fpv' && this.signalLostTimer <= 0;
+            if (this.payloadMesh) {
+                this.payloadMesh.visible = this.simMode === 'combat' && this.armed;
+            }
 
             if (this.gimbalPivot) {
                 const gimbalTargetRad =
@@ -4290,8 +5290,138 @@
             ctx.fillText(`HDG ${String(hdgDeg).padStart(3, '0')}° ${card}`, cx, 30);
             ctx.restore();
 
-            // 3. Directional Target Marker Toward Next Gate (zero allocation)
-            if (this.gates.length > 0 && this.nextGateIndex < this.gates.length) {
+            // 3. Directional Target Marker Toward Next Gate (Training) OR Combat Targets (Mode Tempur)
+            if (this.simMode === 'combat') {
+                // ARMED / SAFE indicator pill under top compass
+                ctx.save();
+                const pillW = 148;
+                ctx.fillStyle = this.armed ? 'rgba(220, 38, 38, 0.86)' : 'rgba(51, 65, 85, 0.82)';
+                ctx.fillRect(cx - pillW / 2, 43, pillW, 18);
+                ctx.fillStyle = '#FFFFFF';
+                ctx.font = 'bold 10px monospace';
+                ctx.textAlign = 'center';
+                ctx.fillText(this.armed ? '● ARMED // KAMIKAZE' : '○ SAFE MODE [F]', cx, 55);
+                ctx.restore();
+
+                // Mavic Bomb Drop CCIP Ring when looking down
+                if (this.cameraView === 'fpv' && this.flightMode === 'mavic_gps' && this.gimbalPitchDeg <= -40) {
+                    ctx.save();
+                    ctx.strokeStyle = '#F59E0B';
+                    ctx.lineWidth = 1.6;
+                    ctx.setLineDash([5, 4]);
+                    ctx.beginPath();
+                    ctx.arc(cx, cy, 28, 0, Math.PI * 2);
+                    ctx.stroke();
+                    ctx.setLineDash([]);
+                    ctx.font = 'bold 10px monospace';
+                    ctx.fillStyle = '#FDE047';
+                    ctx.textAlign = 'center';
+                    ctx.fillText('DROP READY [G]', cx, cy + 44);
+                    ctx.restore();
+                }
+
+                // Project Active Combat Target Diamonds
+                let nearestOff = null;
+                let nearestDist = Infinity;
+                for (let i = 0; i < this.combatTargets.length; i++) {
+                    const t = this.combatTargets[i];
+                    if (t.destroyed) continue;
+                    const distM = Math.round(this.pos.distanceTo(t.pos));
+                    const proj = this._vTmp1.copy(t.pos).project(this.camera);
+                    const sx = (proj.x * 0.5 + 0.5) * w;
+                    const sy = (-proj.y * 0.5 + 0.5) * h;
+
+                    if (proj.z < 1 && sx > 28 && sx < w - 28 && sy > 28 && sy < h - 28) {
+                        const col = t.isJammer ? '#F43F5E' : t.type === 'bunker' ? '#F59E0B' : '#FB7185';
+                        ctx.save();
+                        ctx.translate(sx, sy);
+                        ctx.strokeStyle = 'rgba(0,0,0,0.72)';
+                        ctx.lineWidth = 3.2;
+                        ctx.beginPath();
+                        ctx.moveTo(0, -13);
+                        ctx.lineTo(13, 0);
+                        ctx.lineTo(0, 13);
+                        ctx.lineTo(-13, 0);
+                        ctx.closePath();
+                        ctx.stroke();
+
+                        ctx.strokeStyle = col;
+                        ctx.lineWidth = 1.6;
+                        ctx.stroke();
+
+                        ctx.font = 'bold 9px monospace';
+                        ctx.textAlign = 'center';
+                        const txt = `${t.label} · ${distM}m`;
+                        ctx.fillStyle = 'rgba(0,0,0,0.78)';
+                        ctx.fillText(txt, 1, -17);
+                        ctx.fillStyle = '#FFE4E6';
+                        ctx.fillText(txt, 0, -18);
+                        ctx.restore();
+                    } else if (distM < nearestDist) {
+                        nearestDist = distM;
+                        nearestOff = { sx, sy, behind: proj.z > 1 };
+                    }
+                }
+
+                if (nearestOff) {
+                    const ang = Math.atan2(nearestOff.sy - cy, nearestOff.sx - cx) + (nearestOff.behind ? Math.PI : 0);
+                    const rx = cx + Math.cos(ang) * Math.min(cx - 56, 220);
+                    const ry = cy + Math.sin(ang) * Math.min(cy - 76, 150);
+                    ctx.save();
+                    ctx.translate(rx, ry);
+                    ctx.rotate(ang);
+                    ctx.fillStyle = '#F43F5E';
+                    ctx.beginPath();
+                    ctx.moveTo(13, 0);
+                    ctx.lineTo(-8, -7);
+                    ctx.lineTo(-4, 0);
+                    ctx.lineTo(-8, 7);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.restore();
+                }
+
+                // Lightweight Analog EW Jamming Interference Bands (when near active Radar Truck)
+                if (this.ewJamStrength > 0.08 && this.signalLostTimer <= 0) {
+                    ctx.save();
+                    const bands = Math.ceil(this.ewJamStrength * 9);
+                    for (let i = 0; i < bands; i++) {
+                        const by = Math.random() * h;
+                        const bh = 2 + Math.random() * 6;
+                        ctx.fillStyle = `rgba(220, 235, 255, ${(this.ewJamStrength * 0.28).toFixed(2)})`;
+                        ctx.fillRect(0, by, w, bh);
+                    }
+                    ctx.fillStyle = 'rgba(225, 29, 72, 0.85)';
+                    ctx.fillRect(cx - 105, 68, 210, 20);
+                    ctx.fillStyle = '#FFFFFF';
+                    ctx.font = 'bold 10px monospace';
+                    ctx.textAlign = 'center';
+                    ctx.fillText('⚠ EW JAMMING — HANCURKAN RADAR!', cx, 81);
+                    ctx.restore();
+                }
+
+                // Authentic FPV Analog Static Burst on Kamikaze Impact (SIGNAL LOST)
+                if (this.signalLostTimer > 0) {
+                    ctx.save();
+                    ctx.fillStyle = 'rgba(8, 12, 18, 0.72)';
+                    ctx.fillRect(0, 0, w, h);
+                    for (let i = 0; i < 48; i++) {
+                        const by = Math.random() * h;
+                        const bh = 2 + Math.random() * 14;
+                        const alpha = 0.08 + Math.random() * 0.22;
+                        ctx.fillStyle = `rgba(210, 225, 240, ${alpha.toFixed(2)})`;
+                        ctx.fillRect(0, by, w, bh);
+                    }
+                    ctx.fillStyle = '#F43F5E';
+                    ctx.font = 'bold 24px monospace';
+                    ctx.textAlign = 'center';
+                    ctx.fillText('SIGNAL LOST // IMPACT CONFIRMED', cx, cy - 10);
+                    ctx.fillStyle = '#FDE047';
+                    ctx.font = 'bold 14px monospace';
+                    ctx.fillText(this.signalLostMessage || 'MELUNCURKAN DRONE FPV BARU...', cx, cy + 18);
+                    ctx.restore();
+                }
+            } else if (this.gates.length > 0 && this.nextGateIndex < this.gates.length) {
                 const gatePos = this.gates[this.nextGateIndex].pos;
                 const distM = Math.round(this.pos.distanceTo(gatePos));
                 const proj = this._vTmp1.copy(gatePos).project(this.camera);
@@ -4344,6 +5474,7 @@
             const meta = getLevelMeta(this.arena);
 
             this.onStateUpdate({
+                simMode: this.simMode,
                 arena: this.arena,
                 levelNumber: meta.number,
                 levelTitle: meta.title,
@@ -4351,6 +5482,16 @@
                 nextLevelKey: meta.nextKey,
                 levelCompleted: this.levelCompleted,
                 completedLapTime: this.completedLapTime,
+                armed: this.armed,
+                combatWave: this.combatWave,
+                combatScore: this.combatScore,
+                targetsDestroyed: this.targetsDestroyed,
+                totalCombatTargets: this.totalCombatTargets,
+                dronesRemaining: this.dronesRemaining,
+                ewJamPct: Math.round(this.ewJamStrength * 100),
+                signalLost: this.signalLostTimer > 0,
+                missionStatus: this.missionStatus,
+                lastKillFeed: this.lastKillFeed,
                 fps: this.currentFps,
                 flightMode: this.flightMode,
                 mavicSpeedTier: this.mavicSpeedTier,

@@ -5,7 +5,7 @@
 @section('content')
 <script defer src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
 <script defer src="{{ asset('js/drone-dji-serial.js') }}?v=4"></script>
-<script defer src="{{ asset('js/drone-fpv-simulator.js') }}?v=5"></script>
+<script defer src="{{ asset('js/drone-fpv-simulator.js') }}?v=6"></script>
 
 <div x-data="droneSimulatorPage()"
      x-init="init()"
@@ -47,11 +47,25 @@
             </button>
         </div>
 
-        {{-- Arena, Remote Setup & Reset --}}
+        {{-- Arena, Mode Latihan/Tempur, Remote Setup & Reset --}}
         <div class="flex items-center gap-1.5 shrink-0 font-mono text-xs">
-            <select x-model="selectedArena" @change="setArena(selectedArena)"
+            {{-- Mode Latihan vs Mode Tempur Switcher --}}
+            <div class="inline-flex items-center rounded-lg border border-slate-700 bg-black/60 p-0.5 text-[11px]">
+                <button type="button" @click.prevent="setSimMode('training')"
+                        class="px-2 py-1 rounded-md font-bold transition-colors cursor-pointer"
+                        :class="state.simMode === 'training' ? 'bg-cyan-500 text-slate-950' : 'text-slate-300 hover:text-white'">
+                    Latihan
+                </button>
+                <button type="button" @click.prevent="setSimMode('combat')"
+                        class="px-2 py-1 rounded-md font-bold transition-colors cursor-pointer"
+                        :class="state.simMode === 'combat' ? 'bg-rose-600 text-white shadow' : 'text-rose-300 hover:text-white'">
+                    Mode Tempur
+                </button>
+            </div>
+
+            <select x-show="state.simMode === 'training'" x-model="selectedArena" @change="setArena(selectedArena)"
                     style="color-scheme: dark"
-                    class="rounded-lg border border-slate-700 bg-slate-900/90 px-2.5 py-1.5 text-[11px] text-amber-300 font-semibold cursor-pointer max-w-[205px] truncate">
+                    class="rounded-lg border border-slate-700 bg-slate-900/90 px-2.5 py-1.5 text-[11px] text-amber-300 font-semibold cursor-pointer max-w-[195px] truncate">
                 <option value="training">Lv.1: Taman &amp; Hanggar</option>
                 <option value="city">Lv.2: Kota Monas &amp; Sungai</option>
                 <option value="coastal">Lv.3: Pantai &amp; Mercusuar</option>
@@ -235,9 +249,10 @@
             </div>
         </aside>
 
-        {{-- RIGHT FLOATING GATE CIRCUIT, LEVEL INFO & TRAINING SCORE --}}
+        {{-- RIGHT FLOATING GATE CIRCUIT OR COMBAT MISSION PANEL --}}
         <aside class="absolute top-3 right-3 z-20 w-56 font-mono text-[11px] space-y-2">
-            <div class="rounded-xl bg-[#060d14]/82 border border-emerald-500/35 p-3 space-y-1.5 shadow-lg">
+            {{-- TRAINING MODE PANEL --}}
+            <div x-show="state.simMode === 'training'" class="rounded-xl bg-[#060d14]/82 border border-emerald-500/35 p-3 space-y-1.5 shadow-lg">
                 <div class="flex items-center justify-between text-[10px] font-bold text-emerald-300 border-b border-slate-800 pb-1">
                     <span>MISI LATIHAN GATE</span>
                     <span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300" x-text="'LV ' + state.levelNumber + '/4'"></span>
@@ -279,8 +294,60 @@
                 </div>
             </div>
 
-            {{-- Level Completed Celebration Banner --}}
-            <div x-show="state.levelCompleted" x-cloak
+            {{-- COMBAT MODE PANEL (FPV KAMIKAZE & TACTICAL DROP) --}}
+            <div x-show="state.simMode === 'combat'" x-cloak class="rounded-xl bg-[#12070b]/88 border border-rose-500/50 p-3 space-y-2 shadow-lg">
+                <div class="flex items-center justify-between text-[10px] font-bold text-rose-300 border-b border-rose-900/60 pb-1">
+                    <span>MISI TEMPUR FPV</span>
+                    <span class="px-1.5 py-0.5 rounded bg-rose-500/25 text-rose-200" x-text="'WAVE ' + state.combatWave"></span>
+                </div>
+
+                <div class="space-y-1">
+                    <div class="flex justify-between">
+                        <span class="text-slate-400">Target Hancur:</span>
+                        <span class="font-bold text-emerald-400" x-text="state.targetsDestroyed + ' / ' + state.totalCombatTargets"></span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-slate-400">Drone FPV Sisa:</span>
+                        <span class="font-bold" :class="state.dronesRemaining > 2 ? 'text-amber-300' : 'text-rose-400'" x-text="state.dronesRemaining + ' unit'"></span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-slate-400">Skor Tempur:</span>
+                        <span class="font-bold text-cyan-300" x-text="state.combatScore"></span>
+                    </div>
+                </div>
+
+                {{-- Combat Action Controls --}}
+                <div class="pt-1.5 border-t border-rose-900/50 space-y-1.5">
+                    <button type="button" @click.prevent="toggleArmed()"
+                            class="w-full py-1.5 rounded-lg border font-bold text-[10px] transition-colors cursor-pointer"
+                            :class="state.armed ? 'border-rose-400 bg-rose-600/85 text-white' : 'border-slate-600 bg-slate-800/80 text-slate-300'"
+                            x-text="state.armed ? '● ARMED: KAMIKAZE AKTIF [F]' : '○ SAFE MODE (KLIK ARM) [F]'"></button>
+
+                    <div class="grid grid-cols-2 gap-1.5 text-[10px]">
+                        <button type="button" @click.prevent="dropMunition()"
+                                class="py-1.5 rounded-lg border border-amber-500/60 bg-amber-500/20 hover:bg-amber-500/35 text-amber-200 font-bold transition-colors cursor-pointer">
+                            Drop Bom [G]
+                        </button>
+                        <button type="button" @click.prevent="detonateNow()"
+                                class="py-1.5 rounded-lg border border-rose-500/60 bg-rose-500/20 hover:bg-rose-500/35 text-rose-200 font-bold transition-colors cursor-pointer">
+                            Ledakkan [X]
+                        </button>
+                    </div>
+                </div>
+
+                <div class="text-[9px] text-slate-400 leading-snug pt-0.5">
+                    Tukikkan drone langsung ke <span class="text-rose-300 font-semibold">Tank/Radar/Konvoi/Bunker</span> untuk serangan Kamikaze, atau arahkan gimbal ke bawah lalu tekan <span class="text-amber-300 font-semibold">G</span>.
+                </div>
+            </div>
+
+            {{-- Kill Feed Toast --}}
+            <div x-show="state.simMode === 'combat' && state.lastKillFeed" x-cloak
+                 class="rounded-xl bg-amber-950/92 border border-amber-400 px-3 py-2 text-center text-[10px] font-bold text-amber-200 shadow-lg">
+                <span x-text="state.lastKillFeed"></span>
+            </div>
+
+            {{-- Level Completed Celebration Banner (Training) --}}
+            <div x-show="state.simMode === 'training' && state.levelCompleted" x-cloak
                  class="rounded-xl bg-emerald-950/92 border border-emerald-400 p-3 space-y-2 shadow-xl">
                 <div class="text-[11px] font-black text-emerald-300">LEVEL SELESAI!</div>
                 <div class="text-[10px] text-slate-200"
@@ -301,6 +368,29 @@
                 <span x-text="state.landedScore"></span>
             </div>
         </aside>
+
+        {{-- COMBAT VICTORY / OUT OF DRONES OVERLAY --}}
+        <div x-show="state.simMode === 'combat' && state.missionStatus !== 'active'" x-cloak
+             class="absolute inset-0 z-30 bg-black/65 flex items-center justify-center p-4">
+            <div class="rounded-2xl bg-slate-950/95 border-2 p-6 max-w-md text-center font-mono space-y-3 shadow-2xl"
+                 :class="state.missionStatus === 'victory' ? 'border-emerald-400' : 'border-rose-500'">
+                <div class="text-lg font-black"
+                     :class="state.missionStatus === 'victory' ? 'text-emerald-400' : 'text-rose-400'"
+                     x-text="state.missionStatus === 'victory' ? ('MISI WAVE ' + state.combatWave + ' BERHASIL!') : 'UNIT DRONE FPV HABIS'"></div>
+                <p class="text-xs text-slate-200"
+                   x-text="'Target dihancurkan: ' + state.targetsDestroyed + ' / ' + state.totalCombatTargets + ' · Total Skor: ' + state.combatScore"></p>
+                <div class="flex items-center justify-center gap-2 pt-1">
+                    <button x-show="state.missionStatus === 'victory'" type="button" @click.prevent="nextCombatWave()"
+                            class="px-4 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs cursor-pointer">
+                        Lanjut Wave Berikutnya &rarr;
+                    </button>
+                    <button type="button" @click.prevent="restartCombatMission()"
+                            class="px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs cursor-pointer">
+                        Ulang Misi Tempur
+                    </button>
+                </div>
+            </div>
+        </div>
 
         {{-- CRASH OVERLAY --}}
         <div x-show="state.crashed" x-cloak
@@ -351,8 +441,8 @@
                 </div>
             </div>
 
-            <div class="hidden sm:block px-3 py-1 rounded-full bg-black/60 border border-white/10 font-mono text-[10px] text-slate-300">
-                Q/E: Gimbal Kamera · C: Ganti Kamera · M: Ganti Mode Terbang · Space: Rem Hover · R: Reset Helipad
+            <div class="hidden sm:block px-3 py-1 rounded-full bg-black/70 border border-white/10 font-mono text-[10px] text-slate-300"
+                 x-text="state.simMode === 'combat' ? 'F: Arm/Safe · G: Drop Bom · X: Detonate · Q/E: Gimbal · C: Kamera · M: Mode Terbang · R: Luncur Ulang' : 'Q/E: Gimbal Kamera · C: Ganti Kamera · M: Ganti Mode Terbang · Space: Rem Hover · R: Reset Helipad'">
             </div>
         </div>
     </main>
@@ -549,6 +639,7 @@ function droneSimulatorPage() {
             centeredThrottle: true,
         },
         state: {
+            simMode: 'training',
             arena: 'training',
             levelNumber: 1,
             levelTitle: 'Level 1 · Sirkuit Taman & Hanggar',
@@ -556,6 +647,16 @@ function droneSimulatorPage() {
             nextLevelKey: 'city',
             levelCompleted: false,
             completedLapTime: null,
+            armed: true,
+            combatWave: 1,
+            combatScore: 0,
+            targetsDestroyed: 0,
+            totalCombatTargets: 12,
+            dronesRemaining: 10,
+            ewJamPct: 0,
+            signalLost: false,
+            missionStatus: 'active',
+            lastKillFeed: '',
             fps: 60,
             flightMode: 'mavic_gps',
             mavicSpeedTier: 'normal',
@@ -638,6 +739,17 @@ function droneSimulatorPage() {
         },
 
         setFlightMode(mode) { simEngine?.setFlightMode(mode); },
+        setSimMode(mode) {
+            simEngine?.setSimMode(mode);
+            if (simEngine && mode === 'training') {
+                this.selectedArena = simEngine.arena;
+            }
+        },
+        toggleArmed() { simEngine?.toggleArmed(); },
+        dropMunition() { simEngine?.dropMunition(); },
+        detonateNow() { simEngine?.triggerKamikazeDetonate('DETONASI MANUAL!'); },
+        nextCombatWave() { simEngine?.nextCombatWave(); },
+        restartCombatMission() { simEngine?.restartCombatMission(); },
         setArena(name) {
             this.selectedArena = name;
             simEngine?.setArena(name);
