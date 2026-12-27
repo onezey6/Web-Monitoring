@@ -5,7 +5,7 @@
 @section('content')
 <script defer src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
 <script defer src="{{ asset('js/drone-dji-serial.js') }}?v=4"></script>
-<script defer src="{{ asset('js/drone-fpv-simulator.js') }}?v=3"></script>
+<script defer src="{{ asset('js/drone-fpv-simulator.js') }}?v=4"></script>
 
 <div x-data="droneSimulatorPage()"
      x-init="init()"
@@ -51,9 +51,11 @@
         <div class="flex items-center gap-1.5 shrink-0 font-mono text-xs">
             <select x-model="selectedArena" @change="setArena(selectedArena)"
                     style="color-scheme: dark"
-                    class="hidden sm:block rounded-lg border border-slate-700 bg-slate-900/90 px-2.5 py-1.5 text-[11px] text-amber-300 font-semibold cursor-pointer">
-                <option value="training">Arena: Sirkuit 10 Gate FPV</option>
-                <option value="city">Arena: Patroli Kota &amp; Monas</option>
+                    class="rounded-lg border border-slate-700 bg-slate-900/90 px-2.5 py-1.5 text-[11px] text-amber-300 font-semibold cursor-pointer max-w-[205px] truncate">
+                <option value="training">Lv.1: Taman &amp; Hanggar</option>
+                <option value="city">Lv.2: Kota Monas &amp; Sungai</option>
+                <option value="coastal">Lv.3: Pantai &amp; Mercusuar</option>
+                <option value="mountain">Lv.4: Gunung &amp; Turbin</option>
             </select>
 
             <button type="button" @click.prevent="connectDjiUsb(true)"
@@ -228,10 +230,16 @@
             </div>
         </aside>
 
-        {{-- RIGHT FLOATING GATE CIRCUIT & TRAINING SCORE --}}
-        <aside class="absolute top-3 right-3 z-20 w-48 font-mono text-[11px] space-y-2">
+        {{-- RIGHT FLOATING GATE CIRCUIT, LEVEL INFO & TRAINING SCORE --}}
+        <aside class="absolute top-3 right-3 z-20 w-56 font-mono text-[11px] space-y-2">
             <div class="rounded-xl bg-black/65 border border-emerald-500/35 p-3 backdrop-blur-md space-y-1.5">
-                <div class="text-[10px] font-bold text-emerald-300 border-b border-slate-800 pb-1">MISI LATIHAN GATE</div>
+                <div class="flex items-center justify-between text-[10px] font-bold text-emerald-300 border-b border-slate-800 pb-1">
+                    <span>MISI LATIHAN GATE</span>
+                    <span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300" x-text="'LV ' + state.levelNumber + '/4'"></span>
+                </div>
+                <div class="text-[10px] font-bold text-white leading-snug" x-text="state.levelTitle"></div>
+                <div class="text-[9px] text-slate-400 leading-snug pb-1 border-b border-slate-800/80" x-text="state.levelSubtitle"></div>
+
                 <div class="flex justify-between">
                     <span class="text-slate-400">Target:</span>
                     <span class="font-bold text-white" x-text="'GATE ' + state.nextGate + ' / ' + state.totalGates"></span>
@@ -247,6 +255,39 @@
                 <div class="flex justify-between" x-show="state.bestLapSec !== null" x-cloak>
                     <span class="text-slate-400">Best Lap:</span>
                     <span class="font-bold text-cyan-300" x-text="state.bestLapSec + 's'"></span>
+                </div>
+
+                {{-- Quick Level Switch Buttons --}}
+                <div class="pt-1.5 border-t border-slate-800/80 grid grid-cols-4 gap-1 text-[10px]">
+                    <button type="button" @click.prevent="setArena('training')"
+                            class="py-1 rounded border transition-colors cursor-pointer"
+                            :class="state.arena === 'training' ? 'border-emerald-400 bg-emerald-500/25 text-white font-bold' : 'border-slate-700 text-slate-400 hover:text-white'">L1</button>
+                    <button type="button" @click.prevent="setArena('city')"
+                            class="py-1 rounded border transition-colors cursor-pointer"
+                            :class="state.arena === 'city' ? 'border-emerald-400 bg-emerald-500/25 text-white font-bold' : 'border-slate-700 text-slate-400 hover:text-white'">L2</button>
+                    <button type="button" @click.prevent="setArena('coastal')"
+                            class="py-1 rounded border transition-colors cursor-pointer"
+                            :class="state.arena === 'coastal' ? 'border-emerald-400 bg-emerald-500/25 text-white font-bold' : 'border-slate-700 text-slate-400 hover:text-white'">L3</button>
+                    <button type="button" @click.prevent="setArena('mountain')"
+                            class="py-1 rounded border transition-colors cursor-pointer"
+                            :class="state.arena === 'mountain' ? 'border-emerald-400 bg-emerald-500/25 text-white font-bold' : 'border-slate-700 text-slate-400 hover:text-white'">L4</button>
+                </div>
+            </div>
+
+            {{-- Level Completed Celebration Banner --}}
+            <div x-show="state.levelCompleted" x-cloak
+                 class="rounded-xl bg-emerald-950/90 border border-emerald-400 p-3 backdrop-blur-md space-y-2 shadow-xl">
+                <div class="text-[11px] font-black text-emerald-300">LEVEL SELESAI!</div>
+                <div class="text-[10px] text-slate-200"
+                     x-text="'Semua gate tuntas' + (state.completedLapTime ? (' dalam ' + state.completedLapTime + 's!') : '!')"></div>
+                <div class="flex gap-1.5 pt-0.5">
+                    <button type="button" @click.prevent="nextLevel()"
+                            class="flex-1 py-1.5 px-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-[10px] transition-colors cursor-pointer"
+                            x-text="state.nextLevelKey ? ('Lanjut LV ' + (state.levelNumber + 1) + ' →') : 'Ulang ke LV 1 →'"></button>
+                    <button type="button" @click.prevent="dismissLevelBanner()"
+                            class="py-1.5 px-2 rounded-lg border border-slate-600 hover:border-slate-400 text-slate-200 text-[10px] transition-colors cursor-pointer">
+                        Tutup
+                    </button>
                 </div>
             </div>
 
@@ -504,6 +545,12 @@ function droneSimulatorPage() {
         },
         state: {
             arena: 'training',
+            levelNumber: 1,
+            levelTitle: 'Level 1 · Sirkuit Taman & Hanggar',
+            levelSubtitle: 'Lapangan Hijau · Danau Kecil · Hanggar · Windsock',
+            nextLevelKey: 'city',
+            levelCompleted: false,
+            completedLapTime: null,
             flightMode: 'mavic_gps',
             mavicSpeedTier: 'normal',
             cameraView: 'fpv',
@@ -585,7 +632,17 @@ function droneSimulatorPage() {
         },
 
         setFlightMode(mode) { simEngine?.setFlightMode(mode); },
-        setArena(name) { simEngine?.setArena(name); },
+        setArena(name) {
+            this.selectedArena = name;
+            simEngine?.setArena(name);
+        },
+        nextLevel() {
+            simEngine?.nextLevel();
+            if (simEngine) {
+                this.selectedArena = simEngine.arena;
+            }
+        },
+        dismissLevelBanner() { simEngine?.dismissLevelBanner(); },
         setCameraView(view) { simEngine?.setCameraView(view); },
         setMavicTier(tier) { simEngine?.setMavicSpeedTier(tier); },
         setWind(mps) { simEngine?.setWindLevel(mps); },
