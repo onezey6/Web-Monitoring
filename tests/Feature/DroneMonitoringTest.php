@@ -33,7 +33,10 @@ class DroneMonitoringTest extends TestCase
             ->get('/drone')
             ->assertOk()
             ->assertSee('Live Drone Portal')
-            ->assertSee('Live CCTV');
+            ->assertSee('Live CCTV')
+            ->assertSee('drone-ai-vision.js?v=2')
+            ->assertSee('Kunci Target')
+            ->assertSee('AUTO-ZOOM TRACK');
 
         // Create DJI Mavic 2 Enterprise in RTMP_INGEST mode
         $create = $this->actingAs($admin)->postJson('/api/drones', [

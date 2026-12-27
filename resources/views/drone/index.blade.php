@@ -3,7 +3,7 @@
 @section('title', 'Live Drone Command Portal // Tactical HUD')
 
 @section('content')
-<script defer src="{{ asset('js/drone-ai-vision.js') }}"></script>
+<script defer src="{{ asset('js/drone-ai-vision.js') }}?v=2"></script>
 <div x-data="dronePortal({
         baseUrl: '{{ url('/') }}',
         initialTheme: '{{ $preference->active_theme }}',
@@ -304,13 +304,21 @@
                             {{-- HLS / WebRTC Video Element --}}
                             <video x-show="useVideoElement()"
                                    x-ref="videoEl"
+                                   crossorigin="anonymous"
                                    autoplay muted playsinline controls
                                    class="w-full h-full object-cover bg-black"></video>
 
-                            {{-- AI Bounding Box / Thermal Hotspot Overlay Canvas --}}
+                            {{-- AI Bounding Box / Target Lock / Thermal Hotspot Overlay Canvas --}}
                             <canvas x-show="useVideoElement() && aiEnabled && streamState === 'live'" x-cloak
                                     x-ref="aiCanvasEl"
                                     class="absolute inset-0 w-full h-full pointer-events-none z-[5]"></canvas>
+
+                            {{-- Click-to-Lock Target Capture Layer (leaves bottom 48px free for native video controls) --}}
+                            <div x-show="useVideoElement() && aiEnabled && streamState === 'live'" x-cloak
+                                 @click.stop="lockCardAtClick($event)"
+                                 @contextmenu.prevent.stop="unlockCardTarget()"
+                                 title="Klik objek untuk Kunci Target · Klik kanan untuk lepas"
+                                 class="absolute inset-x-0 top-0 bottom-12 z-[6] cursor-crosshair"></div>
 
                             {{-- WebRTC / YouTube Embed Iframe --}}
                             <template x-if="!useVideoElement()">
@@ -409,6 +417,10 @@
                                             class="px-1.5 py-0.5 rounded bg-black/80 border border-white/20 hover:border-amber-400 text-white font-bold backdrop-blur cursor-pointer"
                                             x-text="aiMode === 'thermal' ? 'MODE: THERMAL IR' : 'MODE: OBJEK RGB'"></button>
                                     <template x-if="aiMode === 'object'">
+                                        <span class="px-1.5 py-0.5 rounded bg-black/80 border border-amber-400/60 text-amber-300 font-bold backdrop-blur"
+                                              x-text="'TOTAL: ' + (aiStats.totalObjects || 0)"></span>
+                                    </template>
+                                    <template x-if="aiMode === 'object'">
                                         <span class="px-1.5 py-0.5 rounded bg-black/80 border border-emerald-400/50 text-emerald-300 font-bold backdrop-blur"
                                               x-text="'ORANG: ' + aiStats.people"></span>
                                     </template>
@@ -419,6 +431,12 @@
                                     <template x-if="aiMode === 'thermal'">
                                         <span class="px-1.5 py-0.5 rounded bg-black/80 border border-orange-400/60 text-orange-300 font-bold backdrop-blur"
                                               x-text="'HOTSPOT: ' + aiStats.hotspots + ' · ' + aiStats.hotspotAreaPct + '%'"></span>
+                                    </template>
+                                    <template x-if="aiStats.lockedTarget">
+                                        <button type="button" @click.prevent="unlockCardTarget()"
+                                                title="Klik untuk melepas kunci target"
+                                                class="px-1.5 py-0.5 rounded bg-rose-600/90 border border-rose-300 text-white font-bold backdrop-blur cursor-pointer"
+                                                x-text="'LOCK ' + aiStats.lockedTarget.id + ' · ' + aiStats.lockedTarget.label + ' ✕'"></button>
                                     </template>
                                 </div>
                                 <span x-show="aiStats.crowdAlert" x-cloak
@@ -797,6 +815,18 @@
 
                     <label x-show="focusAiEnabled && focusAiConfig.mode === 'object'" x-cloak
                            class="inline-flex items-center gap-1 text-[10px] text-slate-400">
+                        <span>Sensitivitas:</span>
+                        <select x-model.number="focusAiConfig.minScore" @change="applyFocusAiConfig()"
+                                class="rounded border border-slate-700 bg-black/70 px-1.5 py-0.5 text-cyan-300">
+                            <option value="0.28">Tinggi (28%)</option>
+                            <option value="0.40">Standar (40%)</option>
+                            <option value="0.55">Ketat (55%)</option>
+                            <option value="0.70">Sangat Ketat (70%)</option>
+                        </select>
+                    </label>
+
+                    <label x-show="focusAiEnabled && focusAiConfig.mode === 'object'" x-cloak
+                           class="inline-flex items-center gap-1 text-[10px] text-slate-400">
                         <span>Alert Keramaian:</span>
                         <select x-model.number="focusAiConfig.crowdThreshold" @change="applyFocusAiConfig()"
                                 class="rounded border border-slate-700 bg-black/70 px-1.5 py-0.5 text-amber-300">
@@ -815,16 +845,48 @@
                             class="px-2 py-0.5 rounded border text-[10px] cursor-pointer"
                             :class="focusAiConfig.soundEnabled ? 'border-cyan-500/50 text-cyan-300' : 'border-slate-700 text-slate-500'"
                             x-text="focusAiConfig.soundEnabled ? 'Suara: ON' : 'Suara: OFF'"></button>
+
+                    {{-- Target Lock Controls --}}
+                    <button x-show="focusAiEnabled && !focusAiStats.lockedTarget" x-cloak
+                            type="button"
+                            @click.prevent="lockFocusPrimaryTarget()"
+                            title="Kunci otomatis objek utama (atau klik langsung objek pada video)"
+                            class="px-2.5 py-0.5 rounded border border-rose-500/60 bg-rose-500/15 hover:bg-rose-500/30 text-rose-200 text-[10px] font-bold cursor-pointer">
+                        ⊕ Kunci Target
+                    </button>
+                    <button x-show="focusAiEnabled && focusAiStats.lockedTarget" x-cloak
+                            type="button"
+                            @click.prevent="unlockFocusTarget()"
+                            title="Lepas Kunci Target (Shortcut: U atau Klik Kanan)"
+                            class="px-2.5 py-0.5 rounded border border-rose-400 bg-rose-600/90 hover:bg-rose-500 text-white text-[10px] font-bold cursor-pointer animate-pulse"
+                            x-text="'✕ Lepas ' + (focusAiStats.lockedTarget?.id || 'Target') + ' [U]'"></button>
                 </div>
 
                 <div x-show="focusAiEnabled" x-cloak class="flex flex-wrap items-center gap-1.5 text-[11px]">
+                    <template x-if="focusAiConfig.mode === 'object'">
+                        <span class="px-2 py-0.5 rounded bg-amber-500/20 border border-amber-400/60 text-amber-200 font-bold"
+                              :title="'Puncak Total: ' + (focusAiStats.totalObjectsPeak || 0)"
+                              x-text="'TOTAL: ' + (focusAiStats.totalObjects || 0)"></span>
+                    </template>
                     <template x-if="focusAiConfig.mode === 'object'">
                         <span class="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 font-bold"
                               x-text="'ORANG: ' + focusAiStats.people"></span>
                     </template>
                     <template x-if="focusAiConfig.mode === 'object'">
                         <span class="px-2 py-0.5 rounded bg-cyan-500/15 border border-cyan-500/40 text-cyan-300 font-bold"
-                              x-text="'KENDARAAN: ' + focusAiStats.vehicles"></span>
+                              x-text="'MOBIL: ' + (focusAiStats.cars || 0)"></span>
+                    </template>
+                    <template x-if="focusAiConfig.mode === 'object'">
+                        <span class="px-2 py-0.5 rounded bg-sky-500/15 border border-sky-500/40 text-sky-300 font-bold"
+                              x-text="'MOTOR: ' + (focusAiStats.motorcycles || 0)"></span>
+                    </template>
+                    <template x-if="focusAiConfig.mode === 'object' && (focusAiStats.heavyVehicles || 0) > 0">
+                        <span class="px-2 py-0.5 rounded bg-indigo-500/15 border border-indigo-400/50 text-indigo-300 font-bold"
+                              x-text="'BUS/TRUK: ' + focusAiStats.heavyVehicles"></span>
+                    </template>
+                    <template x-if="focusAiConfig.mode === 'object' && (focusAiStats.others || 0) > 0">
+                        <span class="px-2 py-0.5 rounded bg-violet-500/15 border border-violet-400/50 text-violet-300 font-bold"
+                              x-text="'LAIN: ' + focusAiStats.others"></span>
                     </template>
                     <template x-if="focusAiConfig.mode === 'thermal'">
                         <span class="px-2 py-0.5 rounded bg-orange-500/15 border border-orange-500/50 text-orange-300 font-bold"
@@ -850,6 +912,12 @@
                     <span>⚠ KERAMAIAN TERDETEKSI (<span x-text="focusAiStats.people"></span> ORANG)</span>
                 </div>
 
+                {{-- Helper Hint when AI is active and waiting for Target Lock --}}
+                <div x-show="focusAiEnabled && !focusAiStats.lockedTarget && !focusAiStats.loading" x-cloak
+                     class="absolute bottom-14 left-3 z-10 pointer-events-none px-2.5 py-1 rounded-md bg-black/75 border border-white/15 text-[10px] font-mono text-slate-300 backdrop-blur">
+                    ⊕ Klik langsung kotak objek pada video untuk <strong class="text-rose-300">Kunci Target</strong>
+                </div>
+
                 <div x-show="focusTelemetry.resolution || focusTelemetry.fps > 0" x-cloak
                      class="absolute top-3 left-3 z-10 flex flex-wrap items-center gap-1.5 font-mono text-[11px] pointer-events-none">
                     <span x-show="focusTelemetry.resolution"
@@ -864,11 +932,37 @@
                 </div>
                 <video x-show="focusDrone && (focusDrone.stream_mode === 'RTMP_INGEST' || focusDrone.stream_mode === 'HLS')"
                        x-ref="focusVideoEl"
+                       crossorigin="anonymous"
                        autoplay muted playsinline controls
                        class="w-full h-full object-cover bg-black"></video>
                 <canvas x-show="focusAiEnabled && focusDrone && (focusDrone.stream_mode === 'RTMP_INGEST' || focusDrone.stream_mode === 'HLS')" x-cloak
                         x-ref="focusAiCanvasEl"
                         class="absolute inset-0 w-full h-full pointer-events-none z-[5]"></canvas>
+                {{-- Interactive Target-Lock Click Layer (leaves bottom 48px free for native video controls) --}}
+                <div x-show="focusAiEnabled && focusDrone && (focusDrone.stream_mode === 'RTMP_INGEST' || focusDrone.stream_mode === 'HLS')" x-cloak
+                     @click.stop="handleFocusCanvasClick($event)"
+                     @contextmenu.prevent.stop="unlockFocusTarget()"
+                     class="absolute inset-x-0 top-0 bottom-12 z-[6] cursor-crosshair"></div>
+
+                {{-- Digital Auto-Zoom Target PiP Window --}}
+                <div x-show="focusAiEnabled && focusAiStats.lockedTarget" x-cloak
+                     class="absolute bottom-14 right-3 z-20 w-60 rounded-xl border-2 overflow-hidden bg-black/90 shadow-2xl backdrop-blur"
+                     :class="focusAiStats.lockedTarget?.status === 'SEARCHING' ? 'border-amber-400' : 'border-rose-500'">
+                    <div class="px-2.5 py-1 flex items-center justify-between text-[10px] font-mono font-bold text-white"
+                         :class="focusAiStats.lockedTarget?.status === 'SEARCHING' ? 'bg-amber-700/90' : 'bg-rose-700/90'">
+                        <span class="truncate"
+                              x-text="(focusAiStats.lockedTarget?.status === 'SEARCHING' ? 'MENCARI ' : 'LOCK ') + (focusAiStats.lockedTarget?.id || '') + ' · ' + (focusAiStats.lockedTarget?.label || '')"></span>
+                        <button type="button" @click.prevent.stop="unlockFocusTarget()" class="ml-1 hover:text-amber-200 cursor-pointer">✕</button>
+                    </div>
+                    <div class="relative bg-black">
+                        <canvas x-ref="focusZoomCanvasEl" width="240" height="150" class="w-full h-[145px] block object-cover"></canvas>
+                        <div class="absolute bottom-1 left-1.5 right-1.5 flex items-center justify-between text-[9px] font-mono text-white/90 pointer-events-none">
+                            <span class="px-1 rounded bg-black/70">AUTO-ZOOM TRACK</span>
+                            <span class="px-1 rounded bg-black/70"
+                                  x-text="(focusAiStats.lockedTarget?.score || 0) + '% · ' + (focusAiStats.lockedTarget?.durationSec || 0) + 's'"></span>
+                        </div>
+                    </div>
+                </div>
                 <template x-if="focusDrone && (focusDrone.stream_mode === 'WEBRTC' || focusDrone.stream_mode === 'YOUTUBE_EMBED')">
                     <iframe :src="focusDrone.resolved_playback_url"
                             class="w-full h-full border-0 bg-black"
@@ -1617,7 +1711,7 @@ function dronePlayerCard(drone) {
         aiEnabled: false,
         aiMode: 'object',
         aiRunner: null,
-        aiStats: { loading: false, ready: false, people: 0, vehicles: 0, others: 0, hotspots: 0, hotspotAreaPct: 0, crowdAlert: false, summaryText: '' },
+        aiStats: { loading: false, ready: false, totalObjects: 0, people: 0, vehicles: 0, cars: 0, motorcycles: 0, heavyVehicles: 0, others: 0, hotspots: 0, hotspotAreaPct: 0, crowdAlert: false, lockedTarget: null, summaryText: '' },
         streamState: 'standby',
         preferWebRtc: true,
 
@@ -1727,6 +1821,16 @@ function dronePlayerCard(drone) {
                 this.aiRunner.stop();
                 this.aiRunner = null;
             }
+        },
+
+        lockCardAtClick(event) {
+            if (!this.aiRunner) return;
+            this.aiRunner.lockAtClientPoint(event.clientX, event.clientY);
+        },
+
+        unlockCardTarget() {
+            if (!this.aiRunner) return;
+            this.aiRunner.unlockTarget();
         },
 
         toggleLowLatency() {
@@ -1914,8 +2018,8 @@ function dronePortal(config) {
         focusMode: 'webrtc',
         focusAiEnabled: false,
         focusAiRunner: null,
-        focusAiConfig: { mode: 'object', filter: 'all', crowdThreshold: 15, soundEnabled: true },
-        focusAiStats: { loading: false, ready: false, people: 0, peoplePeak: 0, peopleAvg: 0, vehicles: 0, vehiclesPeak: 0, others: 0, hotspots: 0, hotspotsPeak: 0, hotspotAreaPct: 0, crowdAlert: false, crowdAlertsCount: 0, durationSeconds: 0, inferenceMs: 0, summaryText: '' },
+        focusAiConfig: { mode: 'object', filter: 'all', minScore: 0.40, crowdThreshold: 15, soundEnabled: true },
+        focusAiStats: { loading: false, ready: false, totalObjects: 0, totalObjectsPeak: 0, people: 0, peoplePeak: 0, peopleAvg: 0, vehicles: 0, vehiclesPeak: 0, cars: 0, motorcycles: 0, heavyVehicles: 0, others: 0, hotspots: 0, hotspotsPeak: 0, hotspotAreaPct: 0, crowdAlert: false, crowdAlertsCount: 0, lockedTarget: null, durationSeconds: 0, inferenceMs: 0, summaryText: '' },
         stagedSnapshots: [],
         droneReports: [],
         reportsLoading: false,
@@ -1987,6 +2091,11 @@ function dronePortal(config) {
                         this.closeFocus();
                     } else if (this.tvWallMode) {
                         this.exitTvWall();
+                    }
+                } else if ((e.key === 'u' || e.key === 'U') && this.focusDrone && this.focusAiEnabled && this.focusAiStats.lockedTarget) {
+                    const tag = (e.target?.tagName || '').toUpperCase();
+                    if (tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'SELECT') {
+                        this.unlockFocusTarget();
                     }
                 }
             });
@@ -2755,7 +2864,34 @@ function dronePortal(config) {
                 }
             );
             this.focusAiRunner.setConfig(this.focusAiConfig);
+            this.focusAiRunner.setZoomCanvas(this.$refs.focusZoomCanvasEl || null);
             await this.focusAiRunner.start();
+        },
+
+        handleFocusCanvasClick(event) {
+            if (!this.focusAiRunner) return;
+            const res = this.focusAiRunner.lockAtClientPoint(event.clientX, event.clientY);
+            if (res.ok && res.target) {
+                this.showToast(`Target terkunci: ${res.target.id} (${res.target.label})`);
+            } else if (res.reason) {
+                this.showToast(res.reason, 'error');
+            }
+        },
+
+        lockFocusPrimaryTarget() {
+            if (!this.focusAiRunner) return;
+            const res = this.focusAiRunner.lockPrimaryTarget();
+            if (res.ok && res.target) {
+                this.showToast(`Target utama terkunci: ${res.target.id} (${res.target.label})`);
+            } else if (res.reason) {
+                this.showToast(res.reason, 'error');
+            }
+        },
+
+        unlockFocusTarget() {
+            if (!this.focusAiRunner) return;
+            this.focusAiRunner.unlockTarget();
+            this.showToast('Kunci target dilepas.');
         },
 
         async setFocusAiMode(mode) {
@@ -2872,7 +3008,20 @@ function dronePortal(config) {
             this.clipCountdown = 15;
             recorder.start();
             const drawLoop = setInterval(() => {
-                if (video.readyState >= 2) ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+                if (video.readyState >= 2) {
+                    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+                    if (this.focusAiEnabled && this.$refs.focusAiCanvasEl && this.$refs.focusAiCanvasEl.width > 0) {
+                        ctx.drawImage(this.$refs.focusAiCanvasEl, 0, 0, canvas.width, canvas.height);
+                    }
+                    if (this.focusAiEnabled && this.focusAiStats.summaryText) {
+                        ctx.fillStyle = 'rgba(5, 8, 15, 0.78)';
+                        ctx.fillRect(14, canvas.height - 38, Math.min(canvas.width - 28, 760), 26);
+                        ctx.fillStyle = '#F8FAFC';
+                        ctx.font = 'bold 13px monospace';
+                        const ts = new Date().toLocaleTimeString('id-ID', { hour12: false }) + ' WIB';
+                        ctx.fillText(`${this.focusDrone?.drone_code || 'DRONE'} · ${this.focusAiStats.summaryText} · ${ts}`, 22, canvas.height - 20);
+                    }
+                }
             }, 40);
             const countLoop = setInterval(() => {
                 this.clipCountdown--;
