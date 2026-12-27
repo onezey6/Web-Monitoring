@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'SYSTEM LOCKED // CCTV Command Center')
+@section('title', 'SYSTEM LOCKED // MONITORBOS COMMAND')
 
 @section('content')
 <style>
@@ -537,8 +537,8 @@
                     </svg>
                 </div>
                 <div>
-                    <h1 class="text-xl font-bold tracking-tight text-slate-900 dark:text-white">CCTV Command Center</h1>
-                    <p class="text-xs text-slate-500 dark:text-slate-400">Otorisasi Admin &amp; Viewer untuk akses kendali video terpadu</p>
+                    <h1 class="text-xl font-bold tracking-tight text-slate-900 dark:text-white">MONITORBOS COMMAND</h1>
+                    <p class="text-xs text-slate-500 dark:text-slate-400">Portal Terpadu Live CCTV Nasional, Live Drone &amp; AI Tracking</p>
                 </div>
             </div>
 
@@ -614,7 +614,7 @@
                     <svg x-show="!submitting" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
                     </svg>
-                    <span x-text="submitting ? 'MEMVERIFIKASI OTORISASI...' : 'BUKA AKSES COMMAND CENTER'"></span>
+                    <span x-text="submitting ? 'MEMVERIFIKASI OTORISASI...' : 'BUKA AKSES MONITORBOS'"></span>
                 </button>
             </form>
         </div>
