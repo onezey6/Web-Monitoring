@@ -72,32 +72,35 @@
     const QUALITY_PRESETS = {
         low: {
             maxDpr: 1.0,
-            shadowMapSize: 1024,
-            shadowFrustum: 96,
+            shadows: false,
+            shadowMapSize: 512,
+            shadowFrustum: 64,
             fogScale: 1.15,
-            cloudCount: 10,
-            particleCount: 80,
+            cloudCount: 6,
+            particleCount: 0,
             anisotropy: 2,
             exposureBoost: 0,
         },
         hd: {
-            maxDpr: 1.75,
-            shadowMapSize: 2048,
-            shadowFrustum: 84,
+            maxDpr: 1.25,
+            shadows: true,
+            shadowMapSize: 1024,
+            shadowFrustum: 64,
             fogScale: 1.0,
-            cloudCount: 22,
-            particleCount: 165,
-            anisotropy: 8,
+            cloudCount: 12,
+            particleCount: 42,
+            anisotropy: 4,
             exposureBoost: 0.02,
         },
         ultra: {
-            maxDpr: 2.0,
+            maxDpr: 1.5,
+            shadows: true,
             shadowMapSize: 2048,
-            shadowFrustum: 76,
-            fogScale: 0.84,
-            cloudCount: 34,
-            particleCount: 250,
-            anisotropy: 16,
+            shadowFrustum: 74,
+            fogScale: 0.85,
+            cloudCount: 18,
+            particleCount: 85,
+            anisotropy: 8,
             exposureBoost: 0.04,
         },
     };
@@ -1001,6 +1004,15 @@
             this.aviationLights = [];
             this.padBeacons = [];
             this.beaconMesh = null;
+            this._pendingTrees = [];
+            this._pendingPalms = [];
+            this._lastShadowSnapX = 99999;
+            this._lastShadowSnapZ = 99999;
+
+            // Live FPS Monitor
+            this._fpsFrames = 0;
+            this._fpsLastSample = 0;
+            this.currentFps = 60;
 
             // Simulation & Graphics Settings
             const gfxPrefs = loadGfxPrefs();
@@ -1088,8 +1100,8 @@
             this.renderer.outputColorSpace = THREE.SRGBColorSpace;
             this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
             this.renderer.toneMappingExposure = 1.08;
-            this.renderer.shadowMap.enabled = true;
-            this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            this.renderer.shadowMap.enabled = preset.shadows !== false;
+            this.renderer.shadowMap.type = THREE.PCFShadowMap;
             this.containerEl.innerHTML = '';
             this.containerEl.appendChild(this.renderer.domElement);
 
@@ -1103,7 +1115,7 @@
             this.scene.add(this.hemiLight);
 
             this.sunLight = new THREE.DirectionalLight(0xfff8ea, 2.45);
-            this.sunLight.castShadow = true;
+            this.sunLight.castShadow = preset.shadows !== false;
             this.sunLight.shadow.mapSize.set(preset.shadowMapSize, preset.shadowMapSize);
             this.sunLight.shadow.camera.near = 10;
             this.sunLight.shadow.camera.far = 380;
@@ -1252,10 +1264,12 @@
                 this.scene.remove(this.airParticles);
                 this.airParticles.geometry.dispose();
                 this.airParticles.material.dispose();
+                this.airParticles = null;
             }
 
             const preset = QUALITY_PRESETS[this.quality] || QUALITY_PRESETS.hd;
             const count = preset.particleCount;
+            if (!count || count <= 0) return;
             const positions = new Float32Array(count * 3);
             const rand = mulberry32(8841);
 
@@ -1635,75 +1649,113 @@
         }
 
         addTree(x, z, scale, baseY) {
-            const THREE = this.THREE;
-            const s = scale || 1.0;
-            const tree = new THREE.Group();
-            tree.position.set(x, baseY || 0, z);
-
-            const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c422c, roughness: 0.92 });
-            const foliageMat = new THREE.MeshStandardMaterial({ color: 0x2b5930, roughness: 0.85, flatShading: true });
-            const foliageTopMat = new THREE.MeshStandardMaterial({ color: 0x3b763f, roughness: 0.82, flatShading: true });
-
-            const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.28 * s, 0.42 * s, 2.8 * s, 7), trunkMat);
-            trunk.position.y = 1.4 * s;
-            trunk.castShadow = true;
-            trunk.receiveShadow = true;
-            tree.add(trunk);
-
-            const crown1 = new THREE.Mesh(new THREE.ConeGeometry(2.3 * s, 4.4 * s, 8), foliageMat);
-            crown1.position.y = 4.2 * s;
-            crown1.castShadow = true;
-            crown1.receiveShadow = true;
-            tree.add(crown1);
-
-            const crown2 = new THREE.Mesh(new THREE.ConeGeometry(1.7 * s, 3.6 * s, 8), foliageTopMat);
-            crown2.position.y = 6.3 * s;
-            crown2.castShadow = true;
-            tree.add(crown2);
-
-            this.worldGroup.add(tree);
+            this._pendingTrees.push({ x, y: baseY || 0, z, s: scale || 1.0 });
         }
 
         addPalmTree(x, z, scale, baseY) {
-            const THREE = this.THREE;
-            const s = scale || 1.0;
-            const palm = new THREE.Group();
-            palm.position.set(x, baseY || 0, z);
-
-            const trunkMat = new THREE.MeshStandardMaterial({ color: 0x826344, roughness: 0.9 });
-            const frondMat = new THREE.MeshStandardMaterial({
-                color: 0x3f7f38,
-                roughness: 0.78,
-                side: THREE.DoubleSide,
+            this._pendingPalms.push({
+                x,
+                y: baseY || 0,
+                z,
+                s: scale || 1.0,
+                rotY: (x * 0.37 + z * 0.21) % (Math.PI * 2),
             });
+        }
 
-            // Gently curved segmented coconut trunk
-            const seg1 = new THREE.Mesh(new THREE.CylinderGeometry(0.24 * s, 0.34 * s, 3.4 * s, 8), trunkMat);
-            seg1.position.set(0, 1.65 * s, 0);
-            seg1.rotation.z = 0.08;
-            seg1.castShadow = true;
-            palm.add(seg1);
+        commitInstancedFoliage() {
+            const THREE = this.THREE;
+            const dummy = new THREE.Object3D();
 
-            const seg2 = new THREE.Mesh(new THREE.CylinderGeometry(0.18 * s, 0.24 * s, 3.6 * s, 8), trunkMat);
-            seg2.position.set(-0.32 * s, 4.8 * s, 0);
-            seg2.rotation.z = 0.14;
-            seg2.castShadow = true;
-            palm.add(seg2);
+            // 1. All Pine Trees batched into ONLY 3 GPU InstancedMesh draw calls
+            const trees = this._pendingTrees;
+            if (trees.length > 0) {
+                const trunkGeo = new THREE.CylinderGeometry(0.28, 0.42, 2.8, 6);
+                const crown1Geo = new THREE.ConeGeometry(2.3, 4.4, 7);
+                const crown2Geo = new THREE.ConeGeometry(1.7, 3.6, 7);
 
-            const crown = new THREE.Group();
-            crown.position.set(-0.56 * s, 6.5 * s, 0);
-            for (let i = 0; i < 6; i++) {
-                const ang = (i / 6) * Math.PI * 2;
-                const frond = new THREE.Mesh(new THREE.BoxGeometry(0.72 * s, 0.08 * s, 3.3 * s), frondMat);
-                frond.position.set(Math.sin(ang) * 1.45 * s, -0.25 * s, Math.cos(ang) * 1.45 * s);
-                frond.rotation.y = ang;
-                frond.rotation.x = 0.34;
-                frond.castShadow = true;
-                crown.add(frond);
+                const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c422c, roughness: 0.92 });
+                const foliageMat = new THREE.MeshStandardMaterial({ color: 0x2b5930, roughness: 0.86, flatShading: true });
+                const foliageTopMat = new THREE.MeshStandardMaterial({ color: 0x3b763f, roughness: 0.84, flatShading: true });
+
+                const trunkInst = new THREE.InstancedMesh(trunkGeo, trunkMat, trees.length);
+                const crown1Inst = new THREE.InstancedMesh(crown1Geo, foliageMat, trees.length);
+                const crown2Inst = new THREE.InstancedMesh(crown2Geo, foliageTopMat, trees.length);
+
+                for (let i = 0; i < trees.length; i++) {
+                    const t = trees[i];
+                    dummy.rotation.set(0, (t.x * 0.17 + t.z * 0.23) % (Math.PI * 2), 0);
+                    dummy.scale.set(t.s, t.s, t.s);
+
+                    dummy.position.set(t.x, t.y + 1.4 * t.s, t.z);
+                    dummy.updateMatrix();
+                    trunkInst.setMatrixAt(i, dummy.matrix);
+
+                    dummy.position.set(t.x, t.y + 4.2 * t.s, t.z);
+                    dummy.updateMatrix();
+                    crown1Inst.setMatrixAt(i, dummy.matrix);
+
+                    dummy.position.set(t.x, t.y + 6.3 * t.s, t.z);
+                    dummy.updateMatrix();
+                    crown2Inst.setMatrixAt(i, dummy.matrix);
+                }
+
+                trunkInst.instanceMatrix.needsUpdate = true;
+                crown1Inst.instanceMatrix.needsUpdate = true;
+                crown2Inst.instanceMatrix.needsUpdate = true;
+                this.worldGroup.add(trunkInst, crown1Inst, crown2Inst);
             }
-            palm.add(crown);
-            palm.rotation.y = (x * 0.37 + z * 0.21) % (Math.PI * 2);
-            this.worldGroup.add(palm);
+
+            // 2. All Palm Trees batched into ONLY 3 GPU InstancedMesh draw calls
+            const palms = this._pendingPalms;
+            if (palms.length > 0) {
+                const seg1Geo = new THREE.CylinderGeometry(0.24, 0.34, 3.4, 7);
+                const seg2Geo = new THREE.CylinderGeometry(0.18, 0.24, 3.6, 7);
+                const frondGeo = new THREE.BoxGeometry(0.72, 0.08, 3.3);
+
+                const trunkMat = new THREE.MeshStandardMaterial({ color: 0x826344, roughness: 0.9 });
+                const frondMat = new THREE.MeshStandardMaterial({ color: 0x3f7f38, roughness: 0.78 });
+
+                const seg1Inst = new THREE.InstancedMesh(seg1Geo, trunkMat, palms.length);
+                const seg2Inst = new THREE.InstancedMesh(seg2Geo, trunkMat, palms.length);
+                const frondInst = new THREE.InstancedMesh(frondGeo, frondMat, palms.length * 6);
+
+                const parentObj = new THREE.Object3D();
+                const childObj = new THREE.Object3D();
+                parentObj.add(childObj);
+
+                let fIdx = 0;
+                for (let i = 0; i < palms.length; i++) {
+                    const p = palms[i];
+                    parentObj.position.set(p.x, p.y, p.z);
+                    parentObj.rotation.set(0, p.rotY, 0);
+                    parentObj.scale.set(p.s, p.s, p.s);
+                    parentObj.updateMatrixWorld(true);
+
+                    childObj.position.set(0, 1.65, 0);
+                    childObj.rotation.set(0, 0, 0.08);
+                    childObj.scale.set(1, 1, 1);
+                    childObj.updateMatrixWorld(true);
+                    seg1Inst.setMatrixAt(i, childObj.matrixWorld);
+
+                    childObj.position.set(-0.32, 4.8, 0);
+                    childObj.rotation.set(0, 0, 0.14);
+                    childObj.updateMatrixWorld(true);
+                    seg2Inst.setMatrixAt(i, childObj.matrixWorld);
+
+                    for (let k = 0; k < 6; k++) {
+                        const ang = (k / 6) * Math.PI * 2;
+                        childObj.position.set(-0.56 + Math.sin(ang) * 1.45, 6.25, Math.cos(ang) * 1.45);
+                        childObj.rotation.set(0.34, ang, 0, 'YXZ');
+                        childObj.updateMatrixWorld(true);
+                        frondInst.setMatrixAt(fIdx++, childObj.matrixWorld);
+                    }
+                }
+
+                seg1Inst.instanceMatrix.needsUpdate = true;
+                seg2Inst.instanceMatrix.needsUpdate = true;
+                frondInst.instanceMatrix.needsUpdate = true;
+                this.worldGroup.add(seg1Inst, seg2Inst, frondInst);
+            }
         }
 
         addHill(x, z, radius, height, colorHex, withRock) {
@@ -1734,7 +1786,7 @@
             geo.computeVertexNormals();
             const mesh = new THREE.Mesh(geo, mat);
             mesh.position.set(x, height * 0.48, z);
-            mesh.castShadow = true;
+            mesh.castShadow = radius < 36;
             mesh.receiveShadow = true;
             this.worldGroup.add(mesh);
 
@@ -2206,6 +2258,10 @@
             this.padBeacons = [];
             this.burstParticles = [];
             this.beaconMesh = null;
+            this._pendingTrees = [];
+            this._pendingPalms = [];
+            this._lastShadowSnapX = 99999;
+            this._lastShadowSnapZ = 99999;
 
             if (this.arena === 'training') {
                 this.buildTrainingCourse();
@@ -2217,6 +2273,7 @@
                 this.buildMountainValleyArena();
             }
 
+            this.commitInstancedFoliage();
             this.scene.add(this.worldGroup);
             this.applyAtmosphere(this.timeOfDay);
         }
@@ -3426,12 +3483,15 @@
 
             if (this.renderer) {
                 this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, preset.maxDpr));
+                this.renderer.shadowMap.enabled = preset.shadows !== false;
+                this.renderer.shadowMap.needsUpdate = true;
             }
             if (this.textures && this.renderer) {
                 const maxAniso = Math.min(preset.anisotropy, this.renderer.capabilities.getMaxAnisotropy() || 4);
                 this.textures.setAnisotropy(maxAniso);
             }
             if (this.sunLight) {
+                this.sunLight.castShadow = preset.shadows !== false;
                 this.sunLight.shadow.mapSize.set(preset.shadowMapSize, preset.shadowMapSize);
                 const d = preset.shadowFrustum;
                 this.sunLight.shadow.camera.left = -d;
@@ -3863,14 +3923,18 @@
                 this.skyDome.position.set(this.camera.position.x, 0, this.camera.position.z);
             }
 
-            // Texel-snapped directional shadow frustum following drone
-            if (this.sunLight) {
-                const theme = ATMOSPHERE_THEMES[this.timeOfDay] || ATMOSPHERE_THEMES.day;
-                const snapX = Math.round(this.pos.x / 2) * 2;
-                const snapZ = Math.round(this.pos.z / 2) * 2;
-                this.sunLight.target.position.set(snapX, 0, snapZ);
-                const dir = this._vTmp1.set(...theme.sunDir).normalize();
-                this.sunLight.position.set(snapX + dir.x * 165, Math.max(40, dir.y * 165), snapZ + dir.z * 165);
+            // Texel-snapped directional shadow frustum following drone (updates only when moving >= 4m)
+            if (this.sunLight && this.sunLight.castShadow) {
+                const snapX = Math.round(this.pos.x / 4) * 4;
+                const snapZ = Math.round(this.pos.z / 4) * 4;
+                if (snapX !== this._lastShadowSnapX || snapZ !== this._lastShadowSnapZ) {
+                    this._lastShadowSnapX = snapX;
+                    this._lastShadowSnapZ = snapZ;
+                    const theme = ATMOSPHERE_THEMES[this.timeOfDay] || ATMOSPHERE_THEMES.day;
+                    this.sunLight.target.position.set(snapX, 0, snapZ);
+                    const dir = this._vTmp1.set(...theme.sunDir).normalize();
+                    this.sunLight.position.set(snapX + dir.x * 165, Math.max(40, dir.y * 165), snapZ + dir.z * 165);
+                }
             }
 
             // Scroll animated water & waterfall UV offsets
@@ -4121,10 +4185,9 @@
 
         drawOsdHud() {
             if (!this.osdCanvasEl) return;
-            const rect = this.containerEl.getBoundingClientRect();
-            const w = Math.max(1, Math.round(rect.width));
-            const h = Math.max(1, Math.round(rect.height));
-            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            const w = Math.max(1, this.containerEl.clientWidth);
+            const h = Math.max(1, this.containerEl.clientHeight);
+            const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
             const targetW = Math.round(w * dpr);
             const targetH = Math.round(h * dpr);
 
@@ -4138,7 +4201,6 @@
             ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
             ctx.clearRect(0, 0, w, h);
 
-            const theme = ATMOSPHERE_THEMES[this.timeOfDay] || ATMOSPHERE_THEMES.day;
             const euler = this._eTmp1.setFromQuaternion(this.quat, 'YXZ');
             const pitchDeg = (euler.x * 180) / Math.PI;
             const rollRad = euler.z;
@@ -4147,20 +4209,13 @@
             const cx = w / 2;
             const cy = h / 2;
 
-            ctx.shadowColor = theme.osdBackdrop ? 'rgba(0, 0, 0, 0.72)' : 'rgba(0, 0, 0, 0.35)';
-            ctx.shadowBlur = theme.osdBackdrop ? 4 : 2;
-            ctx.shadowOffsetX = 0;
-            ctx.shadowOffsetY = 1;
-
+            // 1. Artificial Horizon & Pitch Ladder (zero shadowBlur = 10x faster & sharper!)
             ctx.save();
             ctx.translate(cx, cy);
             ctx.rotate(-rollRad);
 
             const pxPerDeg = 3.2;
-            ctx.strokeStyle = 'rgba(74, 222, 128, 0.82)';
-            ctx.fillStyle = 'rgba(134, 239, 172, 0.95)';
             ctx.font = 'bold 10px monospace';
-            ctx.lineWidth = 1.6;
 
             for (let deg = -30; deg <= 30; deg += 10) {
                 const y = (deg + pitchDeg) * pxPerDeg;
@@ -4170,6 +4225,9 @@
                 if (deg < 0) ctx.setLineDash([4, 3]);
                 else ctx.setLineDash([]);
 
+                // Crisp dark backing stroke for daytime readability (no GPU blur cost)
+                ctx.strokeStyle = 'rgba(0, 0, 0, 0.58)';
+                ctx.lineWidth = 3.2;
                 ctx.beginPath();
                 ctx.moveTo(-halfW, y);
                 ctx.lineTo(-gap, y);
@@ -4177,17 +4235,27 @@
                 ctx.lineTo(halfW, y);
                 ctx.stroke();
 
+                ctx.strokeStyle = 'rgba(74, 222, 128, 0.9)';
+                ctx.lineWidth = 1.5;
+                ctx.stroke();
+
                 if (deg !== 0) {
-                    ctx.fillText(String(deg), halfW + 6, y + 3);
-                    ctx.fillText(String(deg), -halfW - 22, y + 3);
+                    const lbl = String(deg);
+                    ctx.fillStyle = 'rgba(0, 0, 0, 0.72)';
+                    ctx.fillText(lbl, halfW + 7, y + 4);
+                    ctx.fillText(lbl, -halfW - 21, y + 4);
+                    ctx.fillStyle = '#86EFAC';
+                    ctx.fillText(lbl, halfW + 6, y + 3);
+                    ctx.fillText(lbl, -halfW - 22, y + 3);
                 }
             }
             ctx.setLineDash([]);
             ctx.restore();
 
+            // Fixed center aircraft reticle
             ctx.save();
-            ctx.strokeStyle = '#F59E0B';
-            ctx.lineWidth = 2.2;
+            ctx.strokeStyle = 'rgba(0, 0, 0, 0.65)';
+            ctx.lineWidth = 4;
             ctx.beginPath();
             ctx.moveTo(cx - 18, cy);
             ctx.lineTo(cx - 6, cy);
@@ -4196,16 +4264,20 @@
             ctx.lineTo(cx + 6, cy);
             ctx.lineTo(cx + 6, cy + 5);
             ctx.stroke();
+
+            ctx.strokeStyle = '#F59E0B';
+            ctx.lineWidth = 2;
+            ctx.stroke();
             ctx.fillStyle = '#F59E0B';
             ctx.beginPath();
             ctx.arc(cx, cy, 2.2, 0, Math.PI * 2);
             ctx.fill();
             ctx.restore();
 
+            // 2. Top Compass Heading Tape
             ctx.save();
-            ctx.shadowBlur = 0;
             const tapeW = Math.min(300, w * 0.4);
-            ctx.fillStyle = 'rgba(6, 13, 20, 0.72)';
+            ctx.fillStyle = 'rgba(6, 13, 20, 0.78)';
             ctx.fillRect(cx - tapeW / 2, 14, tapeW, 24);
             ctx.strokeStyle = 'rgba(74, 222, 128, 0.55)';
             ctx.lineWidth = 1;
@@ -4218,22 +4290,29 @@
             ctx.fillText(`HDG ${String(hdgDeg).padStart(3, '0')}° ${card}`, cx, 30);
             ctx.restore();
 
+            // 3. Directional Target Marker Toward Next Gate (zero allocation)
             if (this.gates.length > 0 && this.nextGateIndex < this.gates.length) {
-                const gPos = this.gates[this.nextGateIndex].pos.clone();
-                const distM = Math.round(this.pos.distanceTo(gPos));
-                const proj = gPos.project(this.camera);
+                const gatePos = this.gates[this.nextGateIndex].pos;
+                const distM = Math.round(this.pos.distanceTo(gatePos));
+                const proj = this._vTmp1.copy(gatePos).project(this.camera);
                 const sx = (proj.x * 0.5 + 0.5) * w;
                 const sy = (-proj.y * 0.5 + 0.5) * h;
 
                 if (proj.z < 1 && sx > 40 && sx < w - 40 && sy > 40 && sy < h - 40) {
                     ctx.save();
+                    ctx.strokeStyle = 'rgba(0, 0, 0, 0.65)';
+                    ctx.lineWidth = 3.4;
+                    ctx.strokeRect(sx - 18, sy - 18, 36, 36);
                     ctx.strokeStyle = '#4ADE80';
-                    ctx.lineWidth = 1.8;
+                    ctx.lineWidth = 1.6;
                     ctx.strokeRect(sx - 18, sy - 18, 36, 36);
                     ctx.font = 'bold 10px monospace';
-                    ctx.fillStyle = '#ECFDF5';
                     ctx.textAlign = 'center';
-                    ctx.fillText(`GATE ${this.nextGateIndex + 1} · ${distM}m`, sx, sy - 23);
+                    const txt = `GATE ${this.nextGateIndex + 1} · ${distM}m`;
+                    ctx.fillStyle = 'rgba(0, 0, 0, 0.75)';
+                    ctx.fillText(txt, sx + 1, sy - 22);
+                    ctx.fillStyle = '#ECFDF5';
+                    ctx.fillText(txt, sx, sy - 23);
                     ctx.restore();
                 } else {
                     const ang = Math.atan2(sy - cy, sx - cx) + (proj.z > 1 ? Math.PI : 0);
@@ -4257,7 +4336,7 @@
 
         pushTelemetry(force) {
             const now = performance.now();
-            if (!force && now - this.lastTelemetryPush < 70) return;
+            if (!force && now - this.lastTelemetryPush < 100) return;
             this.lastTelemetryPush = now;
 
             const euler = this._eTmp1.setFromQuaternion(this.quat, 'YXZ');
@@ -4272,6 +4351,7 @@
                 nextLevelKey: meta.nextKey,
                 levelCompleted: this.levelCompleted,
                 completedLapTime: this.completedLapTime,
+                fps: this.currentFps,
                 flightMode: this.flightMode,
                 mavicSpeedTier: this.mavicSpeedTier,
                 cameraView: this.cameraView,
@@ -4303,6 +4383,16 @@
             if (!this.running) return;
             const dt = Math.min(0.05, Math.max(0.001, (now - this.lastTime) / 1000));
             this.lastTime = now;
+
+            // Live FPS sampling every 400ms
+            this._fpsFrames += 1;
+            if (!this._fpsLastSample) {
+                this._fpsLastSample = now;
+            } else if (now - this._fpsLastSample >= 400) {
+                this.currentFps = Math.round((this._fpsFrames * 1000) / (now - this._fpsLastSample));
+                this._fpsFrames = 0;
+                this._fpsLastSample = now;
+            }
 
             this.readInputs(dt);
             this.stepPhysics(dt, now);

@@ -5,7 +5,7 @@
 @section('content')
 <script defer src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
 <script defer src="{{ asset('js/drone-dji-serial.js') }}?v=4"></script>
-<script defer src="{{ asset('js/drone-fpv-simulator.js') }}?v=4"></script>
+<script defer src="{{ asset('js/drone-fpv-simulator.js') }}?v=5"></script>
 
 <div x-data="droneSimulatorPage()"
      x-init="init()"
@@ -109,11 +109,16 @@
 
         {{-- LEFT FLOATING TELEMETRY & FLIGHT TUNING PANEL --}}
         <aside class="absolute top-3 left-3 z-20 w-52 space-y-2 font-mono text-[11px]">
-            <div class="rounded-xl bg-black/65 border border-cyan-500/35 p-3 backdrop-blur-md space-y-2">
+            <div class="rounded-xl bg-[#060d14]/82 border border-cyan-500/35 p-3 space-y-2 shadow-lg">
                 <div class="flex items-center justify-between text-[10px] text-cyan-300 font-bold border-b border-slate-800 pb-1">
                     <span>TELEMETRI DRONE</span>
-                    <span x-text="state.airborne ? 'TERBANG' : 'DARAT'"
-                          :class="state.airborne ? 'text-emerald-400' : 'text-amber-300'"></span>
+                    <div class="flex items-center gap-1.5">
+                        <span class="px-1 rounded text-[9px] font-bold"
+                              :class="state.fps >= 50 ? 'bg-emerald-500/20 text-emerald-300' : (state.fps >= 30 ? 'bg-amber-500/20 text-amber-300' : 'bg-rose-500/20 text-rose-300')"
+                              x-text="state.fps + ' FPS'"></span>
+                        <span x-text="state.airborne ? 'TERBANG' : 'DARAT'"
+                              :class="state.airborne ? 'text-emerald-400' : 'text-amber-300'"></span>
+                    </div>
                 </div>
 
                 <div class="grid grid-cols-2 gap-1.5">
@@ -232,7 +237,7 @@
 
         {{-- RIGHT FLOATING GATE CIRCUIT, LEVEL INFO & TRAINING SCORE --}}
         <aside class="absolute top-3 right-3 z-20 w-56 font-mono text-[11px] space-y-2">
-            <div class="rounded-xl bg-black/65 border border-emerald-500/35 p-3 backdrop-blur-md space-y-1.5">
+            <div class="rounded-xl bg-[#060d14]/82 border border-emerald-500/35 p-3 space-y-1.5 shadow-lg">
                 <div class="flex items-center justify-between text-[10px] font-bold text-emerald-300 border-b border-slate-800 pb-1">
                     <span>MISI LATIHAN GATE</span>
                     <span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300" x-text="'LV ' + state.levelNumber + '/4'"></span>
@@ -276,7 +281,7 @@
 
             {{-- Level Completed Celebration Banner --}}
             <div x-show="state.levelCompleted" x-cloak
-                 class="rounded-xl bg-emerald-950/90 border border-emerald-400 p-3 backdrop-blur-md space-y-2 shadow-xl">
+                 class="rounded-xl bg-emerald-950/92 border border-emerald-400 p-3 space-y-2 shadow-xl">
                 <div class="text-[11px] font-black text-emerald-300">LEVEL SELESAI!</div>
                 <div class="text-[10px] text-slate-200"
                      x-text="'Semua gate tuntas' + (state.completedLapTime ? (' dalam ' + state.completedLapTime + 's!') : '!')"></div>
@@ -312,7 +317,7 @@
 
         {{-- BOTTOM DUAL-STICK VISUALIZER (MODE 2) + CONTROLS GUIDE --}}
         <div class="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-1.5 pointer-events-none">
-            <div class="flex items-center gap-4 px-4 py-2 rounded-2xl bg-black/65 border border-white/15 backdrop-blur-md">
+            <div class="flex items-center gap-4 px-4 py-2 rounded-2xl bg-[#060d14]/82 border border-white/15 shadow-lg">
                 {{-- Left Stick: Throttle / Yaw --}}
                 <div class="flex items-center gap-2.5">
                     <div class="relative w-14 h-14 rounded-full border border-cyan-500/50 bg-slate-950/80">
@@ -551,6 +556,7 @@ function droneSimulatorPage() {
             nextLevelKey: 'city',
             levelCompleted: false,
             completedLapTime: null,
+            fps: 60,
             flightMode: 'mavic_gps',
             mavicSpeedTier: 'normal',
             cameraView: 'fpv',
