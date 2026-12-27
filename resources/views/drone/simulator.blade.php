@@ -399,8 +399,10 @@
 
 <script>
 function droneSimulatorPage() {
+    // Keep Three.js WebGL engine outside Alpine's reactive Proxy to prevent read-only matrix Proxy errors
+    let simEngine = null;
+
     return {
-        engine: null,
         engineReady: false,
         initError: '',
         selectedArena: 'training',
@@ -451,7 +453,7 @@ function droneSimulatorPage() {
                     return;
                 }
                 try {
-                    this.engine = new window.DroneFpvSimulator.DroneSimulatorEngine(
+                    simEngine = new window.DroneFpvSimulator.DroneSimulatorEngine(
                         this.$refs.simContainer,
                         this.$refs.osdCanvas,
                         (snapshot) => {
@@ -461,8 +463,8 @@ function droneSimulatorPage() {
                             }
                         }
                     );
-                    this.cal = { ...this.engine.calibration };
-                    const ok = this.engine.init();
+                    this.cal = { ...simEngine.calibration };
+                    const ok = simEngine.init();
                     this.engineReady = ok;
                     if (!ok) {
                         this.initError = 'WebGL tidak tersedia di browser ini.';
@@ -474,27 +476,27 @@ function droneSimulatorPage() {
             this.$nextTick(boot);
         },
 
-        setFlightMode(mode) { this.engine?.setFlightMode(mode); },
-        setArena(name) { this.engine?.setArena(name); },
-        setCameraView(view) { this.engine?.setCameraView(view); },
-        setMavicTier(tier) { this.engine?.setMavicSpeedTier(tier); },
-        setWind(mps) { this.engine?.setWindLevel(mps); },
-        setFpvUptilt(deg) { this.engine?.setFpvUptilt(deg); },
-        resetDrone() { this.engine?.resetDrone(); },
+        setFlightMode(mode) { simEngine?.setFlightMode(mode); },
+        setArena(name) { simEngine?.setArena(name); },
+        setCameraView(view) { simEngine?.setCameraView(view); },
+        setMavicTier(tier) { simEngine?.setMavicSpeedTier(tier); },
+        setWind(mps) { simEngine?.setWindLevel(mps); },
+        setFpvUptilt(deg) { simEngine?.setFpvUptilt(deg); },
+        resetDrone() { simEngine?.resetDrone(); },
 
         toggleSound() {
             this.soundOn = !this.soundOn;
-            this.engine?.setSoundEnabled(this.soundOn);
+            simEngine?.setSoundEnabled(this.soundOn);
         },
 
         applyCal() {
-            this.engine?.updateCalibration(this.cal);
+            simEngine?.updateCalibration(this.cal);
         },
 
         resetCal() {
-            this.engine?.resetCalibration();
-            if (this.engine) {
-                this.cal = { ...this.engine.calibration };
+            simEngine?.resetCalibration();
+            if (simEngine) {
+                this.cal = { ...simEngine.calibration };
             }
         },
     };
