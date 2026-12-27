@@ -5,7 +5,7 @@
 @section('content')
 <script defer src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
 <script defer src="{{ asset('js/drone-dji-serial.js') }}?v=4"></script>
-<script defer src="{{ asset('js/drone-fpv-simulator.js') }}?v=2"></script>
+<script defer src="{{ asset('js/drone-fpv-simulator.js') }}?v=3"></script>
 
 <div x-data="droneSimulatorPage()"
      x-init="init()"
@@ -183,14 +183,46 @@
                     <div class="text-[9px] text-slate-400">SIMULASI ANGIN LAPANGAN</div>
                     <div class="grid grid-cols-3 gap-1 text-[10px]">
                         <button type="button" @click.prevent="setWind(0)"
-                                class="py-1 rounded border cursor-pointer"
-                                :class="state.windLevel === 0 ? 'border-cyan-400 bg-cyan-500/20 text-white font-bold' : 'border-slate-700 text-slate-400'">0 m/s</button>
+                                class="py-1 rounded border transition-colors cursor-pointer"
+                                :class="state.windLevel === 0 ? 'border-cyan-400 bg-cyan-500/20 text-white font-bold' : 'border-slate-700 text-slate-400 hover:text-white'">0 m/s</button>
                         <button type="button" @click.prevent="setWind(4)"
-                                class="py-1 rounded border cursor-pointer"
-                                :class="state.windLevel === 4 ? 'border-amber-400 bg-amber-500/20 text-amber-200 font-bold' : 'border-slate-700 text-slate-400'">4 m/s</button>
+                                class="py-1 rounded border transition-colors cursor-pointer"
+                                :class="state.windLevel === 4 ? 'border-amber-400 bg-amber-500/20 text-amber-200 font-bold' : 'border-slate-700 text-slate-400 hover:text-white'">4 m/s</button>
                         <button type="button" @click.prevent="setWind(9)"
-                                class="py-1 rounded border cursor-pointer"
-                                :class="state.windLevel === 9 ? 'border-rose-400 bg-rose-500/20 text-rose-200 font-bold' : 'border-slate-700 text-slate-400'">9 m/s</button>
+                                class="py-1 rounded border transition-colors cursor-pointer"
+                                :class="state.windLevel === 9 ? 'border-rose-400 bg-rose-500/20 text-rose-200 font-bold' : 'border-slate-700 text-slate-400 hover:text-white'">9 m/s</button>
+                    </div>
+                </div>
+
+                {{-- Atmospheric Time-of-Day Selector --}}
+                <div class="pt-1 space-y-1 border-t border-slate-800/80">
+                    <div class="text-[9px] text-slate-400">WAKTU / SUASANA</div>
+                    <div class="grid grid-cols-3 gap-1 text-[10px]">
+                        <button type="button" @click.prevent="setTimeOfDay('day')"
+                                class="py-1 rounded border transition-colors cursor-pointer"
+                                :class="state.timeOfDay === 'day' ? 'border-sky-400 bg-sky-500/25 text-white font-bold' : 'border-slate-700 text-slate-400 hover:text-white'">Siang</button>
+                        <button type="button" @click.prevent="setTimeOfDay('sunset')"
+                                class="py-1 rounded border transition-colors cursor-pointer"
+                                :class="state.timeOfDay === 'sunset' ? 'border-amber-400 bg-amber-500/25 text-amber-200 font-bold' : 'border-slate-700 text-slate-400 hover:text-white'">Sore</button>
+                        <button type="button" @click.prevent="setTimeOfDay('night')"
+                                class="py-1 rounded border transition-colors cursor-pointer"
+                                :class="state.timeOfDay === 'night' ? 'border-indigo-400 bg-indigo-500/25 text-indigo-200 font-bold' : 'border-slate-700 text-slate-400 hover:text-white'">Malam</button>
+                    </div>
+                </div>
+
+                {{-- Graphics Quality Preset Selector --}}
+                <div class="pt-1 space-y-1">
+                    <div class="text-[9px] text-slate-400">KUALITAS GRAFIK</div>
+                    <div class="grid grid-cols-3 gap-1 text-[10px]">
+                        <button type="button" @click.prevent="setQuality('low')"
+                                class="py-1 rounded border transition-colors cursor-pointer"
+                                :class="state.quality === 'low' ? 'border-slate-400 bg-slate-500/25 text-white font-bold' : 'border-slate-700 text-slate-400 hover:text-white'">Ringan</button>
+                        <button type="button" @click.prevent="setQuality('hd')"
+                                class="py-1 rounded border transition-colors cursor-pointer"
+                                :class="state.quality === 'hd' ? 'border-emerald-400 bg-emerald-500/25 text-emerald-200 font-bold' : 'border-slate-700 text-slate-400 hover:text-white'">HD</button>
+                        <button type="button" @click.prevent="setQuality('ultra')"
+                                class="py-1 rounded border transition-colors cursor-pointer"
+                                :class="state.quality === 'ultra' ? 'border-cyan-400 bg-cyan-500/25 text-cyan-200 font-bold' : 'border-slate-700 text-slate-400 hover:text-white'">Ultra</button>
                     </div>
                 </div>
             </div>
@@ -477,6 +509,8 @@ function droneSimulatorPage() {
             cameraView: 'fpv',
             fpvUptiltDeg: 22,
             windLevel: 0,
+            quality: 'hd',
+            timeOfDay: 'day',
             altitude: 0,
             speedKmh: 0,
             heading: 0,
@@ -556,6 +590,8 @@ function droneSimulatorPage() {
         setMavicTier(tier) { simEngine?.setMavicSpeedTier(tier); },
         setWind(mps) { simEngine?.setWindLevel(mps); },
         setFpvUptilt(deg) { simEngine?.setFpvUptilt(deg); },
+        setQuality(q) { simEngine?.setQuality(q); },
+        setTimeOfDay(tod) { simEngine?.setTimeOfDay(tod); },
         resetDrone() { simEngine?.resetDrone(); },
 
         toggleSound() {
