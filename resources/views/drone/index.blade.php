@@ -1022,20 +1022,66 @@
                            class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-slate-900 dark:text-white focus:border-amber-500 focus:outline-none">
                 </div>
 
-                <div>
-                    <label class="block font-mono text-[11px] text-slate-500 dark:text-slate-400 mb-1">Tipe / Model Drone</label>
-                    <input type="text" x-model="form.drone_model" list="droneModelPresets" placeholder="DJI Mavic 2 Enterprise"
-                           class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-slate-900 dark:text-white focus:border-amber-500 focus:outline-none">
-                    <datalist id="droneModelPresets">
-                        <option value="DJI Mavic 2 Enterprise"></option>
-                        <option value="DJI Mavic 2 Enterprise Advanced"></option>
-                        <option value="DJI Mavic 3 Enterprise"></option>
-                        <option value="DJI Mavic 3 Thermal"></option>
-                        <option value="DJI Matrice 30T"></option>
-                        <option value="DJI Matrice 350 RTK"></option>
-                        <option value="Autel EVO II Enterprise"></option>
-                        <option value="FPV / OBS HDMI Capture"></option>
-                    </datalist>
+                <div class="relative"
+                     x-data="{
+                         modelOpen: false,
+                         presets: [
+                             'DJI Mavic 2 Enterprise',
+                             'DJI Mavic 2 Enterprise Dual',
+                             'DJI Mavic 2 Enterprise Advanced',
+                             'DJI Mavic 3 Enterprise',
+                             'DJI Mavic 3 Thermal',
+                             'DJI Matrice 30T',
+                             'DJI Matrice 300 / 350 RTK',
+                             'DJI Mini 4 Pro / Air 3',
+                             'Autel EVO II Enterprise',
+                             'Autel EVO Max 4T',
+                             'Parrot Anafi USA / Ai',
+                             'Skydio X10 / X2',
+                             'FIMI X8 Pro / Tele',
+                             'Custom ArduPilot / PX4',
+                             'FPV / OBS HDMI Capture',
+                             'Bodycam / HP Petugas Lapangan',
+                         ],
+                         filteredPresets() {
+                             const q = (form.drone_model || '').trim().toLowerCase();
+                             if (!q) return this.presets;
+                             return this.presets.filter((p) => p.toLowerCase().includes(q));
+                         }
+                     }"
+                     @click.outside="modelOpen = false">
+                    <label class="block font-mono text-[11px] text-slate-500 dark:text-slate-400 mb-1">Tipe / Model Drone (Pilih atau Ketik Sendiri)</label>
+                    <div class="relative">
+                        <input type="text"
+                               x-model="form.drone_model"
+                               @focus="modelOpen = true"
+                               @input="modelOpen = true"
+                               placeholder="Pilih dari daftar atau ketik merek/model sendiri..."
+                               class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 pl-3 pr-9 py-2 text-slate-900 dark:text-white placeholder-slate-400 focus:border-amber-500 focus:outline-none">
+                        <button type="button"
+                                @click.prevent="modelOpen = !modelOpen"
+                                aria-label="Buka daftar pilihan tipe drone"
+                                class="absolute inset-y-0 right-0 px-2.5 flex items-center text-slate-400 hover:text-amber-400 cursor-pointer">
+                            <svg class="w-4 h-4 transition-transform" :class="modelOpen ? 'rotate-180' : ''" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+                            </svg>
+                        </button>
+                    </div>
+                    <div x-show="modelOpen" x-cloak x-transition
+                         class="absolute left-0 right-0 mt-1 max-h-52 overflow-y-auto rounded-xl border border-slate-300 dark:border-amber-500/40 bg-white dark:bg-[#0B111C] shadow-2xl z-30 py-1 text-xs">
+                        <template x-for="item in filteredPresets()" :key="item">
+                            <button type="button"
+                                    @click.prevent="form.drone_model = item; modelOpen = false"
+                                    class="w-full text-left px-3 py-2 hover:bg-amber-500/15 text-slate-800 dark:text-slate-200 flex items-center justify-between cursor-pointer">
+                                <span x-text="item"></span>
+                                <span x-show="form.drone_model === item" class="text-amber-400 font-bold">✓</span>
+                            </button>
+                        </template>
+                        <div x-show="form.drone_model && !presets.includes(form.drone_model)"
+                             class="px-3 py-2 border-t border-slate-200 dark:border-slate-800 text-[11px] font-mono text-emerald-600 dark:text-emerald-300">
+                            Gunakan model kustom: "<span class="font-bold" x-text="form.drone_model"></span>"
+                        </div>
+                    </div>
                 </div>
 
                 <div>
@@ -1920,7 +1966,7 @@ function dronePortal(config) {
         form: {
             drone_code: '',
             name: '',
-            drone_model: 'DJI Mavic 2 Enterprise',
+            drone_model: '',
             pilot_name: '',
             sector_mission: '',
             stream_mode: 'RTMP_INGEST',
@@ -2461,7 +2507,7 @@ function dronePortal(config) {
             this.form = {
                 drone_code: this.nextCode,
                 name: '',
-                drone_model: 'DJI Mavic 2 Enterprise',
+                drone_model: '',
                 pilot_name: '',
                 sector_mission: '',
                 stream_mode: 'RTMP_INGEST',
@@ -2481,7 +2527,7 @@ function dronePortal(config) {
             this.form = {
                 drone_code: drone.drone_code,
                 name: drone.name || '',
-                drone_model: drone.drone_model || 'DJI Mavic 2 Enterprise',
+                drone_model: drone.drone_model || '',
                 pilot_name: drone.pilot_name || '',
                 sector_mission: drone.sector_mission || '',
                 stream_mode: drone.stream_mode || 'RTMP_INGEST',
