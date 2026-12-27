@@ -185,6 +185,11 @@
                             :class="activeTab === 'logs' ? 'bg-amber-600 text-white' : 'text-slate-600 dark:text-slate-300 hover:text-amber-400'">
                         Log Operasi &amp; Temuan
                     </button>
+                    <button type="button" @click.prevent="switchTab('reports')"
+                            class="px-3 py-1.5 rounded-md font-semibold transition-colors cursor-pointer"
+                            :class="activeTab === 'reports' ? 'bg-amber-600 text-white' : 'text-slate-600 dark:text-slate-300 hover:text-amber-400'">
+                        Laporan Situasi
+                    </button>
                 </div>
 
                 <div class="inline-flex items-center gap-1 text-xs font-mono">
@@ -614,6 +619,95 @@
                 </div>
             </div>
         </section>
+
+        {{-- TAB 4: LAPORAN SITUASI PEMANTAUAN UDARA (SITREP) --}}
+        <section x-show="activeTab === 'reports' && !tvWallMode" x-cloak class="space-y-4">
+            <div class="hud-card hud-bracket rounded-xl border border-slate-200 dark:border-slate-800 p-4 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                    <h2 class="text-sm font-bold text-slate-900 dark:text-white">Laporan Situasi Pemantauan Udara (SITREP)</h2>
+                    <p class="text-xs font-mono text-slate-500 dark:text-slate-400">Laporan resmi hasil analisa AI (demo, keramaian, patroli) lengkap dengan lampiran foto bukti &amp; cetak PDF / format WhatsApp.</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2 font-mono text-xs">
+                    <button x-show="isAdmin && drones.length > 0" type="button" @click.prevent="openReportModal(drones[0], false)"
+                            class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold cursor-pointer">
+                        + Buat Laporan Situasi
+                    </button>
+                    <button type="button" @click.prevent="fetchReports()"
+                            class="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-amber-500 cursor-pointer">
+                        Refresh
+                    </button>
+                </div>
+            </div>
+
+            <div x-show="reportsLoading" class="hud-card rounded-xl border border-slate-200 dark:border-slate-800 p-8 text-center font-mono text-xs text-slate-400">
+                Memuat daftar laporan situasi...
+            </div>
+            <div x-show="!reportsLoading && droneReports.length === 0" x-cloak
+                 class="hud-card hud-bracket rounded-xl border border-slate-200 dark:border-slate-800 p-10 text-center space-y-2">
+                <div class="font-mono text-sm font-bold text-amber-400">Belum Ada Laporan Situasi Tersimpan</div>
+                <p class="text-xs text-slate-400 max-w-md mx-auto">Buka mode <strong>FOKUS</strong> pada drone yang sedang live, aktifkan <strong>AI Analisa</strong>, lalu klik <strong>Buat Laporan Situasi</strong> untuk membuat dokumen SITREP otomatis.</p>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4" x-show="!reportsLoading && droneReports.length > 0" x-cloak>
+                <template x-for="rep in droneReports" :key="rep.id">
+                    <article class="hud-card hud-bracket rounded-xl border border-slate-200 dark:border-slate-800 p-4 space-y-3 flex flex-col justify-between">
+                        <div class="space-y-2">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <span class="font-mono text-[11px] font-bold text-amber-600 dark:text-amber-300" x-text="rep.report_number"></span>
+                                <span class="px-2 py-0.5 rounded-full font-mono text-[10px] font-bold border"
+                                      :class="rep.situation_status === 'DARURAT'
+                                          ? 'bg-rose-500/15 border-rose-500/40 text-rose-400'
+                                          : (rep.situation_status === 'SIAGA_PADAT'
+                                              ? 'bg-orange-500/15 border-orange-500/40 text-orange-300'
+                                              : (rep.situation_status === 'RAMAI_TERKENDALI'
+                                                  ? 'bg-amber-500/15 border-amber-500/40 text-amber-300'
+                                                  : 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'))"
+                                      x-text="rep.situation_status.replace('_', ' ')"></span>
+                            </div>
+                            <h3 class="text-sm font-bold text-slate-900 dark:text-white" x-text="rep.title"></h3>
+                            <div class="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                                <span x-text="rep.drone_code + ' · ' + (rep.sector_mission || '-')"></span>
+                                <span x-text="' · ' + formatDateTime(rep.observed_at)"></span>
+                            </div>
+
+                            <div class="grid grid-cols-3 gap-2 font-mono text-[11px] pt-1">
+                                <div class="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-black/30 p-2">
+                                    <div class="text-[10px] text-slate-400">Puncak Orang</div>
+                                    <div class="font-bold text-emerald-500 dark:text-emerald-300" x-text="rep.people_peak + ' org'"></div>
+                                </div>
+                                <div class="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-black/30 p-2">
+                                    <div class="text-[10px] text-slate-400">Kendaraan</div>
+                                    <div class="font-bold text-cyan-600 dark:text-cyan-300" x-text="rep.vehicles_peak + ' unit'"></div>
+                                </div>
+                                <div class="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-black/30 p-2">
+                                    <div class="text-[10px] text-slate-400">Bukti Foto</div>
+                                    <div class="font-bold text-amber-600 dark:text-amber-300" x-text="rep.evidence_count + ' foto'"></div>
+                                </div>
+                            </div>
+
+                            <p class="text-xs text-slate-700 dark:text-slate-300 line-clamp-3 whitespace-pre-line" x-text="rep.summary_narrative"></p>
+                        </div>
+
+                        <div class="pt-2.5 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 font-mono text-[11px]">
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <a :href="rep.print_url" target="_blank" rel="noopener"
+                                   class="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold">
+                                    Cetak / PDF
+                                </a>
+                                <button type="button" @click.prevent="copySavedReportWa(rep)"
+                                        class="px-2.5 py-1 rounded-lg border border-emerald-500/50 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-700 dark:text-emerald-300 font-bold cursor-pointer">
+                                    Salin WA
+                                </button>
+                            </div>
+                            <button x-show="isAdmin" type="button" @click.prevent="deleteReport(rep)"
+                                    class="px-2 py-1 rounded-lg border border-rose-500/40 text-rose-500 hover:bg-rose-500/15 cursor-pointer">
+                                Hapus
+                            </button>
+                        </div>
+                    </article>
+                </template>
+            </div>
+        </section>
     </main>
 
     {{-- MODAL FOKUS LAYAR BESAR + REKAM KLIP 15D --}}
@@ -649,6 +743,11 @@
                             :disabled="recordingClip"
                             class="px-3 py-1.5 rounded-lg border border-rose-500/60 bg-rose-500/15 hover:bg-rose-500/30 text-rose-200 font-mono text-xs font-bold cursor-pointer disabled:opacity-60"
                             x-text="recordingClip ? ('● MEREKAM ' + clipCountdown + 's') : '● Rekam Klip 15d'"></button>
+                    <button x-show="isAdmin && focusDrone" type="button"
+                            @click.prevent="openReportModal(focusDrone, true)"
+                            class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-mono text-xs font-bold cursor-pointer">
+                        Buat Laporan Situasi
+                    </button>
                     <button x-show="isAdmin && focusDrone" type="button"
                             @click.prevent="openIncidentModal(focusDrone)"
                             class="px-3 py-1.5 rounded-lg border border-cyan-500/50 bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-200 font-mono text-xs font-bold cursor-pointer">
@@ -733,9 +832,13 @@
                     </template>
                     <span x-show="focusAiStats.inferenceMs > 0" class="text-[10px] text-slate-400" x-text="focusAiStats.inferenceMs + 'ms'"></span>
                     <button x-show="isAdmin && focusAiStats.summaryText" type="button"
-                            @click.prevent="openAiIncidentFromFocus()"
-                            class="px-2 py-0.5 rounded bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/60 text-amber-200 text-[10px] font-bold cursor-pointer">
-                        Catat Hasil AI
+                            @click.prevent="stageFocusEvidence()"
+                            class="px-2 py-0.5 rounded bg-cyan-500/20 hover:bg-cyan-500/35 border border-cyan-400/60 text-cyan-200 text-[10px] font-bold cursor-pointer"
+                            x-text="'+ Lampirkan Foto (' + stagedSnapshots.length + '/4)'"></button>
+                    <button x-show="isAdmin && focusAiStats.summaryText" type="button"
+                            @click.prevent="openReportModal(focusDrone, true)"
+                            class="px-2 py-0.5 rounded bg-emerald-500/25 hover:bg-emerald-500/40 border border-emerald-400/60 text-emerald-200 text-[10px] font-bold cursor-pointer">
+                        Buat Laporan AI
                     </button>
                 </div>
             </div>
@@ -1129,12 +1232,141 @@
             </div>
         </div>
     </div>
+
+    {{-- MODAL GENERATOR LAPORAN SITUASI UDARA (SITREP + BUKTI FOTO AI) --}}
+    <div x-show="reportModalOpen" x-cloak
+         class="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+        <form @submit.prevent="submitReport()"
+              class="w-full max-w-2xl hud-card hud-bracket rounded-2xl border border-emerald-500/45 p-5 space-y-4 max-h-[92vh] overflow-y-auto"
+              @click.outside="reportModalOpen = false">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                <div>
+                    <h3 class="text-base font-bold text-slate-900 dark:text-white">Buat Laporan Situasi Pemantauan Udara (SITREP)</h3>
+                    <p class="text-xs font-mono text-emerald-400">Otomatis terisi data analisa AI — siap simpan ke arsip, Cetak/PDF A4, atau salin ke WhatsApp.</p>
+                </div>
+                <button type="button" @click.prevent="reportModalOpen = false" class="text-slate-400 hover:text-white font-mono text-xs cursor-pointer">✕</button>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                <div class="sm:col-span-2">
+                    <label class="block font-mono text-[10px] uppercase text-slate-400 mb-1">Judul Laporan *</label>
+                    <input type="text" x-model="reportForm.title" required
+                           class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-slate-900 dark:text-white">
+                </div>
+
+                <div>
+                    <label class="block font-mono text-[10px] uppercase text-slate-400 mb-1">Unit Drone</label>
+                    <select x-model="reportForm.drone_id" required
+                            class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-slate-900 dark:text-white font-mono">
+                        <template x-for="d in drones" :key="d.id">
+                            <option :value="d.id" x-text="d.drone_code + ' · ' + d.name"></option>
+                        </template>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block font-mono text-[10px] uppercase text-slate-400 mb-1">Klasifikasi Situasi *</label>
+                    <select x-model="reportForm.situation_status"
+                            class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-slate-900 dark:text-white font-mono">
+                        <option value="KONDUSIF">KONDUSIF (Normal / Sepi)</option>
+                        <option value="RAMAI_TERKENDALI">RAMAI TERKENDALI</option>
+                        <option value="SIAGA_PADAT">SIAGA KEPADATAN TINGGI</option>
+                        <option value="DARURAT">DARURAT / PRIORITAS</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block font-mono text-[10px] uppercase text-slate-400 mb-1">Sektor / Lokasi Misi</label>
+                    <input type="text" x-model="reportForm.sector_mission"
+                           class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-slate-900 dark:text-white">
+                </div>
+
+                <div>
+                    <label class="block font-mono text-[10px] uppercase text-slate-400 mb-1">Pilot Lapangan</label>
+                    <input type="text" x-model="reportForm.pilot_name"
+                           class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-slate-900 dark:text-white">
+                </div>
+            </div>
+
+            {{-- AI Numbers Summary Bar --}}
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 font-mono text-xs">
+                <div class="rounded-lg border border-emerald-500/35 bg-emerald-500/10 p-2.5">
+                    <div class="text-[10px] text-emerald-300">PUNCAK ORANG</div>
+                    <input type="number" min="0" x-model.number="reportForm.people_peak"
+                           class="w-full mt-0.5 bg-transparent font-bold text-base text-white focus:outline-none">
+                </div>
+                <div class="rounded-lg border border-cyan-500/35 bg-cyan-500/10 p-2.5">
+                    <div class="text-[10px] text-cyan-300">KENDARAAN</div>
+                    <input type="number" min="0" x-model.number="reportForm.vehicles_peak"
+                           class="w-full mt-0.5 bg-transparent font-bold text-base text-white focus:outline-none">
+                </div>
+                <div class="rounded-lg border border-rose-500/35 bg-rose-500/10 p-2.5">
+                    <div class="text-[10px] text-rose-300">ALERT RAMAI</div>
+                    <input type="number" min="0" x-model.number="reportForm.crowd_alerts_count"
+                           class="w-full mt-0.5 bg-transparent font-bold text-base text-white focus:outline-none">
+                </div>
+                <div class="rounded-lg border border-amber-500/35 bg-amber-500/10 p-2.5">
+                    <div class="text-[10px] text-amber-300">HOTSPOT IR</div>
+                    <input type="number" min="0" x-model.number="reportForm.hotspots_peak"
+                           class="w-full mt-0.5 bg-transparent font-bold text-base text-white focus:outline-none">
+                </div>
+            </div>
+
+            <div class="space-y-3 text-xs">
+                <div>
+                    <label class="block font-mono text-[10px] uppercase text-slate-400 mb-1">Uraian Situasi &amp; Analisa Sekitar *</label>
+                    <textarea x-model="reportForm.summary_narrative" rows="4" required
+                              class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-slate-900 dark:text-white leading-relaxed"></textarea>
+                </div>
+
+                <div>
+                    <label class="block font-mono text-[10px] uppercase text-slate-400 mb-1">Rekomendasi / Tindak Lanjut (Opsional)</label>
+                    <textarea x-model="reportForm.recommendations" rows="2" placeholder="Misal: Siagakan personel di sisi utara, alihkan arus lalu lintas, lanjutkan pantauan udara..."
+                              class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-slate-900 dark:text-white"></textarea>
+                </div>
+
+                {{-- Evidence Snapshots --}}
+                <div class="space-y-2">
+                    <div class="flex items-center justify-between font-mono text-[10px] text-slate-400">
+                        <span>LAMPIRAN FOTO BUKTI AI (<span x-text="reportForm.snapshots.length"></span>/4)</span>
+                        <button x-show="focusDrone" type="button" @click.prevent="captureEvidenceIntoReport()"
+                                class="px-2 py-0.5 rounded bg-amber-500/20 border border-amber-400/50 text-amber-300 font-bold cursor-pointer">
+                            + Tangkap Foto Sekarang
+                        </button>
+                    </div>
+                    <div x-show="reportForm.snapshots.length > 0" class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                        <template x-for="(img, idx) in reportForm.snapshots" :key="idx">
+                            <div class="relative rounded-lg overflow-hidden border border-slate-700 bg-black aspect-video">
+                                <img :src="img" class="w-full h-full object-cover" alt="Bukti">
+                                <button type="button" @click.prevent="reportForm.snapshots.splice(idx, 1)"
+                                        class="absolute top-1 right-1 px-1.5 py-0.5 rounded bg-rose-600/90 text-white font-mono text-[10px] cursor-pointer">✕</button>
+                            </div>
+                        </template>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-800">
+                <button type="button" @click.prevent="copyDraftReportWa()"
+                        class="px-3.5 py-2 rounded-lg border border-emerald-500/50 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 font-mono text-xs font-bold cursor-pointer">
+                    Salin Format WA
+                </button>
+                <div class="flex items-center gap-2">
+                    <button type="button" @click.prevent="reportModalOpen = false"
+                            class="px-4 py-2 rounded-lg border border-slate-700 text-slate-300 font-mono text-xs cursor-pointer">Batal</button>
+                    <button type="submit" :disabled="savingReport"
+                            class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-mono text-xs font-bold cursor-pointer disabled:opacity-60"
+                            x-text="savingReport ? 'Menyimpan...' : 'Simpan & Buka PDF'"></button>
+                </div>
+            </div>
+        </form>
+    </div>
 </div>
 
 <script>
-function captureDroneSnapshot(videoEl, drone, aiCanvasEl = null, aiSummary = '') {
+function buildDroneSnapshotCanvas(videoEl, drone, aiCanvasEl = null, aiSummary = '') {
     if (!videoEl || videoEl.readyState < 2) {
-        return false;
+        return null;
     }
     const vw = videoEl.videoWidth || 1280;
     const vh = videoEl.videoHeight || 720;
@@ -1200,11 +1432,23 @@ function captureDroneSnapshot(videoEl, drone, aiCanvasEl = null, aiSummary = '')
         ctx.fillText(aiText, bx + 9, by + Math.round(badgeH * 0.68));
     }
 
+    return canvas;
+}
+
+function captureDroneSnapshot(videoEl, drone, aiCanvasEl = null, aiSummary = '') {
+    const canvas = buildDroneSnapshotCanvas(videoEl, drone, aiCanvasEl, aiSummary);
+    if (!canvas) return false;
     const a = document.createElement('a');
     a.href = canvas.toDataURL('image/png');
     a.download = `SNAPSHOT_${aiSummary ? 'AI_' : ''}${drone.drone_code || 'DRONE'}_${Date.now()}.png`;
     a.click();
     return true;
+}
+
+function captureDroneSnapshotJpeg(videoEl, drone, aiCanvasEl = null, aiSummary = '') {
+    const canvas = buildDroneSnapshotCanvas(videoEl, drone, aiCanvasEl, aiSummary);
+    if (!canvas) return null;
+    return canvas.toDataURL('image/jpeg', 0.82);
 }
 
 function escapeDroneHtml(str) {
@@ -1625,7 +1869,31 @@ function dronePortal(config) {
         focusAiEnabled: false,
         focusAiRunner: null,
         focusAiConfig: { mode: 'object', filter: 'all', crowdThreshold: 15, soundEnabled: true },
-        focusAiStats: { loading: false, ready: false, people: 0, vehicles: 0, others: 0, hotspots: 0, hotspotAreaPct: 0, crowdAlert: false, inferenceMs: 0, summaryText: '' },
+        focusAiStats: { loading: false, ready: false, people: 0, peoplePeak: 0, peopleAvg: 0, vehicles: 0, vehiclesPeak: 0, others: 0, hotspots: 0, hotspotsPeak: 0, hotspotAreaPct: 0, crowdAlert: false, crowdAlertsCount: 0, durationSeconds: 0, inferenceMs: 0, summaryText: '' },
+        stagedSnapshots: [],
+        droneReports: [],
+        reportsLoading: false,
+        reportModalOpen: false,
+        savingReport: false,
+        reportForm: {
+            drone_id: '',
+            title: '',
+            situation_status: 'KONDUSIF',
+            sector_mission: '',
+            pilot_name: '',
+            people_current: 0,
+            people_peak: 0,
+            people_avg: 0,
+            vehicles_current: 0,
+            vehicles_peak: 0,
+            hotspots_peak: 0,
+            crowd_alerts_count: 0,
+            ai_mode: 'object',
+            monitoring_duration_seconds: 0,
+            summary_narrative: '',
+            recommendations: '',
+            snapshots: [],
+        },
         tvWallMode: false,
         tvWallLiveOnly: true,
         syncingLive: false,
@@ -1817,6 +2085,201 @@ function dronePortal(config) {
                 this.$nextTick(() => this.initMap());
             } else if (tab === 'logs') {
                 this.fetchLogs();
+            } else if (tab === 'reports') {
+                this.fetchReports();
+            }
+        },
+
+        async fetchReports() {
+            this.reportsLoading = true;
+            try {
+                const res = await fetch(`${this.baseUrl}/api/drone-reports`, {
+                    headers: { 'Accept': 'application/json' },
+                });
+                const json = await res.json();
+                this.droneReports = json.data || [];
+            } catch (_) {
+                this.showToast('Gagal memuat daftar laporan situasi.', 'error');
+            } finally {
+                this.reportsLoading = false;
+            }
+        },
+
+        stageFocusEvidence() {
+            if (!this.focusDrone || !this.$refs.focusVideoEl) return;
+            if (this.stagedSnapshots.length >= 4) {
+                this.showToast('Maksimal 4 foto bukti per laporan.', 'error');
+                return;
+            }
+            const dataUrl = captureDroneSnapshotJpeg(
+                this.$refs.focusVideoEl,
+                this.focusDrone,
+                this.focusAiEnabled ? this.$refs.focusAiCanvasEl : null,
+                this.focusAiEnabled ? this.focusAiStats.summaryText : ''
+            );
+            if (dataUrl) {
+                this.stagedSnapshots.push(dataUrl);
+                this.showToast(`Foto bukti #${this.stagedSnapshots.length} dilampirkan ke sesi laporan.`);
+            } else {
+                this.showToast('Video belum siap untuk ditangkap.', 'error');
+            }
+        },
+
+        captureEvidenceIntoReport() {
+            if (!this.focusDrone || !this.$refs.focusVideoEl) return;
+            if (this.reportForm.snapshots.length >= 4) {
+                this.showToast('Maksimal 4 foto bukti per laporan.', 'error');
+                return;
+            }
+            const dataUrl = captureDroneSnapshotJpeg(
+                this.$refs.focusVideoEl,
+                this.focusDrone,
+                this.focusAiEnabled ? this.$refs.focusAiCanvasEl : null,
+                this.focusAiEnabled ? this.focusAiStats.summaryText : ''
+            );
+            if (dataUrl) {
+                this.reportForm.snapshots.push(dataUrl);
+                this.showToast('Foto bukti terbaru ditambahkan ke laporan.');
+            }
+        },
+
+        openReportModal(drone, fromFocus = false) {
+            const target = drone || this.drones[0];
+            if (!target) return;
+
+            const stats = fromFocus ? this.focusAiStats : { people: 0, peoplePeak: 0, peopleAvg: 0, vehicles: 0, vehiclesPeak: 0, hotspotsPeak: 0, crowdAlertsCount: 0, durationSeconds: 0 };
+            const peakPeople = Math.max(Number(stats.peoplePeak || 0), Number(stats.people || 0));
+            const peakVehicles = Math.max(Number(stats.vehiclesPeak || 0), Number(stats.vehicles || 0));
+            const avgPeople = Number(stats.peopleAvg || stats.people || 0);
+            const alerts = Number(stats.crowdAlertsCount || 0);
+            const hotspots = Number(stats.hotspotsPeak || 0);
+            const durationSec = Number(stats.durationSeconds || 0);
+
+            let suggestedStatus = 'KONDUSIF';
+            if (peakPeople >= 30 || alerts >= 2) suggestedStatus = 'SIAGA_PADAT';
+            else if (peakPeople >= 10 || alerts >= 1) suggestedStatus = 'RAMAI_TERKENDALI';
+
+            const nowWib = new Date().toLocaleString('id-ID', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }) + ' WIB';
+            const sectorLabel = target.sector_mission || 'area penugasan';
+            const statusDesc = suggestedStatus === 'SIAGA_PADAT'
+                ? 'kepadatan tinggi dan memerlukan pengawasan intensif'
+                : (suggestedStatus === 'RAMAI_TERKENDALI' ? 'ramai namun masih dalam kondisi terkendali' : 'kondusif dan aman terkendali');
+
+            const draftNarrative = `Berdasarkan hasil pemantauan udara menggunakan ${target.drone_code} (${target.drone_model || 'Drone'}) di sektor ${sectorLabel} pada ${nowWib}, terpantau aktivitas sekitar dengan puncak sebanyak ${peakPeople} orang (rata-rata ${avgPeople} orang) dan ${peakVehicles} kendaraan.${alerts > 0 ? ` Peringatan kepadatan keramaian terpicu sebanyak ${alerts} kali.` : ''}${hotspots > 0 ? ` Deteksi thermal mencatat hingga ${hotspots} titik panas menonjol.` : ''} Secara visual, situasi lapangan terpantau ${statusDesc}.`;
+
+            const snapshots = fromFocus ? [...this.stagedSnapshots] : [];
+            if (fromFocus && snapshots.length === 0 && this.$refs.focusVideoEl && this.$refs.focusVideoEl.readyState >= 2) {
+                const autoSnap = captureDroneSnapshotJpeg(
+                    this.$refs.focusVideoEl,
+                    target,
+                    this.focusAiEnabled ? this.$refs.focusAiCanvasEl : null,
+                    this.focusAiEnabled ? this.focusAiStats.summaryText : ''
+                );
+                if (autoSnap) snapshots.push(autoSnap);
+            }
+
+            this.reportForm = {
+                drone_id: target.id,
+                title: `Pemantauan Udara — ${target.sector_mission || target.name}`,
+                situation_status: suggestedStatus,
+                sector_mission: target.sector_mission || '',
+                pilot_name: target.pilot_name || '',
+                people_current: Number(stats.people || 0),
+                people_peak: peakPeople,
+                people_avg: avgPeople,
+                vehicles_current: Number(stats.vehicles || 0),
+                vehicles_peak: peakVehicles,
+                hotspots_peak: hotspots,
+                crowd_alerts_count: alerts,
+                ai_mode: this.focusAiConfig.mode || 'object',
+                monitoring_duration_seconds: durationSec,
+                summary_narrative: draftNarrative,
+                recommendations: suggestedStatus === 'SIAGA_PADAT'
+                    ? 'Lanjutkan pemantauan udara intensif dan koordinasikan pengamanan/pengaturan arus di sekitar titik kerumunan.'
+                    : 'Pemantauan udara tetap dilanjutkan secara berkala hingga kegiatan selesai.',
+                snapshots,
+            };
+            this.reportModalOpen = true;
+        },
+
+        buildWaSummary(data, droneCode = '') {
+            const code = droneCode || (this.drones.find((d) => Number(d.id) === Number(data.drone_id))?.drone_code || 'DRN');
+            const lines = [
+                '*LAPORAN SITUASI PEMANTAUAN UDARA (SITREP)*',
+                data.report_number ? `No: \`${data.report_number}\`` : `Waktu: ${new Date().toLocaleString('id-ID', { hour12: false })} WIB`,
+                `Status: *${String(data.situation_status || 'KONDUSIF').replace(/_/g, ' ')}*`,
+                '',
+                `• Judul: ${data.title}`,
+                `• Unit Drone: ${code}`,
+                `• Pilot: ${data.pilot_name || '-'}`,
+                `• Sektor: ${data.sector_mission || '-'}`,
+                `• Analisa AI: Puncak *${data.people_peak || 0} orang* · *${data.vehicles_peak || 0} kendaraan*${data.crowd_alerts_count > 0 ? ` · Alert ramai ${data.crowd_alerts_count}x` : ''}`,
+                '',
+                '*Uraian Situasi:*',
+                data.summary_narrative || '-',
+            ];
+            if (data.recommendations) {
+                lines.push('', '*Rekomendasi:*', data.recommendations);
+            }
+            return lines.join('\n');
+        },
+
+        copyDraftReportWa() {
+            this.copyText(this.buildWaSummary(this.reportForm), 'Format laporan WhatsApp disalin!');
+        },
+
+        copySavedReportWa(rep) {
+            this.copyText(this.buildWaSummary(rep, rep.drone_code), `Laporan ${rep.report_number} disalin untuk WhatsApp!`);
+        },
+
+        async submitReport() {
+            if (!this.reportForm.drone_id || !this.reportForm.title.trim() || !this.reportForm.summary_narrative.trim()) return;
+            this.savingReport = true;
+            try {
+                const res = await fetch(`${this.baseUrl}/api/drones/${this.reportForm.drone_id}/reports`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': this.csrfToken(),
+                    },
+                    body: JSON.stringify(this.reportForm),
+                });
+                const json = await res.json();
+                if (res.ok && json.report) {
+                    this.reportModalOpen = false;
+                    this.stagedSnapshots = [];
+                    this.showToast(json.message || 'Laporan situasi tersimpan.');
+                    if (this.activeTab === 'reports') {
+                        this.fetchReports();
+                    }
+                    if (json.report.print_url) {
+                        window.open(json.report.print_url, '_blank', 'noopener');
+                    }
+                } else {
+                    const firstErr = json.errors ? Object.values(json.errors).flat()[0] : (json.message || 'Gagal menyimpan laporan.');
+                    this.showToast(firstErr, 'error');
+                }
+            } catch (_) {
+                this.showToast('Gangguan koneksi saat menyimpan laporan.', 'error');
+            } finally {
+                this.savingReport = false;
+            }
+        },
+
+        async deleteReport(rep) {
+            if (!confirm(`Hapus laporan situasi ${rep.report_number}?`)) return;
+            try {
+                const res = await fetch(`${this.baseUrl}/api/drone-reports/${rep.id}`, {
+                    method: 'DELETE',
+                    headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': this.csrfToken() },
+                });
+                if (res.ok) {
+                    this.showToast(`Laporan ${rep.report_number} dihapus.`);
+                    await this.fetchReports();
+                }
+            } catch (_) {
+                this.showToast('Gagal menghapus laporan.', 'error');
             }
         },
 
@@ -2331,6 +2794,7 @@ function dronePortal(config) {
 
         closeFocus() {
             this.cleanupFocusPlayers();
+            this.stagedSnapshots = [];
             this.focusDrone = null;
         },
 

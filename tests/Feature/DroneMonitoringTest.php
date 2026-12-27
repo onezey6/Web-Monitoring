@@ -5,10 +5,12 @@ namespace Tests\Feature;
 use App\Models\Camera;
 use App\Models\Drone;
 use App\Models\DroneLog;
+use App\Models\DroneReport;
 use App\Models\DroneShareLink;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class DroneMonitoringTest extends TestCase
@@ -487,5 +489,86 @@ class DroneMonitoringTest extends TestCase
         $csv = $this->actingAs($admin)->get('/api/audit-logs/export');
         $csv->assertOk();
         $this->assertStringContainsString('audit-admin@example.com', $csv->streamedContent());
+    }
+
+    public function test_admin_can_generate_situation_report_with_ai_stats_and_private_evidence_snapshot(): void
+    {
+        Storage::fake('local');
+
+        $admin = User::factory()->create(['role' => 'admin']);
+        $viewer = User::factory()->create(['role' => 'viewer']);
+        $drone = Drone::factory()->create([
+            'drone_code' => 'DRN-001',
+            'name' => 'Drone 01 Alpha',
+            'pilot_name' => 'Tim Udara 01',
+            'sector_mission' => 'Patroli Demo Depan Gedung DPR',
+            'latitude' => -6.2096,
+            'longitude' => 106.8001,
+        ]);
+
+        // Valid tiny PNG padded above 100 bytes for snapshot validation
+        $pngBinary = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=').str_repeat('0', 80);
+        $dataUri = 'data:image/png;base64,'.base64_encode($pngBinary);
+
+        // Viewer cannot create situation report
+        $this->actingAs($viewer)->postJson("/api/drones/{$drone->id}/reports", [
+            'title' => 'Blocked Viewer Report',
+            'situation_status' => 'KONDUSIF',
+            'summary_narrative' => 'Tidak diizinkan.',
+        ])->assertForbidden();
+
+        // Admin creates AI situation report with snapshot evidence
+        $created = $this->actingAs($admin)->postJson("/api/drones/{$drone->id}/reports", [
+            'title' => 'Pemantauan Udara — Demo Gedung DPR',
+            'situation_status' => 'SIAGA_PADAT',
+            'people_current' => 38,
+            'people_peak' => 54,
+            'people_avg' => 41.5,
+            'vehicles_current' => 12,
+            'vehicles_peak' => 18,
+            'crowd_alerts_count' => 3,
+            'ai_mode' => 'object',
+            'monitoring_duration_seconds' => 420,
+            'summary_narrative' => 'Terpantau konsentrasi massa di pintu utama dengan pergerakan tertib namun padat.',
+            'recommendations' => 'Siagakan personel pengaturan lalu lintas di sisi timur.',
+            'snapshots' => [$dataUri],
+        ]);
+
+        $created->assertCreated()
+            ->assertJsonPath('report.situation_status', 'SIAGA_PADAT')
+            ->assertJsonPath('report.people_peak', 54)
+            ->assertJsonPath('report.evidence_count', 1);
+
+        $reportId = (int) $created->json('report.id');
+        $report = DroneReport::query()->findOrFail($reportId);
+
+        // Cross-referenced into drone_logs automatically
+        $this->assertDatabaseHas('drone_logs', [
+            'drone_id' => $drone->id,
+            'log_type' => 'incident',
+            'severity' => 'warning',
+        ]);
+
+        // Unauthenticated users cannot access print view or evidence photos
+        auth()->logout();
+        $this->get("/drone/reports/{$report->id}/print")->assertRedirect('/login');
+        $this->get("/drone/reports/{$report->id}/evidence/0")->assertRedirect('/login');
+
+        // Authenticated Viewer & Admin can open A4 print view and private evidence image
+        $this->actingAs($viewer)->get("/drone/reports/{$report->id}/print")
+            ->assertOk()
+            ->assertSee($report->report_number)
+            ->assertSee('Pemantauan Udara — Demo Gedung DPR')
+            ->assertSee('54');
+
+        $this->actingAs($viewer)->get("/drone/reports/{$report->id}/evidence/0")->assertOk();
+        $this->actingAs($viewer)->getJson('/api/drone-reports')->assertOk()->assertJsonCount(1, 'data');
+
+        // Admin deletes report and removes evidence files
+        $storedPath = $report->snapshot_paths[0];
+        $this->assertTrue(Storage::disk('local')->exists($storedPath));
+        $this->actingAs($admin)->deleteJson("/api/drone-reports/{$report->id}")->assertOk();
+        $this->assertDatabaseMissing('drone_reports', ['id' => $report->id]);
+        $this->assertFalse(Storage::disk('local')->exists($storedPath));
     }
 }
