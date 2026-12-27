@@ -187,14 +187,17 @@
 
                 // Enable DJI Simulator Fast-Stream Mode (cmd_set 0x06, cmd_id 0x24, payload 0x01)
                 await this.sendRaw(this.buildDumlPacket(0x0a, 0x06, 0x40, 0x06, 0x24, [0x01]));
-                // Also send secondary init used by Mavic 2 RC1A/RC1B
                 await this.sendRaw(this.buildDumlPacket(0x0a, 0x06, 0x40, 0x06, 0x01, []));
+                await this.sendRaw(this.buildDumlPacket(0x0a, 0x06, 0x40, 0x06, 0xf5, []));
 
-                // Poll at ~35 Hz
+                // Poll at ~35 Hz (alternates 0x01 for RC1A/RC-N1 and 0xF5 for Smart Controller RM500)
+                let pollTick = 0;
                 this.pollTimer = setInterval(() => {
                     if (!this.connected || this.closing) return;
-                    this.sendRaw(this.buildDumlPacket(0x0a, 0x06, 0x40, 0x06, 0x01, [])).catch(() => {});
-                }, 28);
+                    pollTick += 1;
+                    const cmdId = (pollTick % 2 === 0) ? 0xf5 : 0x01;
+                    this.sendRaw(this.buildDumlPacket(0x0a, 0x06, 0x40, 0x06, cmdId, [])).catch(() => {});
+                }, 26);
 
                 this.readLoop();
                 return true;
