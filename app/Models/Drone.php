@@ -307,4 +307,9 @@ class Drone extends Model
     {
         return $this->hasMany(DroneShareLink::class);
     }
+
+    public function reports(): HasMany
+    {
+        return $this->hasMany(DroneReport::class);
+    }
 }

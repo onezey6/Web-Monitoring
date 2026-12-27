@@ -285,6 +285,14 @@
             this.timer = null;
             this.offscreen = document.createElement('canvas');
             this.lastAlertAt = 0;
+            this.sessionStartedAt = null;
+            this.samples = 0;
+            this.peopleSum = 0;
+            this.peoplePeak = 0;
+            this.vehiclesPeak = 0;
+            this.hotspotsPeak = 0;
+            this.crowdAlertsCount = 0;
+            this.wasCrowdAlert = false;
             this.config = {
                 mode: 'object',      // 'object' | 'thermal'
                 filter: 'all',       // 'all' | 'person' | 'vehicle'
@@ -298,14 +306,31 @@
                 loading: false,
                 mode: 'object',
                 people: 0,
+                peoplePeak: 0,
+                peopleAvg: 0,
                 vehicles: 0,
+                vehiclesPeak: 0,
                 others: 0,
                 hotspots: 0,
+                hotspotsPeak: 0,
                 hotspotAreaPct: 0,
                 crowdAlert: false,
+                crowdAlertsCount: 0,
+                durationSeconds: 0,
                 inferenceMs: 0,
                 summaryText: '',
             };
+        }
+
+        resetSession() {
+            this.sessionStartedAt = Date.now();
+            this.samples = 0;
+            this.peopleSum = 0;
+            this.peoplePeak = 0;
+            this.vehiclesPeak = 0;
+            this.hotspotsPeak = 0;
+            this.crowdAlertsCount = 0;
+            this.wasCrowdAlert = false;
         }
 
         setConfig(partial) {
@@ -315,6 +340,9 @@
         async start() {
             if (this.running) return;
             this.running = true;
+            if (!this.sessionStartedAt) {
+                this.resetSession();
+            }
 
             if (this.config.mode === 'object') {
                 this.emit({ loading: true, ready: false });
@@ -404,14 +432,24 @@
                     });
 
                     const ms = Math.round(performance.now() - t0);
+                    if (result.boxes.length > this.hotspotsPeak) {
+                        this.hotspotsPeak = result.boxes.length;
+                    }
+                    const durationSeconds = this.sessionStartedAt ? Math.max(1, Math.floor((Date.now() - this.sessionStartedAt) / 1000)) : 0;
                     const summaryText = `THERMAL: ${result.boxes.length} HOTSPOT · AREA ${result.areaPct}%`;
                     this.emit({
                         people: 0,
+                        peoplePeak: this.peoplePeak,
+                        peopleAvg: this.samples > 0 ? Number((this.peopleSum / this.samples).toFixed(1)) : 0,
                         vehicles: 0,
+                        vehiclesPeak: this.vehiclesPeak,
                         others: 0,
                         hotspots: result.boxes.length,
+                        hotspotsPeak: this.hotspotsPeak,
                         hotspotAreaPct: result.areaPct,
                         crowdAlert: false,
+                        crowdAlertsCount: this.crowdAlertsCount,
+                        durationSeconds,
                         inferenceMs: ms,
                         summaryText,
                     });
@@ -452,21 +490,39 @@
                         drawCornerBox(ctx, x, y, w, h, color, `${labelName} ${pct}%`);
                     });
 
+                    this.samples += 1;
+                    this.peopleSum += people;
+                    if (people > this.peoplePeak) this.peoplePeak = people;
+                    if (vehicles > this.vehiclesPeak) this.vehiclesPeak = vehicles;
+
                     const crowdAlert = people >= Number(this.config.crowdThreshold || 15);
+                    if (crowdAlert && !this.wasCrowdAlert) {
+                        this.crowdAlertsCount += 1;
+                    }
+                    this.wasCrowdAlert = crowdAlert;
+
                     if (crowdAlert && this.config.soundEnabled && Date.now() - this.lastAlertAt > 10000) {
                         this.lastAlertAt = Date.now();
                         playTacticalAlertBeep();
                     }
 
                     const ms = Math.round(performance.now() - t0);
+                    const durationSeconds = this.sessionStartedAt ? Math.max(1, Math.floor((Date.now() - this.sessionStartedAt) / 1000)) : 0;
+                    const peopleAvg = Number((this.peopleSum / Math.max(1, this.samples)).toFixed(1));
                     const summaryText = `AI: ${people} ORANG · ${vehicles} KENDARAAN${others > 0 ? ' · ' + others + ' OBJEK' : ''}`;
                     this.emit({
                         people,
+                        peoplePeak: this.peoplePeak,
+                        peopleAvg,
                         vehicles,
+                        vehiclesPeak: this.vehiclesPeak,
                         others,
                         hotspots: 0,
+                        hotspotsPeak: this.hotspotsPeak,
                         hotspotAreaPct: 0,
                         crowdAlert,
+                        crowdAlertsCount: this.crowdAlertsCount,
+                        durationSeconds,
                         inferenceMs: ms,
                         summaryText,
                     });

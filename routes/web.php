@@ -5,6 +5,7 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CameraController;
 use App\Http\Controllers\DroneController;
 use App\Http\Controllers\DroneGpsController;
+use App\Http\Controllers\DroneReportController;
 use App\Http\Controllers\DroneShareController;
 use App\Http\Controllers\DroneStreamProxyController;
 use App\Http\Controllers\MediaMtxAuthController;
@@ -31,6 +32,8 @@ Route::middleware('auth')->group(function (): void {
     Route::get('/', [CameraController::class, 'dashboard'])->name('dashboard');
     Route::get('/cctv', [CameraController::class, 'dashboard'])->name('cctv');
     Route::get('/drone', [DroneController::class, 'portal'])->name('drone.index');
+    Route::get('/drone/reports/{report}/print', [DroneReportController::class, 'print'])->name('drone.reports.print');
+    Route::get('/drone/reports/{report}/evidence/{index}', [DroneReportController::class, 'evidence'])->name('drone.reports.evidence');
 
     Route::prefix('api')->group(function (): void {
         // Read & operational monitoring endpoints (accessible to both Admin and Viewer)
@@ -49,6 +52,7 @@ Route::middleware('auth')->group(function (): void {
         Route::post('/drones/{drone}/probe', [DroneController::class, 'probe'])->name('api.drones.probe');
         Route::get('/drone-logs', [DroneController::class, 'logs'])->name('api.drone_logs.index');
         Route::get('/drone-logs/export', [DroneController::class, 'exportLogs'])->name('api.drone_logs.export');
+        Route::get('/drone-reports', [DroneReportController::class, 'index'])->name('api.drone_reports.index');
 
         // Admin-only mutation & user management endpoints
         Route::middleware(EnsureAdminRole::class)->group(function (): void {
@@ -66,6 +70,8 @@ Route::middleware('auth')->group(function (): void {
             Route::post('/drones/{drone}/regenerate-key', [DroneController::class, 'regenerateKey'])->name('api.drones.regenerate_key');
             Route::delete('/drones/{drone}', [DroneController::class, 'destroy'])->name('api.drones.destroy');
             Route::post('/drones/{drone}/logs', [DroneController::class, 'storeLog'])->name('api.drones.logs.store');
+            Route::post('/drones/{drone}/reports', [DroneReportController::class, 'store'])->name('api.drones.reports.store');
+            Route::delete('/drone-reports/{report}', [DroneReportController::class, 'destroy'])->name('api.drone_reports.destroy');
             Route::post('/drones/{drone}/location', [DroneGpsController::class, 'updateAuthenticated'])->name('api.drones.location');
             Route::get('/drones/{drone}/share-links', [DroneController::class, 'shareLinks'])->name('api.drones.share_links.index');
             Route::post('/drones/{drone}/share-links', [DroneController::class, 'storeShareLink'])->name('api.drones.share_links.store');
