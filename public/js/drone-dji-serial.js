@@ -187,17 +187,14 @@
 
                 // Enable DJI Simulator Fast-Stream Mode (cmd_set 0x06, cmd_id 0x24, payload 0x01)
                 await this.sendRaw(this.buildDumlPacket(0x0a, 0x06, 0x40, 0x06, 0x24, [0x01]));
+                // Immediately request RC channel frame (cmd_set 0x06, cmd_id 0x01)
                 await this.sendRaw(this.buildDumlPacket(0x0a, 0x06, 0x40, 0x06, 0x01, []));
-                await this.sendRaw(this.buildDumlPacket(0x0a, 0x06, 0x40, 0x06, 0xf5, []));
 
-                // Poll at ~35 Hz (alternates 0x01 for RC1A/RC-N1 and 0xF5 for Smart Controller RM500)
-                let pollTick = 0;
+                // Poll RC channels at 40 Hz (cmd_set 0x06, cmd_id 0x01 works on Smart Controller RM500 [6-ch len=32], RC1A/RC1B & RC-N1 [8-ch len=38])
                 this.pollTimer = setInterval(() => {
                     if (!this.connected || this.closing) return;
-                    pollTick += 1;
-                    const cmdId = (pollTick % 2 === 0) ? 0xf5 : 0x01;
-                    this.sendRaw(this.buildDumlPacket(0x0a, 0x06, 0x40, 0x06, cmdId, [])).catch(() => {});
-                }, 26);
+                    this.sendRaw(this.buildDumlPacket(0x0a, 0x06, 0x40, 0x06, 0x01, [])).catch(() => {});
+                }, 25);
 
                 this.readLoop();
                 return true;
@@ -273,6 +270,13 @@
                 }
                 if (this.rxBuffer.length < pktLen) return;
 
+                const expectedCrc16 = calcCrc16(this.rxBuffer, pktLen - 2);
+                const actualCrc16 = this.rxBuffer[pktLen - 2] | (this.rxBuffer[pktLen - 1] << 8);
+                if (actualCrc16 !== expectedCrc16) {
+                    this.rxBuffer.shift();
+                    continue;
+                }
+
                 const frame = this.rxBuffer.splice(0, pktLen);
                 this.handleDumlFrame(frame);
             }
@@ -283,26 +287,42 @@
             const cmdSet = frame[9];
             const cmdId = frame[10];
             const len = frame.length;
+            const payloadLen = Math.max(0, len - 13);
+            const previewHex = Array.from(frame.slice(11, Math.min(len - 2, 27)))
+                .map((b) => b.toString(16).padStart(2, '0'))
+                .join(' ');
 
-            this.lastHex = `len=${len} set=0x${cmdSet.toString(16).padStart(2, '0')} id=0x${cmdId.toString(16).padStart(2, '0')}`;
+            this.lastHex = `len=${len} set=0x${cmdSet.toString(16).padStart(2, '0')} id=0x${cmdId.toString(16).padStart(2, '0')} p(${payloadLen})=[${previewHex}]`;
 
-            // Format A: Standard 38-byte RC channel response (DJI Mavic / Mini 2 / RC-N1)
-            // offsets: 13=RH(Roll), 16=RV(Pitch), 19=LV(Throttle), 22=LH(Yaw), 25=Gimbal Wheel
-            if (len === 38 && cmdSet === 0x06) {
-                const rh = readU16LE(frame, 13);
-                const rv = readU16LE(frame, 16);
-                const lv = readU16LE(frame, 19);
-                const lh = readU16LE(frame, 22);
-                const cam = readU16LE(frame, 25);
+            // Format A: Standard RC channel response (cmd_set 0x06, cmd_id 0x01)
+            // Works on BOTH DJI Smart Controller RM500 (6 channels, len=32) AND Mavic 2 RC1A / RC-N1 (8 channels, len=38).
+            // Payload layout: frame[11] = status (0x00), followed by N x 3-byte records [chIdx, valLo, valHi]
+            // Channel map: 0=RH(Roll), 1=RV(Pitch), 2=LV(Throttle), 3=LH(Yaw), 4=Gimbal Wheel, 5=Right Wheel
+            if (cmdSet === 0x06 && cmdId === 0x01 && len >= 26 && frame[11] === 0x00 && (len - 14) % 3 === 0) {
+                const channels = {};
+                for (let off = 12; off + 2 < len - 2; off += 3) {
+                    channels[frame[off]] = readU16LE(frame, off + 1);
+                }
 
-                if (isLikely1024(rh) && isLikely1024(rv) && isLikely1024(lv) && isLikely1024(lh)) {
+                const rh = channels[0];
+                const rv = channels[1];
+                const lv = channels[2];
+                const lh = channels[3];
+                const cam = typeof channels[4] === 'number' ? channels[4] : 1024;
+
+                if (
+                    typeof rh === 'number' && isLikely1024(rh) &&
+                    typeof rv === 'number' && isLikely1024(rv) &&
+                    typeof lv === 'number' && isLikely1024(lv) &&
+                    typeof lh === 'number' && isLikely1024(lh)
+                ) {
                     // Store with conventional gamepad polarity (up = negative on Y axes so default invertThrottle/invertPitch works cleanly)
                     this.axes = [
                         Number(normalize1024(lh).toFixed(3)),
                         Number((-normalize1024(lv)).toFixed(3)),
                         Number(normalize1024(rh).toFixed(3)),
                         Number((-normalize1024(rv)).toFixed(3)),
-                        Number(normalize1024(cam).toFixed(3)),
+                        isLikely1024(cam) ? Number(normalize1024(cam).toFixed(3)) : 0,
                     ];
                     this.stickFramesRx += 1;
                     this.emit();
@@ -310,48 +330,33 @@
                 }
             }
 
-            // Format B: Mavic 2 RC1A/RC1B passive push stick frame (cmd_set 0x06, cmd_id 0x05, packed uint16 LE at 11..20)
+            // Format B: Mavic 2 RC1A/RC1B passive push stick frame (cmd_set 0x06, cmd_id 0x05, packed uint16 LE)
             if (cmdSet === 0x06 && cmdId === 0x05 && len >= 21) {
-                const c0 = readU16LE(frame, 11);
-                const c1 = readU16LE(frame, 13);
-                const c2 = readU16LE(frame, 15);
-                const c3 = readU16LE(frame, 17);
-                const c4 = len >= 23 ? readU16LE(frame, 19) : 1024;
-                if (isLikely1024(c0) && isLikely1024(c1) && isLikely1024(c2) && isLikely1024(c3)) {
-                    this.axes = [
-                        Number(normalize1024(c3).toFixed(3)),
-                        Number((-normalize1024(c2)).toFixed(3)),
-                        Number(normalize1024(c0).toFixed(3)),
-                        Number((-normalize1024(c1)).toFixed(3)),
-                        Number(normalize1024(c4).toFixed(3)),
-                    ];
-                    this.stickFramesRx += 1;
-                    this.emit();
-                    return;
+                const offsets = len >= 22 && frame[11] === 0x00 ? [12, 11] : [11, 12];
+                for (const base of offsets) {
+                    if (base + 8 > len - 2) continue;
+                    const c0 = readU16LE(frame, base);
+                    const c1 = readU16LE(frame, base + 2);
+                    const c2 = readU16LE(frame, base + 4);
+                    const c3 = readU16LE(frame, base + 6);
+                    const c4 = base + 10 <= len - 2 ? readU16LE(frame, base + 8) : 1024;
+                    if (isLikely1024(c0) && isLikely1024(c1) && isLikely1024(c2) && isLikely1024(c3)) {
+                        this.axes = [
+                            Number(normalize1024(c3).toFixed(3)),
+                            Number((-normalize1024(c2)).toFixed(3)),
+                            Number(normalize1024(c0).toFixed(3)),
+                            Number((-normalize1024(c1)).toFixed(3)),
+                            isLikely1024(c4) ? Number(normalize1024(c4).toFixed(3)) : 0,
+                        ];
+                        this.stickFramesRx += 1;
+                        this.emit();
+                        return;
+                    }
                 }
             }
 
-            // Format C: Smart Controller / RC Test Stick Value (cmd_set 0x06, cmd_id 0xF5, center 2048)
-            if (cmdSet === 0x06 && cmdId === 0xf5 && len >= 21) {
-                const c0 = readU16LE(frame, 11);
-                const c1 = readU16LE(frame, 13);
-                const c2 = readU16LE(frame, 15);
-                const c3 = readU16LE(frame, 17);
-                if (c0 >= 300 && c0 <= 3800 && c1 >= 300 && c1 <= 3800) {
-                    this.axes = [
-                        Number(normalize2048(c3).toFixed(3)),
-                        Number((-normalize2048(c2)).toFixed(3)),
-                        Number(normalize2048(c0).toFixed(3)),
-                        Number((-normalize2048(c1)).toFixed(3)),
-                        0,
-                    ];
-                    this.stickFramesRx += 1;
-                    this.emit();
-                    return;
-                }
-            }
-
-            if (this.packetsRx % 15 === 1) {
+            // Note: Do NOT parse cmd_id 0xF5 (len=30 on RM500 carries 380Hz internal floats, not stick channels).
+            if (this.packetsRx % 25 === 1) {
                 this.emit();
             }
         }

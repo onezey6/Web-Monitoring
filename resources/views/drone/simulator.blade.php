@@ -4,7 +4,7 @@
 
 @section('content')
 <script defer src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
-<script defer src="{{ asset('js/drone-dji-serial.js') }}?v=2"></script>
+<script defer src="{{ asset('js/drone-dji-serial.js') }}?v=4"></script>
 <script defer src="{{ asset('js/drone-fpv-simulator.js') }}?v=2"></script>
 
 <div x-data="droneSimulatorPage()"
@@ -413,11 +413,11 @@
 
             {{-- Step-by-Step Guide for DJI Mavic 2 Enterprise Remote --}}
             <div class="rounded-xl border border-amber-500/35 bg-amber-500/[0.08] p-3.5 text-xs text-slate-200 space-y-1.5 leading-relaxed">
-                <div class="font-mono font-bold text-amber-300 text-[11px]">CARA PAKAI REMOTE DJI MAVIC 2 ENTERPRISE DI LAPTOP (2 PILIHAN):</div>
+                <div class="font-mono font-bold text-amber-300 text-[11px]">CARA PAKAI REMOTE DJI SMART CONTROLLER (RM500) / MAVIC 2 DI LAPTOP:</div>
                 <ol class="list-decimal list-inside space-y-1 text-[11px] text-slate-300">
-                    <li><strong>Cara Tercepat (Langsung di Browser Chrome/Edge — Tanpa vJoy):</strong> Nyalakan remote DJI Mavic 2 Enterprise, colok kabel USB ke laptop (pastikan driver <strong>DJI Assistant 2 (For Mavic)</strong> sudah terpasang agar muncul <em>DJI USB VCOM COMx</em> di Windows), lalu klik <strong>Hubungkan Remote DJI</strong> di atas dan pilih port DJI.</li>
-                    <li><strong>Jika Remote Tidak Muncul di Daftar Port COM:</strong> Install dulu <strong>DJI Assistant 2 (For Mavic)</strong> resmi dari DJI agar Windows mengenali USB Serial port remote Mavic 2, atau gunakan jembatan <strong>vJoy + SimuConnector</strong> agar terbaca sebagai Gamepad HID.</li>
-                    <li>Begitu terhubung, gerakkan stik kiri &amp; kanan → panel <strong>Axis 0–4</strong> langsung bergerak. Roda jempol kiri (Axis 4) otomatis menggerakkan <strong>Gimbal Kamera</strong>!</li>
+                    <li><strong>Jika Daftar Port Serial Kosong (Smart Controller RM500):</strong> Saat kabel USB-C dicolok, <strong>JANGAN pilih "Transfer File / MTP"</strong> di layar Smart Controller (mode MTP mematikan port COM Serial). Usap layar Smart Controller dari atas &rarr; ketuk notifikasi USB &rarr; ganti ke <strong>Hanya Mengisi Daya (Charging)</strong> atau aktifkan <strong>USB Debugging</strong>, lalu cabut-colok ulang kabel USB-C sampai muncul <em>USB Serial Device (COMx)</em>.</li>
+                    <li><strong>Hubungkan di Chrome / Edge:</strong> Klik <strong>Hubungkan Remote DJI</strong> (atau <strong>Semua Port COM</strong>) di atas lalu pilih port <em>USB Serial Device (COMx)</em>. Driver bawaan Windows 10/11 (<code>usbser</code>) sudah mendukung tanpa perlu vJoy.</li>
+                    <li>Begitu terhubung, gerakkan stik kiri &amp; kanan &rarr; panel <strong>Axis 0–4</strong> langsung bergerak. Roda jempol kiri (Axis 4) otomatis menggerakkan <strong>Gimbal Kamera</strong>!</li>
                 </ol>
             </div>
 
