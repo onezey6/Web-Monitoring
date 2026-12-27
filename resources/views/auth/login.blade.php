@@ -422,26 +422,15 @@
          :class="[loginGranted ? 'opacity-0 scale-95 blur-sm pointer-events-none' : 'opacity-100 scale-100', loginDenied ? 'login-denied-shake' : '']">
 
         {{-- Left Column: Interactive Dual Sentinel Cyber Eyes --}}
-        <div class="lg:col-span-6 p-6 sm:p-8 flex flex-col justify-between relative overflow-hidden border-b lg:border-b-0 lg:border-r border-slate-200 dark:border-cyan-500/20 bg-slate-100/75 dark:bg-[#04100A]/75">
+        <div class="lg:col-span-6 p-6 sm:p-8 flex flex-col items-center justify-center relative overflow-hidden border-b lg:border-b-0 lg:border-r border-slate-200 dark:border-cyan-500/20 bg-slate-100/75 dark:bg-[#04100A]/75">
             <div class="absolute -top-16 -left-16 w-56 h-56 rounded-full bg-cyan-500/15 blur-3xl pointer-events-none"></div>
             <div class="absolute -bottom-16 -right-16 w-56 h-56 rounded-full bg-emerald-500/15 blur-3xl pointer-events-none"></div>
 
-            {{-- Top Sensor Status --}}
-            <div class="flex items-center justify-between gap-2 relative z-10">
-                <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-cyan-500/10 border border-cyan-500/30 text-cyan-700 dark:text-cyan-300 font-mono text-[11px] font-semibold tracking-wider">
-                    <span class="w-2 h-2 rounded-full animate-pulse" :style="'background-color: ' + ledColor"></span>
-                    <span>DUAL SENTINEL · 2× OPTIC</span>
-                </div>
-                <span class="font-mono text-[11px] font-semibold px-2 py-0.5 rounded bg-slate-900/10 dark:bg-black/45 border border-slate-300 dark:border-slate-800"
-                      :class="passFocused && !showPassword ? 'text-rose-500 dark:text-rose-400' : (passFocused && showPassword ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400')"
-                      x-text="statusBadge"></span>
-            </div>
-
             {{-- Animated Dual Sentinel Cyber Eyes SVG --}}
-            <div class="relative z-10 my-5 flex flex-col items-center justify-center">
+            <div class="relative z-10 w-full flex flex-col items-center justify-center">
                 <svg x-ref="dualSvg"
                      viewBox="0 0 280 150"
-                     class="w-full max-w-[310px] h-40 select-none"
+                     class="w-full max-w-[340px] h-48 select-none"
                      :class="eyeClass">
                     <defs>
                         <clipPath id="dualClipLeft"><path d="M16,75 Q78,24 134,75 Q78,126 16,75 Z" /></clipPath>
@@ -496,40 +485,11 @@
                         <rect class="dual-lid dual-lid-r-bot" x="142" y="116" width="126" height="46" fill="#04120A" stroke="#4ADE80" stroke-width="1.5" />
                     </g>
                 </svg>
-
-                <div class="w-full text-center px-3 py-1.5 rounded-lg bg-slate-900/90 dark:bg-black/60 border border-cyan-500/30 text-[11px] font-mono text-cyan-300 tracking-wide"
-                     x-text="captionText"></div>
-            </div>
-
-            {{-- Live Database Telemetry --}}
-            <div class="grid grid-cols-3 gap-2 relative z-10 text-center">
-                <div class="rounded-xl bg-white/80 dark:bg-slate-900/75 border border-slate-200/90 dark:border-slate-800 p-2.5">
-                    <div class="text-[10px] font-mono uppercase text-slate-500 dark:text-slate-400">KAMERA</div>
-                    <div class="text-sm font-bold font-mono text-slate-900 dark:text-white">{{ number_format($totalCameras ?? 0, 0, ',', '.') }}</div>
-                </div>
-                <div class="rounded-xl bg-white/80 dark:bg-slate-900/75 border border-slate-200/90 dark:border-slate-800 p-2.5">
-                    <div class="text-[10px] font-mono uppercase text-slate-500 dark:text-slate-400">PORTAL</div>
-                    <div class="text-sm font-bold font-mono text-cyan-600 dark:text-cyan-300">{{ $totalPortals ?? 6 }} SYNC</div>
-                </div>
-                <div class="rounded-xl bg-white/80 dark:bg-slate-900/75 border border-slate-200/90 dark:border-slate-800 p-2.5">
-                    <div class="text-[10px] font-mono uppercase text-slate-500 dark:text-slate-400">PRIVASI</div>
-                    <div class="text-sm font-bold font-mono"
-                         :class="passFocused && !showPassword ? 'text-rose-500 dark:text-rose-400' : (passFocused && showPassword ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400')"
-                         x-text="passFocused && !showPassword ? 'TERKUNCI' : (passFocused && showPassword ? 'MENGINTIP' : 'AKTIF')"></div>
-                </div>
             </div>
         </div>
 
         {{-- Right Column: Login Form --}}
         <div class="lg:col-span-6 p-6 sm:p-8 flex flex-col justify-center bg-white/85 dark:bg-[#08150D]/85">
-            <div class="flex items-center justify-between mb-5">
-                <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded bg-rose-500/10 border border-rose-500/30 text-rose-600 dark:text-rose-400 font-mono text-[11px] font-semibold tracking-wider">
-                    <span class="w-2 h-2 rounded-full bg-rose-500 animate-pulse"></span>
-                    SYSTEM LOCKED // AUTH REQUIRED
-                </div>
-                <span class="font-mono text-[11px] text-slate-500 dark:text-slate-400">v2.0</span>
-            </div>
-
             <div class="flex items-center gap-3 mb-6">
                 <div class="w-11 h-11 rounded-xl bg-cyan-500/10 border border-cyan-500/40 flex items-center justify-center shrink-0">
                     <svg class="w-6 h-6 text-cyan-600 dark:text-hudcyan" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
@@ -538,7 +498,6 @@
                 </div>
                 <div>
                     <h1 class="text-xl font-bold tracking-tight text-slate-900 dark:text-white">MONITORBOS COMMAND</h1>
-                    <p class="text-xs text-slate-500 dark:text-slate-400">Portal Terpadu Live CCTV Nasional, Live Drone &amp; AI Tracking</p>
                 </div>
             </div>
 
