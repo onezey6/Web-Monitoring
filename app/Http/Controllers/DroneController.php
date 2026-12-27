@@ -41,6 +41,19 @@ class DroneController extends Controller
         ]);
     }
 
+    public function simulator(Request $request): View
+    {
+        $preference = UserPreference::firstOrCreate(
+            ['user_id' => $request->user()->id],
+            ['active_theme' => 'dark', 'default_grid' => '4x4']
+        );
+
+        return view('drone.simulator', [
+            'preference' => $preference,
+            'isAdmin' => $request->user()->isAdmin(),
+        ]);
+    }
+
     public function index(Request $request): JsonResponse
     {
         $query = Drone::query();

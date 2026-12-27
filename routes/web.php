@@ -32,6 +32,7 @@ Route::middleware('auth')->group(function (): void {
     Route::get('/', [CameraController::class, 'dashboard'])->name('dashboard');
     Route::get('/cctv', [CameraController::class, 'dashboard'])->name('cctv');
     Route::get('/drone', [DroneController::class, 'portal'])->name('drone.index');
+    Route::get('/drone/simulator', [DroneController::class, 'simulator'])->name('drone.simulator');
     Route::get('/drone/reports/{report}/print', [DroneReportController::class, 'print'])->name('drone.reports.print');
     Route::get('/drone/reports/{report}/evidence/{index}', [DroneReportController::class, 'evidence'])->name('drone.reports.evidence');
 

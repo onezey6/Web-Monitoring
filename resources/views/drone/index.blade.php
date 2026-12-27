@@ -79,6 +79,16 @@
             </div>
 
             <div class="flex items-center gap-2 shrink-0">
+                <a href="{{ route('drone.simulator') }}"
+                   title="Simulator Latihan Drone Mavic 2 Enterprise & FPV 3D (Mendukung Remote USB / Gamepad & Keyboard)"
+                   class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-cyan-500/60 bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-700 dark:text-cyan-300 font-mono text-xs font-bold transition-all">
+                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    <span class="hidden sm:inline">Simulator FPV</span>
+                </a>
+
                 <button type="button"
                         @click.prevent="enterTvWall()"
                         title="Mode TV Wall Layar Penuh Ruang Komando"
@@ -190,6 +200,10 @@
                             :class="activeTab === 'reports' ? 'bg-amber-600 text-white' : 'text-slate-600 dark:text-slate-300 hover:text-amber-400'">
                         Laporan Situasi
                     </button>
+                    <a href="{{ route('drone.simulator') }}"
+                       class="px-3 py-1.5 rounded-md font-semibold transition-colors text-cyan-600 dark:text-cyan-300 hover:bg-cyan-500/15 inline-flex items-center gap-1">
+                        <span>Simulator Drone / FPV ↗</span>
+                    </a>
                 </div>
 
                 <div class="inline-flex items-center gap-1 text-xs font-mono">
