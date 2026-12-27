@@ -202,7 +202,8 @@
             // Input State
             this.keys = {};
             this.sticks = { throttle: 0, yaw: 0, pitch: 0, roll: 0 };
-            this.rawGamepad = { connected: false, name: '', axes: [], buttonsCount: 0 };
+            this.rawGamepad = { connected: false, name: '', axes: [], buttonsCount: 0, source: 'none' };
+            this.serialInput = { connected: false, name: '', axes: [] };
             this.lastTelemetryPush = 0;
 
             this._boundKeyDown = this.handleKeyDown.bind(this);
@@ -669,6 +670,14 @@
             this.pushTelemetry(true);
         }
 
+        setSerialRemoteInput(connected, name, axes) {
+            this.serialInput = {
+                connected: Boolean(connected),
+                name: name || 'DJI Remote USB Serial',
+                axes: Array.isArray(axes) ? axes : [],
+            };
+        }
+
         handleKeyDown(e) {
             const tag = (e.target && e.target.tagName ? e.target.tagName : '').toUpperCase();
             if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
@@ -717,7 +726,8 @@
                 this.vel.multiplyScalar(Math.max(0, 1 - 6 * dt));
             }
 
-            // 2. USB Remote / Virtual Gamepad via Web Gamepad API
+            // 2. Direct DJI USB Serial (Web Serial API) OR Standard USB Gamepad (Web Gamepad API)
+            const c = this.calibration;
             const pads = navigator.getGamepads ? navigator.getGamepads() : [];
             let activePad = null;
             for (let i = 0; i < pads.length; i++) {
@@ -727,14 +737,43 @@
                 }
             }
 
-            if (activePad) {
-                const c = this.calibration;
+            if (this.serialInput && this.serialInput.connected) {
+                const ax = this.serialInput.axes || [];
+                this.rawGamepad = {
+                    connected: true,
+                    name: this.serialInput.name || 'DJI Remote USB Serial',
+                    axes: ax.map((v) => Number((v || 0).toFixed(3))),
+                    buttonsCount: 0,
+                    source: 'dji_serial',
+                };
+
+                const readAxis = (idx, invert) => {
+                    const raw = typeof ax[idx] === 'number' ? ax[idx] : 0;
+                    return applyDeadzoneAndExpo(invert ? -raw : raw, c.deadzone, c.expo);
+                };
+
+                const sThr = readAxis(c.throttleAxis, c.invertThrottle);
+                const sYaw = readAxis(c.yawAxis, c.invertYaw);
+                const sPitch = readAxis(c.pitchAxis, c.invertPitch);
+                const sRoll = readAxis(c.rollAxis, c.invertRoll);
+
+                if (Math.abs(sThr) > 0 || !c.centeredThrottle) thr = sThr;
+                if (Math.abs(sYaw) > 0) yaw = sYaw;
+                if (Math.abs(sPitch) > 0) pitch = sPitch;
+                if (Math.abs(sRoll) > 0) roll = sRoll;
+
+                // Axis 4 = DJI Remote Gimbal Thumb Wheel
+                if (typeof ax[4] === 'number' && Math.abs(ax[4]) > 0.08) {
+                    this.gimbalPitchDeg = clamp(this.gimbalPitchDeg + ax[4] * 55 * dt, -90, 15);
+                }
+            } else if (activePad) {
                 const ax = activePad.axes || [];
                 this.rawGamepad = {
                     connected: true,
                     name: activePad.id || 'USB Remote Controller',
                     axes: Array.from(ax).map((v) => Number((v || 0).toFixed(3))),
                     buttonsCount: (activePad.buttons || []).length,
+                    source: 'gamepad',
                 };
 
                 const readAxis = (idx, invert) => {
@@ -747,18 +786,16 @@
                 const gPitch = readAxis(c.pitchAxis, c.invertPitch);
                 const gRoll = readAxis(c.rollAxis, c.invertRoll);
 
-                // Override keyboard whenever remote stick moves
                 if (Math.abs(gThr) > 0 || !c.centeredThrottle) thr = gThr;
                 if (Math.abs(gYaw) > 0) yaw = gYaw;
                 if (Math.abs(gPitch) > 0) pitch = gPitch;
                 if (Math.abs(gRoll) > 0) roll = gRoll;
 
-                // Optional shoulder buttons for Gimbal Pitch on standard controllers
                 if (activePad.buttons[4]?.pressed) this.gimbalPitchDeg = clamp(this.gimbalPitchDeg + 45 * dt, -90, 15);
                 if (activePad.buttons[5]?.pressed) this.gimbalPitchDeg = clamp(this.gimbalPitchDeg - 45 * dt, -90, 15);
                 if (activePad.buttons[3]?.pressed) this.resetDrone();
             } else {
-                this.rawGamepad = { connected: false, name: '', axes: [], buttonsCount: 0 };
+                this.rawGamepad = { connected: false, name: '', axes: [], buttonsCount: 0, source: 'none' };
             }
 
             this.sticks = {

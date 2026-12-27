@@ -4,7 +4,8 @@
 
 @section('content')
 <script defer src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
-<script defer src="{{ asset('js/drone-fpv-simulator.js') }}?v=1"></script>
+<script defer src="{{ asset('js/drone-dji-serial.js') }}?v=1"></script>
+<script defer src="{{ asset('js/drone-fpv-simulator.js') }}?v=2"></script>
 
 <div x-data="droneSimulatorPage()"
      x-init="init()"
@@ -55,13 +56,23 @@
                 <option value="city">Arena: Patroli Kota &amp; Monas</option>
             </select>
 
+            <button type="button" @click.prevent="connectDjiUsb(true)"
+                    title="Hubungkan langsung Remote DJI Mavic 2 Enterprise via Kabel USB (Web Serial Chrome/Edge)"
+                    class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border font-bold text-[11px] transition-colors cursor-pointer"
+                    :class="djiSerial.connected
+                        ? 'border-emerald-400 bg-emerald-500/25 text-emerald-200'
+                        : 'border-amber-400/70 bg-amber-500/20 hover:bg-amber-500/35 text-amber-200'">
+                <span class="w-2 h-2 rounded-full" :class="djiSerial.connected ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'"></span>
+                <span x-text="djiSerial.connected ? ('DJI USB OK (' + djiSerial.stickFramesRx + ')') : 'Colok Remote DJI'"></span>
+            </button>
+
             <button type="button" @click.prevent="remoteModalOpen = true"
                     class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border font-bold text-[11px] transition-colors cursor-pointer"
                     :class="state.gamepad.connected
                         ? 'border-emerald-400 bg-emerald-500/20 text-emerald-300'
                         : 'border-cyan-500/50 bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-200'">
-                <span class="w-2 h-2 rounded-full" :class="state.gamepad.connected ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'"></span>
-                <span x-text="state.gamepad.connected ? 'Remote USB OK' : 'Setup Remote'"></span>
+                <span class="w-2 h-2 rounded-full" :class="state.gamepad.connected ? 'bg-emerald-400 animate-pulse' : 'bg-cyan-400'"></span>
+                <span x-text="state.gamepad.connected ? 'Kalibrasi OK' : 'Setup Remote'"></span>
             </button>
 
             <button type="button" @click.prevent="toggleSound()"
@@ -281,6 +292,34 @@
                 <button type="button" @click.prevent="remoteModalOpen = false" class="text-slate-400 hover:text-white font-mono text-xs cursor-pointer">✕</button>
             </div>
 
+            {{-- Direct DJI USB Serial Connection Panel (Chrome / Edge Web Serial API) --}}
+            <div class="rounded-xl border border-amber-500/50 bg-amber-500/10 p-3.5 font-mono text-xs space-y-2.5">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <div class="font-bold text-amber-300">KONEKSI LANGSUNG REMOTE DJI MAVIC 2 (USB SERIAL TANPA vJoy)</div>
+                        <div class="text-[10px] text-slate-300 mt-0.5"
+                             x-text="djiSerial.connected ? (djiSerial.portLabel + ' · RX Paket: ' + djiSerial.packetsRx + ' · Frame Stik: ' + djiSerial.stickFramesRx) : 'Colok kabel USB dari Remote DJI Mavic 2 Enterprise ke laptop lalu klik tombol di kanan.'"></div>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <button x-show="!djiSerial.connected" type="button" @click.prevent="connectDjiUsb(true)"
+                                class="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-[11px] cursor-pointer">
+                            Hubungkan Remote DJI
+                        </button>
+                        <button x-show="!djiSerial.connected" type="button" @click.prevent="connectDjiUsb(false)"
+                                title="Tampilkan semua port COM USB di Windows"
+                                class="px-2.5 py-1.5 rounded-lg border border-slate-600 hover:border-amber-400 text-slate-200 text-[11px] cursor-pointer">
+                            Semua Port COM
+                        </button>
+                        <button x-show="djiSerial.connected" x-cloak type="button" @click.prevent="disconnectDjiUsb()"
+                                class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold text-[11px] cursor-pointer">
+                            Putuskan USB
+                        </button>
+                    </div>
+                </div>
+                <div x-show="djiSerial.error" x-cloak class="rounded bg-rose-950/80 border border-rose-500/50 px-2.5 py-1.5 text-[11px] text-rose-200" x-text="djiSerial.error"></div>
+                <div x-show="djiSerial.connected && djiSerial.lastHex" x-cloak class="text-[10px] text-cyan-300" x-text="'Diagnostik DUML terakhir: ' + djiSerial.lastHex"></div>
+            </div>
+
             {{-- Live Detection Status --}}
             <div class="rounded-xl border p-3.5 font-mono text-xs space-y-2"
                  :class="state.gamepad.connected ? 'border-emerald-500/50 bg-emerald-500/10' : 'border-amber-500/40 bg-amber-500/10'">
@@ -374,12 +413,11 @@
 
             {{-- Step-by-Step Guide for DJI Mavic 2 Enterprise Remote --}}
             <div class="rounded-xl border border-amber-500/35 bg-amber-500/[0.08] p-3.5 text-xs text-slate-200 space-y-1.5 leading-relaxed">
-                <div class="font-mono font-bold text-amber-300 text-[11px]">CARA COLOK REMOTE BAWAAN DJI MAVIC 2 ENTERPRISE KE PC / LAPTOP:</div>
+                <div class="font-mono font-bold text-amber-300 text-[11px]">CARA PAKAI REMOTE DJI MAVIC 2 ENTERPRISE DI LAPTOP (2 PILIHAN):</div>
                 <ol class="list-decimal list-inside space-y-1 text-[11px] text-slate-300">
-                    <li>Nyalakan remote <strong>DJI Mavic 2 Enterprise</strong> lalu sambungkan kabel <strong>Micro-USB / USB-A</strong> ke laptop/PC Windows.</li>
-                    <li>Karena remote bawaan Mavic 2 tidak otomatis menjadi Joystick Windows, pasang driver <strong>DJI Assistant 2 (For Mavic)</strong> + jembatan gratis <strong>vJoy</strong> &amp; <strong>SimuConnector / dji-rc-to-vjoy</strong> agar stik terbaca sebagai <em>Virtual Gamepad HID</em> di Windows.</li>
-                    <li>Setelah aktif, gerakkan stik kiri/kanan pada remote → panel <strong>Axis 0–7</strong> di atas akan langsung bergerak otomatis, lalu sesuaikan pemetaan Axis &amp; Invert bila perlu.</li>
-                    <li>Untuk remote <strong>RadioMaster / DJI FPV RC 2 / Stik Xbox &amp; PS</strong>, cukup colok USB (<em>Plug &amp; Play</em> langsung terbaca tanpa bridge).</li>
+                    <li><strong>Cara Tercepat (Langsung di Browser Chrome/Edge — Tanpa vJoy):</strong> Nyalakan remote DJI Mavic 2 Enterprise, colok kabel USB ke laptop (pastikan driver <strong>DJI Assistant 2 (For Mavic)</strong> sudah terpasang agar muncul <em>DJI USB VCOM COMx</em> di Windows), lalu klik <strong>Hubungkan Remote DJI</strong> di atas dan pilih port DJI.</li>
+                    <li><strong>Jika Remote Tidak Muncul di Daftar Port COM:</strong> Install dulu <strong>DJI Assistant 2 (For Mavic)</strong> resmi dari DJI agar Windows mengenali USB Serial port remote Mavic 2, atau gunakan jembatan <strong>vJoy + SimuConnector</strong> agar terbaca sebagai Gamepad HID.</li>
+                    <li>Begitu terhubung, gerakkan stik kiri &amp; kanan → panel <strong>Axis 0–4</strong> langsung bergerak. Roda jempol kiri (Axis 4) otomatis menggerakkan <strong>Gimbal Kamera</strong>!</li>
                 </ol>
             </div>
 
@@ -399,8 +437,9 @@
 
 <script>
 function droneSimulatorPage() {
-    // Keep Three.js WebGL engine outside Alpine's reactive Proxy to prevent read-only matrix Proxy errors
+    // Keep Three.js WebGL engine & Web Serial driver outside Alpine's reactive Proxy
     let simEngine = null;
+    let djiDriver = null;
 
     return {
         engineReady: false,
@@ -408,6 +447,16 @@ function droneSimulatorPage() {
         selectedArena: 'training',
         soundOn: false,
         remoteModalOpen: false,
+        djiSerial: {
+            supported: true,
+            connected: false,
+            portLabel: '',
+            packetsRx: 0,
+            stickFramesRx: 0,
+            lastHex: '',
+            error: '',
+            axes: [0, 0, 0, 0, 0],
+        },
         cal: {
             throttleAxis: 1,
             yawAxis: 0,
@@ -469,11 +518,36 @@ function droneSimulatorPage() {
                     if (!ok) {
                         this.initError = 'WebGL tidak tersedia di browser ini.';
                     }
+                    if (window.DjiSerialController) {
+                        djiDriver = new window.DjiSerialController((status) => {
+                            this.djiSerial = status;
+                            simEngine?.setSerialRemoteInput(status.connected, status.portLabel, status.axes);
+                        });
+                        this.djiSerial.supported = window.DjiSerialController.isSupported();
+                    }
                 } catch (e) {
                     this.initError = 'Gagal memulai WebGL 3D: ' + (e?.message || 'Unknown error');
                 }
             };
             this.$nextTick(boot);
+        },
+
+        async connectDjiUsb(filterDjiOnly = true) {
+            if (!djiDriver) {
+                this.djiSerial.error = 'Driver Web Serial belum termuat. Muat ulang halaman.';
+                this.remoteModalOpen = true;
+                return;
+            }
+            const ok = await djiDriver.connect(filterDjiOnly);
+            if (!ok) {
+                this.remoteModalOpen = true;
+            }
+        },
+
+        async disconnectDjiUsb() {
+            if (djiDriver) {
+                await djiDriver.disconnect();
+            }
         },
 
         setFlightMode(mode) { simEngine?.setFlightMode(mode); },
