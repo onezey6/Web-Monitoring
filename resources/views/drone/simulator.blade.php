@@ -21,7 +21,7 @@
 </style>
 <script defer src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
 <script defer src="{{ asset('js/drone-dji-serial.js') }}?v=4"></script>
-<script defer src="{{ asset('js/drone-fpv-simulator.js') }}?v=10"></script>
+<script defer src="{{ asset('js/drone-fpv-simulator.js') }}?v=11"></script>
 
 <div x-data="droneSimulatorPage()"
      x-init="init()"
@@ -69,8 +69,14 @@
 
         {{-- Arena, Mode Latihan/Tempur, Remote Setup & Reset --}}
         <div class="flex items-center gap-1.5 shrink-0 font-mono text-xs">
-            {{-- Mode Latihan vs Mode Tempur Switcher --}}
+            {{-- Mode Pemula vs Latihan vs Mode Tempur Switcher --}}
             <div class="inline-flex items-center rounded-lg border border-slate-700 bg-black/60 p-0.5 text-[11px]">
+                <button type="button" @click.prevent="setSimMode('beginner')"
+                        title="Sekolah Pilot Pemula — 7 Tahap Panduan Interaktif Step-by-Step"
+                        class="px-2 py-1 rounded-md font-bold transition-colors cursor-pointer"
+                        :class="state.simMode === 'beginner' ? 'bg-emerald-500 text-slate-950 shadow' : 'text-emerald-300 hover:text-white'">
+                    Pemula
+                </button>
                 <button type="button" @click.prevent="setSimMode('training')"
                         class="px-2 py-1 rounded-md font-bold transition-colors cursor-pointer"
                         :class="state.simMode === 'training' ? 'bg-cyan-500 text-slate-950' : 'text-slate-300 hover:text-white'">
@@ -186,6 +192,7 @@
             <span class="text-slate-500">&middot;</span>
             <span class="text-amber-300 font-bold" x-text="(state.flightMode === 'mavic_gps' ? 'GMB ' + state.gimbalPitchDeg : 'TILT ' + state.fpvUptiltDeg) + '°'"></span>
             <span class="text-slate-500">&middot;</span>
+            <span x-show="state.simMode === 'beginner'" x-cloak class="text-cyan-300 font-bold" x-text="'PEMULA TAHAP ' + state.beginnerStepNumber + '/' + state.beginnerTotalSteps + ' (' + state.beginnerProgress + '%)'"></span>
             <span x-show="state.simMode === 'training'" class="text-emerald-300 font-bold" x-text="'GATE ' + state.nextGate + '/' + state.totalGates"></span>
             <span x-show="state.simMode === 'combat'" x-cloak class="text-rose-300 font-bold" x-text="'TARGET ' + state.targetsDestroyed + '/' + state.totalCombatTargets + ' · SISA ' + state.dronesRemaining"></span>
         </div>
@@ -333,10 +340,90 @@
             </div>
         </aside>
 
-        {{-- RIGHT FLOATING GATE CIRCUIT OR COMBAT MISSION PANEL --}}
+        {{-- RIGHT FLOATING BEGINNER ACADEMY, GATE CIRCUIT OR COMBAT MISSION PANEL --}}
         <aside x-show="!realFullscreen || fullscreenShowPanels"
-               class="sim-hud-layer absolute z-20 w-56 max-h-[calc(100%-6.5rem)] overflow-y-auto no-scrollbar font-mono text-[11px] space-y-2"
-               :class="realFullscreen ? 'top-12 right-3' : 'top-3 right-3'">
+               class="sim-hud-layer absolute z-20 max-h-[calc(100%-6.5rem)] overflow-y-auto no-scrollbar font-mono text-[11px] space-y-2"
+               :class="[realFullscreen ? 'top-12 right-3' : 'top-3 right-3', state.simMode === 'beginner' ? 'w-64' : 'w-56']">
+
+            {{-- BEGINNER ACADEMY 7-STEP INTERACTIVE PANEL --}}
+            <div x-show="state.simMode === 'beginner'" x-cloak
+                 class="rounded-xl bg-[#060d14]/95 border border-cyan-400/55 p-3 space-y-2.5 shadow-[0_12px_32px_rgba(0,0,0,0.7)]"
+                 style="background: rgba(6, 13, 20, 0.95);">
+                <div class="flex items-center justify-between text-[10px] font-bold text-cyan-300"
+                     :class="rightHudOpen ? 'border-b border-slate-700/80 pb-1.5' : ''">
+                    <span>AKADEMI PILOT PEMULA</span>
+                    <div class="flex items-center gap-1.5">
+                        <span class="px-1.5 py-0.5 rounded bg-emerald-500/25 text-emerald-200"
+                              x-text="'TAHAP ' + state.beginnerStepNumber + '/' + state.beginnerTotalSteps"></span>
+                        <button type="button" @click.prevent="rightHudOpen = !rightHudOpen"
+                                class="px-1.5 py-0.5 rounded border border-slate-600 bg-slate-800/90 hover:border-cyan-400 text-slate-200 text-[9px] leading-none cursor-pointer"
+                                x-text="rightHudOpen ? '−' : '+'"></button>
+                    </div>
+                </div>
+
+                <div x-show="rightHudOpen" class="space-y-2.5">
+                    {{-- 7 Step Progress Indicators --}}
+                    <div class="grid grid-cols-7 gap-1">
+                        <template x-for="n in [1,2,3,4,5,6,7]" :key="n">
+                            <div class="h-5 rounded flex items-center justify-center text-[9px] font-bold border"
+                                 :class="state.beginnerCompleted || n < state.beginnerStepNumber
+                                     ? 'bg-emerald-500/30 border-emerald-400 text-emerald-200'
+                                     : (n === state.beginnerStepNumber
+                                         ? 'bg-cyan-500/35 border-cyan-300 text-white'
+                                         : 'bg-slate-900/90 border-slate-700 text-slate-500')"
+                                 x-text="state.beginnerCompleted || n < state.beginnerStepNumber ? '✓' : n"></div>
+                        </template>
+                    </div>
+
+                    {{-- Current Step Title & Plain Instruction --}}
+                    <div class="space-y-1">
+                        <div class="text-xs font-bold text-white leading-snug" x-text="state.beginnerStepTitle"></div>
+                        <p class="text-[10px] text-slate-200 leading-relaxed font-sans" x-text="state.beginnerStepInstruction"></p>
+                    </div>
+
+                    {{-- Highlighted Key / Stick Action Badge --}}
+                    <div class="rounded-lg bg-cyan-500/15 border border-cyan-400/50 px-2.5 py-1.5 text-center text-[10px] font-bold text-cyan-200 tracking-wide"
+                         x-text="state.beginnerStepKeys"></div>
+
+                    {{-- Live Step Progress Bar --}}
+                    <div class="space-y-1">
+                        <div class="flex justify-between text-[9px] text-slate-300">
+                            <span>PROGRES TAHAP INI</span>
+                            <span class="font-bold text-emerald-300" x-text="state.beginnerProgress + '%'"></span>
+                        </div>
+                        <div class="h-2 rounded-full bg-slate-900 border border-slate-700 overflow-hidden">
+                            <div class="h-full bg-gradient-to-r from-cyan-400 to-emerald-400 transition-all duration-150"
+                                 :style="'width:' + state.beginnerProgress + '%'"></div>
+                        </div>
+                    </div>
+
+                    {{-- Helpful Pilot Coach Tip --}}
+                    <div class="rounded-lg bg-slate-900/90 border border-slate-700/80 px-2.5 py-1.5 text-[9.5px] text-amber-200/95 font-sans leading-snug">
+                        <strong class="font-mono text-amber-300">TIPS:</strong>
+                        <span x-text="state.beginnerStepTip"></span>
+                    </div>
+
+                    {{-- Beginner Action Buttons --}}
+                    <div class="grid grid-cols-2 gap-1.5 pt-1 border-t border-slate-700/80 text-[10px]">
+                        <button type="button" @click.prevent="restartBeginner()"
+                                class="py-1.5 rounded-lg border border-slate-600 bg-slate-900/90 hover:border-amber-400 text-slate-200 font-bold cursor-pointer">
+                            Ulang Tahap 1
+                        </button>
+                        <button type="button" @click.prevent="skipBeginnerStep()"
+                                :disabled="state.beginnerCompleted"
+                                class="py-1.5 rounded-lg border border-cyan-500/60 bg-cyan-500/20 hover:bg-cyan-500/35 text-cyan-100 font-bold cursor-pointer disabled:opacity-40">
+                            Lewati &rarr;
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            {{-- Beginner Step Achievement Toast --}}
+            <div x-show="state.simMode === 'beginner' && state.beginnerToast" x-cloak
+                 class="rounded-xl bg-emerald-950/95 border border-emerald-400 px-3 py-2 text-center text-[10px] font-bold text-emerald-100 shadow-lg">
+                <span x-text="state.beginnerToast"></span>
+            </div>
+
             {{-- TRAINING MODE PANEL --}}
             <div x-show="state.simMode === 'training'" class="rounded-xl bg-[#060d14]/95 border border-emerald-500/45 p-3 space-y-1.5 shadow-[0_12px_32px_rgba(0,0,0,0.65)]"
                  style="background: rgba(6, 13, 20, 0.94);">
@@ -474,6 +561,32 @@
                 <span x-text="state.landedScore"></span>
             </div>
         </aside>
+
+        {{-- BEGINNER ACADEMY GRADUATION CELEBRATION OVERLAY --}}
+        <div x-show="state.simMode === 'beginner' && state.beginnerCompleted" x-cloak
+             class="absolute inset-0 z-30 bg-black/70 flex items-center justify-center p-4">
+            <div class="rounded-2xl bg-slate-950/95 border-2 border-emerald-400 p-6 max-w-md text-center font-mono space-y-3.5 shadow-2xl">
+                <div class="inline-flex items-center justify-center w-12 h-12 rounded-full bg-emerald-500/20 border border-emerald-400 text-2xl mx-auto">🏆</div>
+                <div class="text-lg font-black text-emerald-300">LULUS AKADEMI PILOT PEMULA!</div>
+                <p class="text-xs text-slate-200 font-sans leading-relaxed">
+                    Selamat! Anda telah menyelesaikan seluruh <strong>7 tahap dasar menerbangkan drone</strong> (Lepas Landas, Hover, Pitch, Roll, Yaw 360°, Gimbal, Manuver Gerbang, dan Pendaratan Presisi).
+                </p>
+                <div class="flex flex-wrap items-center justify-center gap-2 pt-1">
+                    <button type="button" @click.prevent="setSimMode('training')"
+                            class="px-4 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs cursor-pointer">
+                        Lanjut Latihan Sirkuit &rarr;
+                    </button>
+                    <button type="button" @click.prevent="setSimMode('combat')"
+                            class="px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs cursor-pointer">
+                        Coba Mode Tempur FPV &rarr;
+                    </button>
+                    <button type="button" @click.prevent="restartBeginner()"
+                            class="px-3.5 py-2 rounded-lg border border-slate-600 hover:border-cyan-400 text-slate-200 text-xs cursor-pointer">
+                        Ulang Mode Pemula
+                    </button>
+                </div>
+            </div>
+        </div>
 
         {{-- COMBAT VICTORY / OUT OF DRONES OVERLAY --}}
         <div x-show="state.simMode === 'combat' && state.missionStatus !== 'active'" x-cloak
@@ -762,6 +875,16 @@ function droneSimulatorPage() {
             nextLevelKey: 'city',
             levelCompleted: false,
             completedLapTime: null,
+            beginnerStepIndex: 0,
+            beginnerStepNumber: 1,
+            beginnerTotalSteps: 7,
+            beginnerStepTitle: 'Lepas Landas & Hover Stabil',
+            beginnerStepInstruction: 'Tahan [W] (atau dorong Stik Kiri ke atas) hingga masuk cincin biru di atas Helipad (≥ 3.5 m), lalu lepas stik agar melayang tenang.',
+            beginnerStepKeys: 'TAHAN [W] / STIK KIRI ↑',
+            beginnerStepTip: 'Lepas semua tombol saat sudah di dalam cincin — GPS otomatis menahan posisi drone.',
+            beginnerProgress: 0,
+            beginnerCompleted: false,
+            beginnerToast: '',
             armed: true,
             combatWave: 1,
             combatScore: 0,
@@ -877,11 +1000,17 @@ function droneSimulatorPage() {
 
         setFlightMode(mode) { simEngine?.setFlightMode(mode); },
         setSimMode(mode) {
+            if (mode === 'beginner' && !this.soundOn) {
+                this.soundOn = true;
+                simEngine?.setSoundEnabled(true);
+            }
             simEngine?.setSimMode(mode);
             if (simEngine && mode === 'training') {
                 this.selectedArena = simEngine.arena;
             }
         },
+        restartBeginner() { simEngine?.restartBeginner(); },
+        skipBeginnerStep() { simEngine?.skipBeginnerStep(); },
         toggleArmed() { simEngine?.toggleArmed(); },
         dropMunition() { simEngine?.dropMunition(); },
         detonateNow() { simEngine?.triggerKamikazeDetonate('DETONASI MANUAL!'); },

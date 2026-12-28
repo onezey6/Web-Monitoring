@@ -34,7 +34,74 @@
         centeredThrottle: true,
     };
 
+    const BEGINNER_STEPS = [
+        {
+            id: 'takeoff_hover',
+            number: 1,
+            title: 'Lepas Landas & Hover Stabil',
+            instruction: 'Tahan [W] (atau dorong Stik Kiri ke atas) hingga masuk cincin biru di atas Helipad (≥ 3.5 m), lalu lepas stik agar melayang tenang.',
+            keys: 'TAHAN [W] / STIK KIRI ↑',
+            tip: 'Lepas semua tombol saat sudah di dalam cincin — GPS otomatis menahan posisi drone.',
+        },
+        {
+            id: 'pitch_forward',
+            number: 2,
+            title: 'Terbang Maju & Rem (Pitch)',
+            instruction: 'Tahan [↑] (Panah Atas / Stik Kanan ke atas) untuk terbang maju memasuki cincin target hijau di depan.',
+            keys: 'TAHAN [↑] MAJU · [↓] MUNDUR',
+            tip: 'Lepas tombol panah kapan saja untuk mengerem otomatis di udara.',
+        },
+        {
+            id: 'roll_strafe',
+            number: 3,
+            title: 'Geser Kiri & Kanan (Roll)',
+            instruction: 'Geser drone menyamping ke cincin kiri dengan [←], lalu lanjut geser ke cincin kanan dengan [→].',
+            keys: 'TAHAN [←] KIRI · [→] KANAN',
+            tip: 'Gerakan Roll menggeser badan drone menyamping tanpa memutar arah kamera.',
+        },
+        {
+            id: 'yaw_360',
+            number: 4,
+            title: 'Putar Panorama 360° (Yaw)',
+            instruction: 'Tahan [A] atau [D] (Stik Kiri kiri/kanan) untuk memutar hidung drone perlahan hingga satu putaran penuh 360°.',
+            keys: 'TAHAN [A] / [D] PUTAR ARAH',
+            tip: 'Putaran Yaw dipakai pilot untuk memantau area sekitar sebelum bermanuver.',
+        },
+        {
+            id: 'gimbal_camera',
+            number: 5,
+            title: 'Kontrol Gimbal & Sudut Kamera',
+            instruction: 'Tahan [E] untuk menundukkan gimbal kamera ke bawah (≤ -30°), lalu tekan [C] untuk mencoba tampilan kamera FPV / 3D.',
+            keys: 'TAHAN [E] GIMBAL · TEKAN [C] KAMERA',
+            tip: 'Tekan [Q] untuk menaikkan kembali sudut gimbal kamera ke depan.',
+        },
+        {
+            id: 'gates_combo',
+            number: 6,
+            title: 'Manuver Gabungan (3 Gerbang)',
+            instruction: 'Gabungkan semua kendali! Terbangkan drone melewati 3 Gerbang Hijau lebar di depan secara berurutan.',
+            keys: 'W/S + A/D + PANAH ARUS HALUS',
+            tip: 'Ikuti cahaya hijau gerbang aktif — gerakkan stik perlahan agar lintasan mulus.',
+        },
+        {
+            id: 'precision_landing',
+            number: 7,
+            title: 'Pendaratan Presisi di Helipad H',
+            instruction: 'Arahkan drone kembali ke atas Helipad H (ikuti cahaya hijau pemandu), lalu tahan [S] perlahan hingga mendarat mulus!',
+            keys: 'POSISI DI HELIPAD H · TAHAN [S] TURUN',
+            tip: 'Turunkan perlahan dekat tanah untuk merasakan bantalan udara (ground-effect).',
+        },
+    ];
+
     const LEVELS = [
+        {
+            key: 'beginner',
+            number: 0,
+            title: 'Mode Pemula · Akademi Pilot Dasar',
+            subtitle: '7 Tahap Interaktif · Take-Off, Hover, Pitch, Roll, Yaw, Gimbal & Landing',
+            nextKey: 'training',
+            isBeginner: true,
+        },
         {
             key: 'training',
             number: 1,
@@ -1138,8 +1205,113 @@
             this.airGain = null;
             this.propwashFilter = null;
             this.propwashGain = null;
+            this.groundEffectFilter = null;
+            this.groundEffectGain = null;
+            this.ambientFilter = null;
+            this.ambientGain = null;
             this.enabled = false;
             this._smoothRpm = 0.08;
+            this._nextBirdTime = 0;
+        }
+
+        playTouchdownThump() {
+            if (!this.enabled || !this.ctx) return;
+            try {
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const g = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(110, now);
+                osc.frequency.exponentialRampToValueAtTime(36, now + 0.14);
+                g.gain.setValueAtTime(0.18, now);
+                g.gain.exponentialRampToValueAtTime(0.0001, now + 0.16);
+                osc.connect(g);
+                g.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.18);
+            } catch (_) {}
+        }
+
+        playStepCompleteChime() {
+            if (!this.enabled) {
+                playChime([659, 880, 1175], 0.08);
+                return;
+            }
+            this.init();
+            if (!this.ctx) return;
+            try {
+                const now = this.ctx.currentTime;
+                [659.25, 880.0, 1174.66].forEach((f, idx) => {
+                    const osc = this.ctx.createOscillator();
+                    const g = this.ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(f, now + idx * 0.085);
+                    g.gain.setValueAtTime(0.0001, now + idx * 0.085);
+                    g.gain.linearRampToValueAtTime(0.11, now + idx * 0.085 + 0.015);
+                    g.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.085 + 0.22);
+                    osc.connect(g);
+                    g.connect(this.ctx.destination);
+                    osc.start(now + idx * 0.085);
+                    osc.stop(now + idx * 0.085 + 0.24);
+                });
+            } catch (_) {}
+        }
+
+        playVictoryFanfare() {
+            if (!this.enabled) {
+                playChime([523, 659, 784, 1046, 1318], 0.1);
+                return;
+            }
+            this.init();
+            if (!this.ctx) return;
+            try {
+                const now = this.ctx.currentTime;
+                const notes = [
+                    { f: 523.25, t: 0.0, d: 0.14 },
+                    { f: 659.25, t: 0.11, d: 0.14 },
+                    { f: 783.99, t: 0.22, d: 0.14 },
+                    { f: 1046.5, t: 0.34, d: 0.28 },
+                    { f: 1318.5, t: 0.52, d: 0.42 },
+                ];
+                notes.forEach((n) => {
+                    const osc = this.ctx.createOscillator();
+                    const g = this.ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(n.f, now + n.t);
+                    g.gain.setValueAtTime(0.0001, now + n.t);
+                    g.gain.linearRampToValueAtTime(0.12, now + n.t + 0.02);
+                    g.gain.exponentialRampToValueAtTime(0.0001, now + n.t + n.d);
+                    osc.connect(g);
+                    g.connect(this.ctx.destination);
+                    osc.start(now + n.t);
+                    osc.stop(now + n.t + n.d + 0.03);
+                });
+            } catch (_) {}
+        }
+
+        playAmbientBirdChirp() {
+            if (!this.enabled || !this.ctx) return;
+            try {
+                const now = this.ctx.currentTime;
+                const base = 2400 + Math.random() * 1400;
+                const chirps = 2 + Math.floor(Math.random() * 2);
+                for (let i = 0; i < chirps; i++) {
+                    const t0 = now + i * 0.11;
+                    const osc = this.ctx.createOscillator();
+                    const g = this.ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(base, t0);
+                    osc.frequency.exponentialRampToValueAtTime(base * 1.28, t0 + 0.045);
+                    osc.frequency.exponentialRampToValueAtTime(base * 0.92, t0 + 0.085);
+                    g.gain.setValueAtTime(0.0001, t0);
+                    g.gain.linearRampToValueAtTime(0.011, t0 + 0.018);
+                    g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.09);
+                    osc.connect(g);
+                    g.connect(this.ctx.destination);
+                    osc.start(t0);
+                    osc.stop(t0 + 0.1);
+                }
+            } catch (_) {}
         }
 
         setEnabled(on) {
@@ -1317,6 +1489,36 @@
                 this.propwashFilter.connect(this.propwashGain);
                 this.propwashGain.connect(comp);
                 washNoise.start();
+
+                // Ground-Effect Air-Cushion Resonance (deeper throatier whoosh when ALT < 4m!)
+                const geNoise = ctx.createBufferSource();
+                geNoise.buffer = noiseBuf;
+                geNoise.loop = true;
+                this.groundEffectFilter = ctx.createBiquadFilter();
+                this.groundEffectFilter.type = 'bandpass';
+                this.groundEffectFilter.frequency.value = 185;
+                this.groundEffectFilter.Q.value = 2.0;
+                this.groundEffectGain = ctx.createGain();
+                this.groundEffectGain.gain.value = 0.0001;
+                geNoise.connect(this.groundEffectFilter);
+                this.groundEffectFilter.connect(this.groundEffectGain);
+                this.groundEffectGain.connect(comp);
+                geNoise.start();
+
+                // Soft Outdoor Field Breeze Ambience (makes training park feel alive!)
+                const ambNoise = ctx.createBufferSource();
+                ambNoise.buffer = noiseBuf;
+                ambNoise.loop = true;
+                this.ambientFilter = ctx.createBiquadFilter();
+                this.ambientFilter.type = 'lowpass';
+                this.ambientFilter.frequency.value = 420;
+                this.ambientGain = ctx.createGain();
+                this.ambientGain.gain.value = 0.0001;
+                ambNoise.connect(this.ambientFilter);
+                this.ambientFilter.connect(this.ambientGain);
+                this.ambientGain.connect(ctx.destination);
+                ambNoise.start();
+                this._nextBirdTime = ctx.currentTime + 3.5;
             } catch (_) {}
         }
 
@@ -1396,6 +1598,26 @@
             this.propwashFilter.frequency.setTargetAtTime(210 + rpm * 190, now, 0.04);
             this.propwashGain.gain.setTargetAtTime((descentWash + turnWash) * washFlutter, now, 0.04);
 
+            // Ground-effect air cushion resonance when hovering/taking off/landing below 4.0m
+            const alt = typeof o.altitude === 'number' ? o.altitude : 10;
+            if (this.groundEffectGain && this.groundEffectFilter) {
+                const geFactor = airborne && alt < 4.0 ? clamp(1 - alt / 4.0, 0, 1) : 0;
+                this.groundEffectFilter.frequency.setTargetAtTime(145 + rpm * 135, now, 0.05);
+                this.groundEffectGain.gain.setTargetAtTime(geFactor * (0.09 + rpm * 0.14), now, 0.05);
+            }
+
+            // Soft outdoor breeze & occasional distant birdsong in Beginner / Training park
+            if (this.ambientGain && this.ambientFilter) {
+                const isOutdoorPark = o.simMode === 'beginner' || o.simMode === 'training';
+                const windNorm = clamp((o.windLevel || 0) / 9, 0.15, 1.0);
+                this.ambientFilter.frequency.setTargetAtTime(320 + windNorm * 380, now, 0.2);
+                this.ambientGain.gain.setTargetAtTime(isOutdoorPark ? 0.012 + windNorm * 0.018 : 0.004, now, 0.25);
+                if (isOutdoorPark && o.timeOfDay !== 'night' && now > this._nextBirdTime) {
+                    this._nextBirdTime = now + 5.5 + Math.random() * 6.5;
+                    this.playAmbientBirdChirp();
+                }
+            }
+
             // Master output level
             const masterTarget = airborne ? clamp(0.11 + rpm * 0.16, 0.08, 0.3) : 0.035;
             this.masterGain.gain.setTargetAtTime(masterTarget, now, 0.045);
@@ -1463,6 +1685,33 @@
             this.aviationLights = [];
             this.padBeacons = [];
             this.beaconMesh = null;
+            this.livingBirds = [];
+            this.rotorWashGroup = null;
+            this.rotorWashRing = null;
+            this.rotorWashRingMat = null;
+            this.rotorWashPts = null;
+            this.rotorWashAngles = [];
+            this.landingGuideRing = null;
+            this.landingGuideMat = null;
+
+            // Beginner Academy 7-Step State
+            this.beginnerStepIndex = 0;
+            this.beginnerProgress = 0;
+            this.beginnerCompleted = false;
+            this.beginnerToast = '';
+            this.beginnerToastTimer = 0;
+            this.beginnerBeaconGroup = null;
+            this.beginnerBeaconRing = null;
+            this.beginnerBeaconBeam = null;
+            this.beginnerBeaconArrow = null;
+            this.beginnerTargetPos = new this.THREE.Vector3(0, 4.5, 0);
+            this._begHoverTimer = 0;
+            this._begStrafeLeftDone = false;
+            this._begYawAccum = 0;
+            this._begLastYaw = 0;
+            this._begGimbalDone = false;
+            this._begCamSwitched = false;
+            this._begGatesStart = 0;
             this._pendingTrees = [];
             this._pendingPalms = [];
             this._lastShadowSnapX = 99999;
@@ -1613,6 +1862,7 @@
             this.buildSkyAndClouds();
             this.buildAirParticles();
             this.buildDroneModel();
+            this.buildRotorWashEffects();
             this.buildArena(this.arena);
             this.applyAtmosphere(this.timeOfDay);
             this.resetDrone();
@@ -2111,6 +2361,164 @@
             this.droneGroundShadow.rotation.x = -Math.PI / 2;
             this.droneGroundShadow.position.y = 0.24;
             this.scene.add(this.droneGroundShadow);
+        }
+
+        // Dynamic Ground Rotor Downwash Dust & Swirling Air Cushion Effects (visible when ALT < 4.8m!)
+        buildRotorWashEffects() {
+            const THREE = this.THREE;
+            if (this.rotorWashGroup) {
+                this.scene.remove(this.rotorWashGroup);
+            }
+            this.rotorWashGroup = new THREE.Group();
+
+            this.rotorWashRingMat = new THREE.MeshBasicMaterial({
+                color: 0xdce8f0,
+                transparent: true,
+                opacity: 0.0,
+                side: THREE.DoubleSide,
+                depthWrite: false,
+                polygonOffset: true,
+                polygonOffsetFactor: -4,
+                polygonOffsetUnits: -4,
+            });
+            this.rotorWashRing = new THREE.Mesh(new THREE.RingGeometry(0.9, 2.2, 28), this.rotorWashRingMat);
+            this.rotorWashRing.rotation.x = -Math.PI / 2;
+            this.rotorWashRing.position.y = 0.28;
+            this.rotorWashGroup.add(this.rotorWashRing);
+
+            const count = 28;
+            const pos = new Float32Array(count * 3);
+            this.rotorWashAngles = [];
+            for (let i = 0; i < count; i++) {
+                const ang = (i / count) * Math.PI * 2;
+                const phase = (i * 0.37) % 1.0;
+                this.rotorWashAngles.push({ ang, phase, speed: 0.85 + (i % 5) * 0.16 });
+                pos[i * 3] = Math.cos(ang) * 1.4;
+                pos[i * 3 + 1] = 0.32;
+                pos[i * 3 + 2] = Math.sin(ang) * 1.4;
+            }
+            const geo = new THREE.BufferGeometry();
+            geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+            const pMat = new THREE.PointsMaterial({
+                color: 0xe6decb,
+                size: 0.72,
+                transparent: true,
+                opacity: 0.0,
+                map: this.textures.softGlow(),
+                depthWrite: false,
+            });
+            this.rotorWashPts = new THREE.Points(geo, pMat);
+            this.rotorWashPts.frustumCulled = false;
+            this.rotorWashGroup.add(this.rotorWashPts);
+            this.scene.add(this.rotorWashGroup);
+        }
+
+        // Soaring Flock of Animated Flapping 3D Birds for Living Outdoor World
+        buildLivingBirds() {
+            const THREE = this.THREE;
+            this.livingBirds = [];
+            const birdMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.7, side: THREE.DoubleSide });
+            const wingGeo = new THREE.PlaneGeometry(0.85, 0.32);
+            wingGeo.translate(0.42, 0, 0);
+
+            for (let i = 0; i < 7; i++) {
+                const bird = new THREE.Group();
+                const body = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.52, 5), birdMat);
+                body.rotation.x = Math.PI / 2;
+                bird.add(body);
+
+                const leftWing = new THREE.Mesh(wingGeo, birdMat);
+                leftWing.rotation.x = Math.PI / 2;
+                const rightWing = new THREE.Mesh(wingGeo, birdMat);
+                rightWing.rotation.x = Math.PI / 2;
+                rightWing.rotation.z = Math.PI;
+                bird.add(leftWing, rightWing);
+
+                this.worldGroup.add(bird);
+                this.livingBirds.push({
+                    group: bird,
+                    leftWing,
+                    rightWing,
+                    cx: (i % 2 === 0 ? -24 : 28) + (i - 3) * 14,
+                    cz: -36 - i * 16,
+                    radius: 26 + (i % 3) * 18,
+                    alt: 22 + (i % 4) * 9,
+                    speed: 0.24 + (i % 3) * 0.07,
+                    phase: i * 1.15,
+                    flapFreq: 6.2 + (i % 3) * 1.4,
+                });
+            }
+        }
+
+        // Animated 3D Holographic Beginner Academy Guide Ring + Beam + Floating Arrow
+        buildBeginnerBeacon() {
+            const THREE = this.THREE;
+            this.beginnerBeaconGroup = new THREE.Group();
+
+            const ringMat = new THREE.MeshStandardMaterial({
+                color: 0x22d3ee,
+                emissive: 0x06b6d4,
+                emissiveIntensity: 1.3,
+                roughness: 0.25,
+                metalness: 0.2,
+            });
+            this.beginnerBeaconRing = new THREE.Mesh(new THREE.TorusGeometry(3.8, 0.22, 14, 42), ringMat);
+            this.beginnerBeaconGroup.add(this.beginnerBeaconRing);
+
+            const innerHalo = new THREE.Mesh(
+                new THREE.CircleGeometry(3.6, 36),
+                new THREE.MeshBasicMaterial({
+                    color: 0x38bdf8,
+                    transparent: true,
+                    opacity: 0.14,
+                    side: THREE.DoubleSide,
+                    depthWrite: false,
+                })
+            );
+            this.beginnerBeaconGroup.add(innerHalo);
+
+            // Vertical holographic light beam so beginners NEVER lose sight of the target
+            this.beginnerBeaconBeam = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.45, 0.9, 55, 14, 1, true),
+                new THREE.MeshBasicMaterial({
+                    color: 0x22d3ee,
+                    transparent: true,
+                    opacity: 0.14,
+                    side: THREE.DoubleSide,
+                    depthWrite: false,
+                })
+            );
+            this.beginnerBeaconBeam.position.y = 22;
+            this.beginnerBeaconGroup.add(this.beginnerBeaconBeam);
+
+            // Floating Animated Downward Chevron Arrow above target
+            this.beginnerBeaconArrow = new THREE.Mesh(
+                new THREE.ConeGeometry(1.1, 2.2, 6),
+                new THREE.MeshStandardMaterial({
+                    color: 0x4ade80,
+                    emissive: 0x22c55e,
+                    emissiveIntensity: 1.1,
+                })
+            );
+            this.beginnerBeaconArrow.rotation.x = Math.PI;
+            this.beginnerBeaconArrow.position.y = 5.4;
+            this.beginnerBeaconGroup.add(this.beginnerBeaconArrow);
+
+            this.beginnerBeaconGroup.position.copy(this.beginnerTargetPos);
+            this.worldGroup.add(this.beginnerBeaconGroup);
+
+            // Rising Helipad Landing Guide Halo (glows brightly on Step 7 Landing!)
+            this.landingGuideMat = new THREE.MeshBasicMaterial({
+                color: 0x4ade80,
+                transparent: true,
+                opacity: 0.0,
+                side: THREE.DoubleSide,
+                depthWrite: false,
+            });
+            this.landingGuideRing = new THREE.Mesh(new THREE.RingGeometry(3.8, 4.5, 36), this.landingGuideMat);
+            this.landingGuideRing.rotation.x = -Math.PI / 2;
+            this.landingGuideRing.position.set(0, 0.5, 0);
+            this.worldGroup.add(this.landingGuideRing);
         }
 
         // =========================================================================
@@ -2755,7 +3163,7 @@
         buildArena(arenaName) {
             const validKeys = LEVELS.map((l) => l.key);
             this.arena = validKeys.includes(arenaName) ? arenaName : 'training';
-            this.simMode = this.arena === 'combat' ? 'combat' : 'training';
+            this.simMode = this.arena === 'combat' ? 'combat' : this.arena === 'beginner' ? 'beginner' : 'training';
             if (this.simMode === 'training') {
                 this.lastTrainingArena = this.arena;
             }
@@ -2778,6 +3186,9 @@
             this.explosions = [];
             this.smokePuffs = [];
             this.droppedBombs = [];
+            this.livingBirds = [];
+            this.beginnerBeaconGroup = null;
+            this.landingGuideRing = null;
             this.windsockPivot = null;
             this.buildingMaterials = [];
             this.lampSprites = [];
@@ -2790,7 +3201,9 @@
             this._lastShadowSnapX = 99999;
             this._lastShadowSnapZ = 99999;
 
-            if (this.arena === 'training') {
+            if (this.arena === 'beginner') {
+                this.buildBeginnerAcademyArena();
+            } else if (this.arena === 'training') {
                 this.buildTrainingCourse();
             } else if (this.arena === 'city') {
                 this.buildCityMonasArena();
@@ -2802,9 +3215,106 @@
                 this.buildMountainValleyArena();
             }
 
+            if (this.arena !== 'combat') {
+                this.buildLivingBirds();
+            }
+
             this.commitInstancedFoliage();
             this.scene.add(this.worldGroup);
             this.applyAtmosphere(this.timeOfDay);
+        }
+
+        // =========================================================================
+        // MODE PEMULA: AKADEMI PILOT DASAR (7 TAHAP INTERAKTIF + 3 GERBANG LEBAR)
+        // =========================================================================
+        buildBeginnerAcademyArena() {
+            const THREE = this.THREE;
+            const ground = new THREE.Mesh(
+                new THREE.PlaneGeometry(960, 960),
+                new THREE.MeshStandardMaterial({ map: this.textures.grass('training'), roughness: 0.94 })
+            );
+            ground.rotation.x = -Math.PI / 2;
+            ground.receiveShadow = true;
+            this.worldGroup.add(ground);
+
+            this.buildHorizonMountains(1.05);
+            this.buildHelipadComplex(0, 0, 0, 'ACADEMY H', false);
+
+            // Access road & animated windsock for wind visual reference
+            const accessRoad = new THREE.Mesh(
+                new THREE.PlaneGeometry(9.5, 130),
+                new THREE.MeshStandardMaterial({
+                    map: this.textures.asphalt(11),
+                    roughness: 0.84,
+                    polygonOffset: true,
+                    polygonOffsetFactor: -1,
+                    polygonOffsetUnits: -1,
+                })
+            );
+            accessRoad.rotation.x = -Math.PI / 2;
+            accessRoad.position.set(0, 0.08, 70);
+            accessRoad.receiveShadow = true;
+            this.worldGroup.add(accessRoad);
+
+            const sockPole = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.08, 0.11, 5.5, 8),
+                new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.6, roughness: 0.4 })
+            );
+            sockPole.position.set(-11, 2.75, -5);
+            sockPole.castShadow = true;
+            this.worldGroup.add(sockPole);
+            this.windsockPivot = new THREE.Group();
+            this.windsockPivot.position.set(-11, 5.3, -5);
+            const sockCone = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.14, 0.34, 2.4, 12, 1, true),
+                new THREE.MeshStandardMaterial({ map: this.textures.lighthouseStripe(), roughness: 0.7, side: THREE.DoubleSide })
+            );
+            sockCone.rotation.z = -Math.PI / 2;
+            sockCone.position.set(1.25, 0, 0);
+            this.windsockPivot.add(sockCone);
+            this.worldGroup.add(this.windsockPivot);
+
+            // Scenic Academy Hangar & Pond (well clear of beginner flight zone!)
+            const hangarWall = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.65, metalness: 0.35 });
+            this.addObstacleBox(34, 3.2, 16, 14, 6.4, 18, 0x334155, 0, hangarWall);
+
+            const shore = new THREE.Mesh(
+                new THREE.CircleGeometry(20, 32),
+                new THREE.MeshStandardMaterial({
+                    map: this.textures.sand(3),
+                    roughness: 0.92,
+                    polygonOffset: true,
+                    polygonOffsetFactor: -1,
+                    polygonOffsetUnits: -1,
+                })
+            );
+            shore.rotation.x = -Math.PI / 2;
+            shore.position.set(-62, 0.06, -18);
+            this.worldGroup.add(shore);
+            const pond = this.addAnimatedWaterSurface(-62, 0.14, -18, 34, 34, 'lake', 4, 4, 0.04, 0.03);
+            pond.geometry.dispose();
+            pond.geometry = new THREE.CircleGeometry(17.5, 32);
+
+            // 3 Friendly Wide Beginner Gates (used in Step 6: Manuver Gabungan!)
+            const beginnerGates = [
+                [0, 6.2, -32, 0, 6.6],
+                [16, 7.2, -56, -0.45, 6.6],
+                [-4, 6.5, -80, 0.35, 6.6],
+            ];
+            beginnerGates.forEach((g, idx) => this.addGate(g[0], g[1], g[2], g[3], idx, g[4]));
+
+            // Lush perimeter pine trees framing the open Academy lawn
+            const rand = mulberry32(3141);
+            for (let i = 0; i < 64; i++) {
+                const tx = (rand() - 0.5) * 260;
+                const tz = -150 + rand() * 230;
+                if (Math.hypot(tx, tz) < 42 || (Math.abs(tx) < 34 && tz < 10 && tz > -96)) continue;
+                if (Math.hypot(tx + 62, tz + 18) < 24) continue;
+                this.addTree(tx, tz, 0.9 + rand() * 0.9);
+            }
+
+            this.buildBeginnerBeacon();
+            this.updateGateVisuals();
         }
 
         // =========================================================================
@@ -4708,12 +5218,194 @@
                 this.lastKillFeed = '';
                 this.buildArena('combat');
                 this.deployFreshDrone();
+            } else if (mode === 'beginner') {
+                this.signalLostTimer = 0;
+                this.signalLostMessage = '';
+                this.ewJamStrength = 0;
+                this.flightMode = 'mavic_gps';
+                this.mavicSpeedTier = 'normal';
+                this.windLevel = 0;
+                this.cameraView = 'chase';
+                this.buildArena('beginner');
+                this.restartBeginner();
             } else {
                 this.signalLostTimer = 0;
                 this.signalLostMessage = '';
                 this.ewJamStrength = 0;
                 this.buildArena(this.lastTrainingArena || 'training');
                 this.resetDrone();
+            }
+        }
+
+        restartBeginner() {
+            this.beginnerStepIndex = 0;
+            this.beginnerProgress = 0;
+            this.beginnerCompleted = false;
+            this.beginnerToast = 'Selamat datang! Ikuti Tahap 1 untuk Lepas Landas.';
+            this.beginnerToastTimer = 4.0;
+            this._resetBeginnerStepCounters();
+            this.resetDrone();
+            this._syncBeginnerBeaconTarget();
+            this.pushTelemetry(true);
+        }
+
+        skipBeginnerStep() {
+            if (this.simMode !== 'beginner' || this.beginnerCompleted) return;
+            this._completeCurrentBeginnerStep(true);
+        }
+
+        _resetBeginnerStepCounters() {
+            this._begHoverTimer = 0;
+            this._begStrafeLeftDone = false;
+            this._begYawAccum = 0;
+            this._begLastYaw = this.yawRad;
+            this._begGimbalDone = false;
+            this._begCamSwitched = false;
+            this._begGatesStart = this.gatesPassed;
+            this.beginnerProgress = 0;
+        }
+
+        _syncBeginnerBeaconTarget() {
+            const step = BEGINNER_STEPS[this.beginnerStepIndex];
+            if (!step) return;
+            if (step.id === 'takeoff_hover') {
+                this.beginnerTargetPos.set(0, 4.6, 0);
+            } else if (step.id === 'pitch_forward') {
+                this.beginnerTargetPos.set(0, 5.2, -18);
+            } else if (step.id === 'roll_strafe') {
+                this.beginnerTargetPos.set(this._begStrafeLeftDone ? 14 : -14, 5.2, -18);
+            } else if (step.id === 'yaw_360' || step.id === 'gimbal_camera') {
+                this.beginnerTargetPos.set(this.pos.x, Math.max(4.5, this.pos.y), this.pos.z);
+            } else if (step.id === 'gates_combo') {
+                const g = this.gates[Math.min(this.nextGateIndex, Math.max(0, this.gates.length - 1))];
+                if (g) this.beginnerTargetPos.copy(g.pos);
+            } else if (step.id === 'precision_landing') {
+                this.beginnerTargetPos.set(0, 2.2, 0);
+            }
+            if (this.beginnerBeaconGroup) {
+                this.beginnerBeaconGroup.visible =
+                    !this.beginnerCompleted && step.id !== 'yaw_360' && step.id !== 'gimbal_camera' && step.id !== 'gates_combo';
+                this.beginnerBeaconGroup.position.copy(this.beginnerTargetPos);
+            }
+        }
+
+        _completeCurrentBeginnerStep(skipped) {
+            const cur = BEGINNER_STEPS[this.beginnerStepIndex];
+            if (!skipped && cur) {
+                this.spawnGateBurst(this.pos.clone().add(new this.THREE.Vector3(0, 0.5, 0)));
+                this.sound.playStepCompleteChime();
+                this.beginnerToast = `✓ Tahap ${cur.number} Selesai: ${cur.title}!`;
+                this.beginnerToastTimer = 3.2;
+            }
+            if (this.beginnerStepIndex + 1 >= BEGINNER_STEPS.length) {
+                this.beginnerCompleted = true;
+                this.beginnerProgress = 100;
+                this.beginnerToast = 'LULUS AKADEMI PILOT PEMULA! Siap lanjut ke Latihan Gate & FPV!';
+                this.beginnerToastTimer = 6.0;
+                if (this.beginnerBeaconGroup) this.beginnerBeaconGroup.visible = false;
+                this.spawnGateBurst(new this.THREE.Vector3(0, 4.5, 0));
+                this.spawnGateBurst(new this.THREE.Vector3(-4, 5.2, -3));
+                this.spawnGateBurst(new this.THREE.Vector3(4, 5.2, -3));
+                this.sound.playVictoryFanfare();
+            } else {
+                this.beginnerStepIndex += 1;
+                if (BEGINNER_STEPS[this.beginnerStepIndex].id === 'gates_combo') {
+                    this.nextGateIndex = 0;
+                    this.gates.forEach((g) => {
+                        g.passed = false;
+                    });
+                    this.updateGateVisuals();
+                }
+                this._resetBeginnerStepCounters();
+                this._syncBeginnerBeaconTarget();
+            }
+            this.pushTelemetry(true);
+        }
+
+        stepBeginnerTutorial(dt) {
+            if (this.beginnerToastTimer > 0) {
+                this.beginnerToastTimer = Math.max(0, this.beginnerToastTimer - dt);
+                if (this.beginnerToastTimer === 0 && !this.beginnerCompleted) {
+                    this.beginnerToast = '';
+                }
+            }
+            if (this.beginnerCompleted) return;
+            const step = BEGINNER_STEPS[this.beginnerStepIndex];
+            if (!step) return;
+
+            const alt = Math.max(0, this.pos.y - 0.45);
+            if (step.id === 'takeoff_hover') {
+                if (this.airborne && alt >= 3.2) {
+                    this._begHoverTimer += dt;
+                    this.beginnerProgress = Math.min(100, Math.round((this._begHoverTimer / 1.8) * 100));
+                    if (this._begHoverTimer >= 1.8) {
+                        this._completeCurrentBeginnerStep(false);
+                    }
+                } else {
+                    this.beginnerProgress = Math.min(60, Math.round((alt / 3.2) * 60));
+                }
+            } else if (step.id === 'pitch_forward') {
+                const dist = this.pos.distanceTo(this.beginnerTargetPos);
+                this.beginnerProgress = Math.min(99, Math.max(0, Math.round((1 - dist / 20) * 100)));
+                if (dist <= 4.8) {
+                    this._completeCurrentBeginnerStep(false);
+                }
+            } else if (step.id === 'roll_strafe') {
+                const dist = this.pos.distanceTo(this.beginnerTargetPos);
+                if (!this._begStrafeLeftDone) {
+                    this.beginnerProgress = Math.min(49, Math.max(0, Math.round((1 - dist / 18) * 50)));
+                    if (dist <= 5.0) {
+                        this._begStrafeLeftDone = true;
+                        this.spawnGateBurst(this.beginnerTargetPos.clone());
+                        this.sound.playStepCompleteChime();
+                        this.beginnerToast = 'Bagus! Sekarang geser ke cincin kanan dengan [→]';
+                        this.beginnerToastTimer = 3.2;
+                        this._syncBeginnerBeaconTarget();
+                        this.pushTelemetry(true);
+                    }
+                } else {
+                    this.beginnerProgress = Math.min(99, 50 + Math.max(0, Math.round((1 - dist / 28) * 50)));
+                    if (dist <= 5.2) {
+                        this._completeCurrentBeginnerStep(false);
+                    }
+                }
+            } else if (step.id === 'yaw_360') {
+                let dy = this.yawRad - this._begLastYaw;
+                while (dy > Math.PI) dy -= Math.PI * 2;
+                while (dy < -Math.PI) dy += Math.PI * 2;
+                this._begLastYaw = this.yawRad;
+                if (this.airborne) {
+                    this._begYawAccum += Math.abs(dy);
+                }
+                const targetRad = (320 * Math.PI) / 180;
+                this.beginnerProgress = Math.min(100, Math.round((this._begYawAccum / targetRad) * 100));
+                if (this._begYawAccum >= targetRad) {
+                    this._completeCurrentBeginnerStep(false);
+                }
+            } else if (step.id === 'gimbal_camera') {
+                if (this.gimbalPitchDeg <= -30) this._begGimbalDone = true;
+                const p1 = this._begGimbalDone ? 50 : Math.min(48, Math.round((Math.max(0, -this.gimbalPitchDeg - 8) / 22) * 50));
+                const p2 = this._begCamSwitched ? 50 : 0;
+                this.beginnerProgress = p1 + p2;
+                if (this._begGimbalDone && this._begCamSwitched) {
+                    this._completeCurrentBeginnerStep(false);
+                }
+            } else if (step.id === 'gates_combo') {
+                const done = Math.max(0, this.gatesPassed - this._begGatesStart);
+                this.beginnerProgress = Math.min(100, Math.round((done / Math.max(1, this.gates.length)) * 100));
+                this._syncBeginnerBeaconTarget();
+                if (done >= this.gates.length) {
+                    this._completeCurrentBeginnerStep(false);
+                }
+            } else if (step.id === 'precision_landing') {
+                const hDist = Math.hypot(this.pos.x, this.pos.z);
+                if (!this.airborne && hDist <= 5.4) {
+                    this._completeCurrentBeginnerStep(false);
+                } else {
+                    const horizScore = clamp(1 - hDist / 35, 0, 1) * 60;
+                    const altScore = hDist <= 6.5 ? clamp(1 - alt / 8, 0, 1) * 38 : 0;
+                    this.beginnerProgress = Math.min(98, Math.round(horizScore + altScore));
+                }
             }
         }
 
@@ -4869,6 +5561,9 @@
         setCameraView(view) {
             this.cameraView = view;
             this.cameraSnapPending = true;
+            if (this.simMode === 'beginner') {
+                this._begCamSwitched = true;
+            }
             this.pushTelemetry(true);
         }
 
@@ -5274,7 +5969,10 @@
                         this.triggerCrash('HARD IMPACT PERMUKAAN! Tekan R untuk Reset.');
                         return;
                     }
-                    if (this.airborne && Math.hypot(this.pos.x, this.pos.z) <= 4.3 && impactSpeed < 5.5) {
+                    if (this.airborne) {
+                        this.sound.playTouchdownThump();
+                    }
+                    if (this.airborne && Math.hypot(this.pos.x, this.pos.z) <= 5.2 && impactSpeed < 5.5) {
                         this.landedScore = 'PENDARATAN PRESISI DI HELIPAD H!';
                         playChime([660, 880, 1100], 0.08);
                     }
@@ -5291,6 +5989,11 @@
                         this.lapStartedAt = performance.now();
                     }
                 }
+            }
+
+            // Beginner Academy 7-Step Evaluation
+            if (this.simMode === 'beginner') {
+                this.stepBeginnerTutorial(dt);
             }
 
             // Combat Mode Target Hit Detection, EW Jamming & Dropped Munitions
@@ -5321,8 +6024,11 @@
                 }
             }
 
-            // Gate Checkpoint + Level Completion Banner
-            if (this.gates.length > 0 && this.nextGateIndex < this.gates.length) {
+            // Gate Checkpoint + Level Completion Banner (in Beginner Mode, gates only score on Step 6!)
+            const gatesEnabled =
+                this.simMode !== 'beginner' ||
+                (BEGINNER_STEPS[this.beginnerStepIndex] && BEGINNER_STEPS[this.beginnerStepIndex].id === 'gates_combo');
+            if (gatesEnabled && this.gates.length > 0 && this.nextGateIndex < this.gates.length) {
                 const g = this.gates[this.nextGateIndex];
                 if (this.pos.distanceTo(g.pos) <= g.radius + 0.9) {
                     g.passed = true;
@@ -5331,7 +6037,7 @@
                     this.nextGateIndex += 1;
                     playChime([880, 1320], 0.07);
 
-                    if (this.nextGateIndex >= this.gates.length) {
+                    if (this.simMode === 'training' && this.nextGateIndex >= this.gates.length) {
                         const elapsed = this.lapStartedAt ? (performance.now() - this.lapStartedAt) / 1000 : 0;
                         if (elapsed > 1) {
                             this.completedLapTime = Number(elapsed.toFixed(1));
@@ -5618,6 +6324,70 @@
                 const sc = 4.2 + u * 9.5;
                 sm.sprite.scale.set(sc, sc * 0.85, 1);
                 sm.mat.opacity = Math.sin(u * Math.PI) * 0.62;
+            }
+
+            // Living 3D Flock of Soaring Flapping Birds
+            for (let i = 0; i < this.livingBirds.length; i++) {
+                const b = this.livingBirds[i];
+                const ang = t * b.speed + b.phase;
+                const bx = b.cx + Math.cos(ang) * b.radius;
+                const bz = b.cz + Math.sin(ang) * b.radius;
+                const by = b.alt + Math.sin(t * 0.9 + b.phase) * 2.4;
+                b.group.position.set(bx, by, bz);
+                b.group.rotation.y = -ang;
+                const flap = Math.sin(t * b.flapFreq + b.phase) * 0.58;
+                b.leftWing.rotation.z = flap;
+                b.rightWing.rotation.z = Math.PI - flap;
+            }
+
+            // Dynamic Ground Rotor Downwash Dust & Swirling Air Cushion below ALT 4.8m
+            if (this.rotorWashGroup && this.rotorWashRing && this.rotorWashPts) {
+                const alt = Math.max(0, this.pos.y - 0.45);
+                const washIntensity = this.airborne && alt < 4.8 ? clamp(1 - alt / 4.8, 0, 1) : 0;
+                this.rotorWashGroup.visible = washIntensity > 0.03;
+                if (this.rotorWashGroup.visible) {
+                    this.rotorWashGroup.position.set(this.pos.x, 0, this.pos.z);
+                    const pulse = (t * 2.4) % 1.0;
+                    const rs = 0.7 + pulse * (1.8 + washIntensity * 1.4);
+                    this.rotorWashRing.scale.set(rs, rs, 1);
+                    this.rotorWashRingMat.opacity = (1 - pulse) * washIntensity * 0.34;
+
+                    const pAttr = this.rotorWashPts.geometry.attributes.position;
+                    for (let i = 0; i < this.rotorWashAngles.length; i++) {
+                        const wa = this.rotorWashAngles[i];
+                        const u = (t * wa.speed + wa.phase) % 1.0;
+                        const r = 0.8 + u * (3.6 + washIntensity * 2.2);
+                        const a = wa.ang + t * 2.8;
+                        pAttr.setXYZ(i, Math.cos(a) * r, 0.28 + Math.sin(u * Math.PI) * (0.45 + washIntensity * 0.65), Math.sin(a) * r);
+                    }
+                    pAttr.needsUpdate = true;
+                    this.rotorWashPts.material.opacity = washIntensity * 0.48;
+                }
+            }
+
+            // Animated 3D Beginner Academy Holographic Target Beacon & Helipad Landing Halo
+            if (this.beginnerBeaconGroup && this.beginnerBeaconGroup.visible) {
+                this.beginnerBeaconRing.rotation.z = t * 1.1;
+                const sc = 1.0 + Math.sin(t * 3.8) * 0.07;
+                this.beginnerBeaconRing.scale.set(sc, sc, 1);
+                if (this.beginnerBeaconArrow) {
+                    this.beginnerBeaconArrow.position.y = 5.4 + Math.sin(t * 4.5) * 0.75;
+                    this.beginnerBeaconArrow.rotation.y = t * 2.2;
+                }
+            }
+            if (this.landingGuideRing && this.landingGuideMat) {
+                const isLandingStep =
+                    this.simMode === 'beginner' &&
+                    BEGINNER_STEPS[this.beginnerStepIndex] &&
+                    BEGINNER_STEPS[this.beginnerStepIndex].id === 'precision_landing';
+                const u = (t * 1.1) % 1.0;
+                this.landingGuideRing.visible = isLandingStep && !this.beginnerCompleted;
+                if (this.landingGuideRing.visible) {
+                    this.landingGuideRing.position.y = 0.4 + u * 5.0;
+                    const s = 1.15 - u * 0.35;
+                    this.landingGuideRing.scale.set(s, s, 1);
+                    this.landingGuideMat.opacity = Math.sin(u * Math.PI) * 0.65;
+                }
             }
 
             // Ambient air-speed motes
@@ -6146,6 +6916,55 @@
                     ctx.fillText(this.signalLostMessage || 'MELUNCURKAN DRONE FPV BARU...', cx, cy + 18);
                     ctx.restore();
                 }
+            } else if (this.simMode === 'beginner' && !this.beginnerCompleted) {
+                const step = BEGINNER_STEPS[this.beginnerStepIndex];
+                if (step && step.id !== 'yaw_360' && step.id !== 'gimbal_camera') {
+                    const targetPos =
+                        step.id === 'gates_combo' && this.gates[this.nextGateIndex]
+                            ? this.gates[this.nextGateIndex].pos
+                            : this.beginnerTargetPos;
+                    const distM = Math.round(this.pos.distanceTo(targetPos));
+                    const proj = this._vTmp1.copy(targetPos).project(this.camera);
+                    const sx = (proj.x * 0.5 + 0.5) * w;
+                    const sy = (-proj.y * 0.5 + 0.5) * h;
+
+                    if (proj.z < 1 && sx > 40 && sx < w - 40 && sy > 40 && sy < h - 40) {
+                        ctx.save();
+                        ctx.strokeStyle = 'rgba(0,0,0,0.68)';
+                        ctx.lineWidth = 3.5;
+                        ctx.strokeRect(sx - 20, sy - 20, 40, 40);
+                        ctx.strokeStyle = '#22D3EE';
+                        ctx.lineWidth = 1.8;
+                        ctx.strokeRect(sx - 20, sy - 20, 40, 40);
+                        ctx.font = 'bold 10px monospace';
+                        ctx.textAlign = 'center';
+                        const lbl =
+                            step.id === 'precision_landing'
+                                ? `HELIPAD H · ${distM}m`
+                                : `TARGET TAHAP ${step.number} · ${distM}m`;
+                        ctx.fillStyle = 'rgba(0,0,0,0.8)';
+                        ctx.fillText(lbl, sx + 1, sy - 24);
+                        ctx.fillStyle = '#67E8F9';
+                        ctx.fillText(lbl, sx, sy - 25);
+                        ctx.restore();
+                    } else {
+                        const ang = Math.atan2(sy - cy, sx - cx) + (proj.z > 1 ? Math.PI : 0);
+                        const rx = cx + Math.cos(ang) * Math.min(cx - 56, 220);
+                        const ry = cy + Math.sin(ang) * Math.min(cy - 76, 150);
+                        ctx.save();
+                        ctx.translate(rx, ry);
+                        ctx.rotate(ang);
+                        ctx.fillStyle = '#22D3EE';
+                        ctx.beginPath();
+                        ctx.moveTo(14, 0);
+                        ctx.lineTo(-8, -7);
+                        ctx.lineTo(-4, 0);
+                        ctx.lineTo(-8, 7);
+                        ctx.closePath();
+                        ctx.fill();
+                        ctx.restore();
+                    }
+                }
             } else if (this.gates.length > 0 && this.nextGateIndex < this.gates.length) {
                 const gatePos = this.gates[this.nextGateIndex].pos;
                 const distM = Math.round(this.pos.distanceTo(gatePos));
@@ -6197,6 +7016,7 @@
             const euler = this._eTmp1.setFromQuaternion(this.quat, 'YXZ');
             const hdgDeg = ((Math.round((-euler.y * 180) / Math.PI) % 360) + 360) % 360;
             const meta = getLevelMeta(this.arena);
+            const curBegStep = BEGINNER_STEPS[this.beginnerStepIndex] || BEGINNER_STEPS[0];
 
             this.onStateUpdate({
                 simMode: this.simMode,
@@ -6207,6 +7027,16 @@
                 nextLevelKey: meta.nextKey,
                 levelCompleted: this.levelCompleted,
                 completedLapTime: this.completedLapTime,
+                beginnerStepIndex: this.beginnerStepIndex,
+                beginnerStepNumber: curBegStep.number,
+                beginnerTotalSteps: BEGINNER_STEPS.length,
+                beginnerStepTitle: curBegStep.title,
+                beginnerStepInstruction: curBegStep.instruction,
+                beginnerStepKeys: curBegStep.keys,
+                beginnerStepTip: curBegStep.tip,
+                beginnerProgress: this.beginnerProgress,
+                beginnerCompleted: this.beginnerCompleted,
+                beginnerToast: this.beginnerToast,
                 armed: this.armed,
                 combatWave: this.combatWave,
                 combatScore: this.combatScore,
@@ -6270,6 +7100,9 @@
                 flightMode: this.flightMode,
                 mavicSpeedTier: this.mavicSpeedTier,
                 simMode: this.simMode,
+                altitude: Math.max(0, this.pos.y - 0.45),
+                windLevel: this.windLevel,
+                timeOfDay: this.timeOfDay,
                 roll: this.smoothSticks.roll,
                 pitch: this.smoothSticks.pitch,
                 yaw: this.smoothSticks.yaw,
