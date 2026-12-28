@@ -1237,7 +1237,7 @@
 
             const w = Math.max(1, this.containerEl.clientWidth);
             const h = Math.max(1, this.containerEl.clientHeight);
-            this.camera = new THREE.PerspectiveCamera(72, w / h, 0.15, 1300);
+            this.camera = new THREE.PerspectiveCamera(72, w / h, 0.45, 1300);
 
             this.renderer = new THREE.WebGLRenderer({
                 antialias: true,
@@ -1267,8 +1267,8 @@
             this.sunLight.shadow.mapSize.set(preset.shadowMapSize, preset.shadowMapSize);
             this.sunLight.shadow.camera.near = 10;
             this.sunLight.shadow.camera.far = 380;
-            this.sunLight.shadow.bias = -0.00045;
-            this.sunLight.shadow.normalBias = 0.04;
+            this.sunLight.shadow.bias = -0.0008;
+            this.sunLight.shadow.normalBias = 0.06;
             const d = preset.shadowFrustum;
             this.sunLight.shadow.camera.left = -d;
             this.sunLight.shadow.camera.right = d;
@@ -1565,7 +1565,13 @@
             const accentMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.28, metalness: 0.35 });
             const copperMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.3, metalness: 0.85 });
             const lensGlassMat = new THREE.MeshStandardMaterial({ color: 0x0b1526, roughness: 0.08, metalness: 0.92 });
-            const bladeMat = new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.32, metalness: 0.3 });
+            const bladeMat = new THREE.MeshStandardMaterial({
+                color: 0x1f2937,
+                roughness: 0.32,
+                metalness: 0.3,
+                transparent: true,
+                opacity: 0.95,
+            });
             const rotorBlurMat = new THREE.MeshBasicMaterial({
                 map: this.textures.rotorBlur(),
                 transparent: true,
@@ -1745,7 +1751,7 @@
                 const blurMatInstance = rotorBlurMat.clone();
                 const disc = new THREE.Mesh(new THREE.PlaneGeometry(0.54, 0.54), blurMatInstance);
                 disc.rotation.x = -Math.PI / 2;
-                disc.position.y = 0.008;
+                disc.position.y = 0.018;
                 propGroup.add(disc);
 
                 propGroup.userData.dir = a.dir;
@@ -1764,10 +1770,13 @@
                     transparent: true,
                     opacity: 0.55,
                     depthWrite: false,
+                    polygonOffset: true,
+                    polygonOffsetFactor: -4,
+                    polygonOffsetUnits: -4,
                 })
             );
             this.droneGroundShadow.rotation.x = -Math.PI / 2;
-            this.droneGroundShadow.position.y = 0.06;
+            this.droneGroundShadow.position.y = 0.24;
             this.scene.add(this.droneGroundShadow);
         }
 
@@ -2055,6 +2064,9 @@
                 roughness: 0.14,
                 metalness: 0.42,
                 color: variant === 'ocean' ? 0x9be2ff : 0xb2ecf7,
+                polygonOffset: true,
+                polygonOffsetFactor: -2,
+                polygonOffsetUnits: -2,
             });
             const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, length), mat);
             mesh.rotation.x = -Math.PI / 2;
@@ -2483,10 +2495,16 @@
             // Access road behind Helipad
             const accessRoad = new THREE.Mesh(
                 new THREE.PlaneGeometry(9.5, 145),
-                new THREE.MeshStandardMaterial({ map: this.textures.asphalt(12), roughness: 0.84 })
+                new THREE.MeshStandardMaterial({
+                    map: this.textures.asphalt(12),
+                    roughness: 0.84,
+                    polygonOffset: true,
+                    polygonOffsetFactor: -1,
+                    polygonOffsetUnits: -1,
+                })
             );
             accessRoad.rotation.x = -Math.PI / 2;
-            accessRoad.position.set(0, 0.03, 78);
+            accessRoad.position.set(0, 0.08, 78);
             accessRoad.receiveShadow = true;
             this.worldGroup.add(accessRoad);
 
@@ -2544,13 +2562,19 @@
             // Scenic Training Pond with sandy shore & wooden jetty on the West side
             const shore = new THREE.Mesh(
                 new THREE.CircleGeometry(21.5, 32),
-                new THREE.MeshStandardMaterial({ map: this.textures.sand(3), roughness: 0.92 })
+                new THREE.MeshStandardMaterial({
+                    map: this.textures.sand(3),
+                    roughness: 0.92,
+                    polygonOffset: true,
+                    polygonOffsetFactor: -1,
+                    polygonOffsetUnits: -1,
+                })
             );
             shore.rotation.x = -Math.PI / 2;
-            shore.position.set(-64, 0.03, -16);
+            shore.position.set(-64, 0.06, -16);
             this.worldGroup.add(shore);
 
-            const pond = this.addAnimatedWaterSurface(-64, 0.08, -16, 36, 36, 'lake', 4, 4, 0.04, 0.03);
+            const pond = this.addAnimatedWaterSurface(-64, 0.14, -16, 36, 36, 'lake', 4, 4, 0.04, 0.03);
             pond.geometry.dispose();
             pond.geometry = new THREE.CircleGeometry(18.5, 32);
 
@@ -2696,19 +2720,31 @@
             // Main North-South Boulevard + East-West Avenue
             const roadNS = new THREE.Mesh(
                 new THREE.PlaneGeometry(20, 440),
-                new THREE.MeshStandardMaterial({ map: this.textures.asphalt(24), roughness: 0.82 })
+                new THREE.MeshStandardMaterial({
+                    map: this.textures.asphalt(24),
+                    roughness: 0.82,
+                    polygonOffset: true,
+                    polygonOffsetFactor: -2,
+                    polygonOffsetUnits: -2,
+                })
             );
             roadNS.rotation.x = -Math.PI / 2;
-            roadNS.position.set(0, 0.08, -80);
+            roadNS.position.set(0, 0.12, -80);
             roadNS.receiveShadow = true;
 
             const roadEW = new THREE.Mesh(
                 new THREE.PlaneGeometry(20, 440),
-                new THREE.MeshStandardMaterial({ map: this.textures.asphalt(24), roughness: 0.82 })
+                new THREE.MeshStandardMaterial({
+                    map: this.textures.asphalt(24),
+                    roughness: 0.82,
+                    polygonOffset: true,
+                    polygonOffsetFactor: -1,
+                    polygonOffsetUnits: -1,
+                })
             );
             roadEW.rotation.x = -Math.PI / 2;
             roadEW.rotation.z = Math.PI / 2;
-            roadEW.position.set(0, 0.06, -80);
+            roadEW.position.set(0, 0.08, -80);
             roadEW.receiveShadow = true;
             this.worldGroup.add(roadNS, roadEW);
 
@@ -2742,10 +2778,16 @@
             // Monas Grand Landscaped Park Plaza + 4 Animated Fountains
             const parkOuter = new THREE.Mesh(
                 new THREE.CircleGeometry(33, 40),
-                new THREE.MeshStandardMaterial({ color: 0x4b7444, roughness: 0.92 })
+                new THREE.MeshStandardMaterial({
+                    color: 0x4b7444,
+                    roughness: 0.92,
+                    polygonOffset: true,
+                    polygonOffsetFactor: -3,
+                    polygonOffsetUnits: -3,
+                })
             );
             parkOuter.rotation.x = -Math.PI / 2;
-            parkOuter.position.set(0, 0.09, -80);
+            parkOuter.position.set(0, 0.16, -80);
             parkOuter.receiveShadow = true;
             this.worldGroup.add(parkOuter);
 
@@ -3291,13 +3333,19 @@
             // Crystal-Clear Alpine Valley Lake spanning the central gorge
             const lakeShore = new THREE.Mesh(
                 new THREE.PlaneGeometry(178, 126),
-                new THREE.MeshStandardMaterial({ map: this.textures.sand(10), roughness: 0.92 })
+                new THREE.MeshStandardMaterial({
+                    map: this.textures.sand(10),
+                    roughness: 0.92,
+                    polygonOffset: true,
+                    polygonOffsetFactor: -1,
+                    polygonOffsetUnits: -1,
+                })
             );
             lakeShore.rotation.x = -Math.PI / 2;
-            lakeShore.position.set(0, 0.03, -84);
+            lakeShore.position.set(0, 0.06, -84);
             this.worldGroup.add(lakeShore);
 
-            this.addAnimatedWaterSurface(0, 0.09, -84, 164, 112, 'lake', 14, 10, 0.05, 0.03);
+            this.addAnimatedWaterSurface(0, 0.14, -84, 164, 112, 'lake', 14, 10, 0.05, 0.03);
 
             // ICONIC RED SUSPENSION BRIDGE (JEMBATAN GANTUNG) OVER THE ALPINE LAKE (z = -74, deck y = 15m)
             const redSteel = new THREE.MeshStandardMaterial({ color: 0xc81e1e, roughness: 0.34, metalness: 0.62 });
@@ -3747,24 +3795,42 @@
             // Dirt Supply Highways (Cross + Perimeter Road for Moving Convoys & Tanks)
             const roadNS = new THREE.Mesh(
                 new THREE.PlaneGeometry(15, 360),
-                new THREE.MeshStandardMaterial({ map: this.textures.dirtRoad(22), roughness: 0.92 })
+                new THREE.MeshStandardMaterial({
+                    map: this.textures.dirtRoad(22),
+                    roughness: 0.92,
+                    polygonOffset: true,
+                    polygonOffsetFactor: -1,
+                    polygonOffsetUnits: -1,
+                })
             );
             roadNS.rotation.x = -Math.PI / 2;
-            roadNS.position.set(0, 0.04, -100);
+            roadNS.position.set(0, 0.08, -100);
             roadNS.receiveShadow = true;
 
             const roadEW = new THREE.Mesh(
                 new THREE.PlaneGeometry(15, 360),
-                new THREE.MeshStandardMaterial({ map: this.textures.dirtRoad(22), roughness: 0.92 })
+                new THREE.MeshStandardMaterial({
+                    map: this.textures.dirtRoad(22),
+                    roughness: 0.92,
+                    polygonOffset: true,
+                    polygonOffsetFactor: -2,
+                    polygonOffsetUnits: -2,
+                })
             );
             roadEW.rotation.x = -Math.PI / 2;
             roadEW.rotation.z = Math.PI / 2;
-            roadEW.position.set(0, 0.045, -105);
+            roadEW.position.set(0, 0.12, -105);
             roadEW.receiveShadow = true;
             this.worldGroup.add(roadNS, roadEW);
 
             // Blast craters & defensive concrete barricades along trenches
-            const craterMat = new THREE.MeshStandardMaterial({ color: 0x292520, roughness: 0.98 });
+            const craterMat = new THREE.MeshStandardMaterial({
+                color: 0x292520,
+                roughness: 0.98,
+                polygonOffset: true,
+                polygonOffsetFactor: -3,
+                polygonOffsetUnits: -3,
+            });
             const barrierMat = new THREE.MeshStandardMaterial({ color: 0x78716c, roughness: 0.88 });
             const rand = mulberry32(7711);
             for (let i = 0; i < 18; i++) {
@@ -3772,7 +3838,7 @@
                 const cz = -28 - rand() * 170;
                 const crater = new THREE.Mesh(new THREE.CircleGeometry(2.5 + rand() * 3.8, 12), craterMat);
                 crater.rotation.x = -Math.PI / 2;
-                crater.position.set(cx, 0.06, cz);
+                crater.position.set(cx, 0.16, cz);
                 this.worldGroup.add(crater);
             }
             for (let i = -3; i <= 3; i++) {
@@ -4884,15 +4950,16 @@
                 this.skyDome.position.set(this.camera.position.x, 0, this.camera.position.z);
             }
 
-            // Texel-snapped directional shadow frustum following drone (updates only when moving >= 4m)
+            // Texel-snapped directional shadow frustum following drone (updates only when moving >= 8m)
             if (this.sunLight && this.sunLight.castShadow) {
-                const snapX = Math.round(this.pos.x / 4) * 4;
-                const snapZ = Math.round(this.pos.z / 4) * 4;
+                const snapX = Math.round(this.pos.x / 8) * 8;
+                const snapZ = Math.round(this.pos.z / 8) * 8;
                 if (snapX !== this._lastShadowSnapX || snapZ !== this._lastShadowSnapZ) {
                     this._lastShadowSnapX = snapX;
                     this._lastShadowSnapZ = snapZ;
                     const theme = ATMOSPHERE_THEMES[this.timeOfDay] || ATMOSPHERE_THEMES.day;
                     this.sunLight.target.position.set(snapX, 0, snapZ);
+                    this.sunLight.target.updateMatrixWorld();
                     const dir = this._vTmp1.set(...theme.sunDir).normalize();
                     this.sunLight.position.set(snapX + dir.x * 165, Math.max(40, dir.y * 165), snapZ + dir.z * 165);
                 }
@@ -5089,7 +5156,7 @@
             if (this.droneGroundShadow) {
                 const alt = Math.max(0, this.pos.y - 0.45);
                 const shadowScale = clamp(1.0 + alt * 0.075, 1.0, 3.2);
-                this.droneGroundShadow.position.set(this.pos.x, 0.14, this.pos.z);
+                this.droneGroundShadow.position.set(this.pos.x, 0.24, this.pos.z);
                 this.droneGroundShadow.scale.set(shadowScale, shadowScale, 1);
                 this.droneGroundShadow.material.opacity = clamp(0.54 - alt * 0.022, 0.0, 0.54);
             }
@@ -5107,7 +5174,6 @@
                 r.rotation.y += rpmRadPerSec * dt * r.userData.dir;
                 if (r.userData.blurMat) r.userData.blurMat.opacity = blurOpacity;
                 if (r.userData.bladeMesh && r.userData.bladeMesh.material) {
-                    r.userData.bladeMesh.material.transparent = bladeOpacity < 0.9;
                     r.userData.bladeMesh.material.opacity = bladeOpacity;
                 }
             });
@@ -5381,43 +5447,44 @@
                     ctx.restore();
                 }
 
-                // Lightweight Analog EW Jamming Interference Bands (when near active Radar Truck)
+                // Smooth Tactical EW Jamming Indicator (no harsh 60 FPS white strobe flickering!)
                 if (this.ewJamStrength > 0.08 && this.signalLostTimer <= 0) {
                     ctx.save();
-                    const bands = Math.ceil(this.ewJamStrength * 9);
-                    for (let i = 0; i < bands; i++) {
-                        const by = Math.random() * h;
-                        const bh = 2 + Math.random() * 6;
-                        ctx.fillStyle = `rgba(220, 235, 255, ${(this.ewJamStrength * 0.28).toFixed(2)})`;
-                        ctx.fillRect(0, by, w, bh);
-                    }
-                    ctx.fillStyle = 'rgba(225, 29, 72, 0.85)';
-                    ctx.fillRect(cx - 105, 68, 210, 20);
+                    const pulse = 0.5 + 0.5 * Math.sin(this.simClockSec * 4.5);
+                    const borderAlpha = clamp(this.ewJamStrength * (0.28 + pulse * 0.14), 0.08, 0.42);
+                    ctx.strokeStyle = `rgba(244, 63, 94, ${borderAlpha.toFixed(2)})`;
+                    ctx.lineWidth = 6;
+                    ctx.strokeRect(3, 3, w - 6, h - 6);
+
+                    const jamPct = Math.round(this.ewJamStrength * 100);
+                    ctx.fillStyle = 'rgba(190, 18, 60, 0.92)';
+                    ctx.fillRect(cx - 132, 68, 264, 22);
+                    ctx.strokeStyle = 'rgba(251, 113, 133, 0.85)';
+                    ctx.lineWidth = 1;
+                    ctx.strokeRect(cx - 132, 68, 264, 22);
                     ctx.fillStyle = '#FFFFFF';
                     ctx.font = 'bold 10px monospace';
                     ctx.textAlign = 'center';
-                    ctx.fillText('⚠ EW JAMMING — HANCURKAN RADAR!', cx, 81);
+                    ctx.fillText(`⚠ ZONA JAMMING RADAR EW (${jamPct}%)`, cx, 82);
                     ctx.restore();
                 }
 
-                // Authentic FPV Analog Static Burst on Kamikaze Impact (SIGNAL LOST)
+                // Clean Steady Tactical Confirmation Overlay on Kamikaze Impact (no strobing bars)
                 if (this.signalLostTimer > 0) {
                     ctx.save();
-                    ctx.fillStyle = 'rgba(8, 12, 18, 0.72)';
+                    ctx.fillStyle = 'rgba(6, 10, 16, 0.82)';
                     ctx.fillRect(0, 0, w, h);
-                    for (let i = 0; i < 48; i++) {
-                        const by = Math.random() * h;
-                        const bh = 2 + Math.random() * 14;
-                        const alpha = 0.08 + Math.random() * 0.22;
-                        ctx.fillStyle = `rgba(210, 225, 240, ${alpha.toFixed(2)})`;
-                        ctx.fillRect(0, by, w, bh);
-                    }
+
+                    const scanY = ((this.simClockSec * 140) % (h + 40)) - 20;
+                    ctx.fillStyle = 'rgba(244, 63, 94, 0.12)';
+                    ctx.fillRect(0, scanY, w, 18);
+
                     ctx.fillStyle = '#F43F5E';
-                    ctx.font = 'bold 24px monospace';
+                    ctx.font = 'bold 22px monospace';
                     ctx.textAlign = 'center';
-                    ctx.fillText('SIGNAL LOST // IMPACT CONFIRMED', cx, cy - 10);
+                    ctx.fillText('IMPACT CONFIRMED // SIGNAL LOST', cx, cy - 10);
                     ctx.fillStyle = '#FDE047';
-                    ctx.font = 'bold 14px monospace';
+                    ctx.font = 'bold 13px monospace';
                     ctx.fillText(this.signalLostMessage || 'MELUNCURKAN DRONE FPV BARU...', cx, cy + 18);
                     ctx.restore();
                 }
