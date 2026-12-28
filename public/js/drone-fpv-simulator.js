@@ -4447,6 +4447,7 @@
             if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
                 e.preventDefault();
             }
+            if (e.repeat) return;
             if (e.code === 'KeyR') {
                 if (this.simMode === 'combat') {
                     this.deployFreshDrone();
@@ -5533,7 +5534,7 @@
 
         pushTelemetry(force) {
             const now = performance.now();
-            if (!force && now - this.lastTelemetryPush < 100) return;
+            if (!force && now - this.lastTelemetryPush < 140) return;
             this.lastTelemetryPush = now;
 
             const euler = this._eTmp1.setFromQuaternion(this.quat, 'YXZ');

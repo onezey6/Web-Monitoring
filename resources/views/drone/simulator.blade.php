@@ -3,16 +3,30 @@
 @section('title', 'Simulator Drone & FPV 3D // MONITORBOS COMMAND')
 
 @section('content')
+<style>
+    .sim-hud-layer {
+        transform: translate3d(0, 0, 0);
+        -webkit-transform: translate3d(0, 0, 0);
+        backface-visibility: hidden;
+        -webkit-backface-visibility: hidden;
+        will-change: transform;
+        contain: layout style;
+    }
+    .sim-cockpit button:focus {
+        outline: none;
+    }
+</style>
 <script defer src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
 <script defer src="{{ asset('js/drone-dji-serial.js') }}?v=4"></script>
-<script defer src="{{ asset('js/drone-fpv-simulator.js') }}?v=7"></script>
+<script defer src="{{ asset('js/drone-fpv-simulator.js') }}?v=8"></script>
 
 <div x-data="droneSimulatorPage()"
      x-init="init()"
-     class="h-screen w-screen overflow-hidden flex flex-col bg-[#060D14] text-slate-100 select-none">
+     class="sim-cockpit h-screen w-screen overflow-hidden flex flex-col bg-[#060D14] text-slate-100 select-none">
 
     {{-- TOP COCKPIT COMMAND BAR --}}
-    <header class="shrink-0 min-h-[3.5rem] px-2.5 sm:px-4 py-1.5 hud-glass border-b border-cyan-500/30 flex items-center justify-between gap-2 z-30 overflow-x-auto no-scrollbar">
+    <header @click="const b = $event.target.closest('button'); if (b) b.blur();"
+            class="sim-hud-layer shrink-0 min-h-[3.5rem] px-2.5 sm:px-4 py-1.5 bg-[#060d14] border-b border-cyan-500/30 flex items-center justify-between gap-2 z-30 overflow-x-auto no-scrollbar">
         <div class="flex items-center gap-2 min-w-0">
             <a href="{{ route('drone.index') }}"
                class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-amber-500/50 bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 font-mono text-xs font-bold transition-colors shrink-0">
@@ -122,9 +136,9 @@
         </div>
 
         {{-- LEFT FLOATING TELEMETRY & FLIGHT TUNING PANEL --}}
-        <aside class="absolute top-3 left-3 z-20 w-56 max-h-[calc(100%-6.5rem)] overflow-y-auto no-scrollbar space-y-2 font-mono text-[11px]">
-            <div class="rounded-xl bg-[#060d14]/90 backdrop-blur-md border border-cyan-500/45 p-3 space-y-2 shadow-[0_12px_32px_rgba(0,0,0,0.65)]"
-                 style="background: rgba(6, 13, 20, 0.90);">
+        <aside class="sim-hud-layer absolute top-3 left-3 z-20 w-56 max-h-[calc(100%-6.5rem)] overflow-y-auto no-scrollbar space-y-2 font-mono text-[11px]">
+            <div class="rounded-xl bg-[#060d14]/95 border border-cyan-500/45 p-3 space-y-2 shadow-[0_12px_32px_rgba(0,0,0,0.65)]"
+                 style="background: rgba(6, 13, 20, 0.94);">
                 <div class="flex items-center justify-between text-[10px] text-cyan-300 font-bold"
                      :class="leftHudOpen ? 'border-b border-slate-700/80 pb-1.5' : ''">
                     <span class="tracking-wide">TELEMETRI DRONE</span>
@@ -258,10 +272,10 @@
         </aside>
 
         {{-- RIGHT FLOATING GATE CIRCUIT OR COMBAT MISSION PANEL --}}
-        <aside class="absolute top-3 right-3 z-20 w-56 max-h-[calc(100%-6.5rem)] overflow-y-auto no-scrollbar font-mono text-[11px] space-y-2">
+        <aside class="sim-hud-layer absolute top-3 right-3 z-20 w-56 max-h-[calc(100%-6.5rem)] overflow-y-auto no-scrollbar font-mono text-[11px] space-y-2">
             {{-- TRAINING MODE PANEL --}}
-            <div x-show="state.simMode === 'training'" class="rounded-xl bg-[#060d14]/90 backdrop-blur-md border border-emerald-500/45 p-3 space-y-1.5 shadow-[0_12px_32px_rgba(0,0,0,0.65)]"
-                 style="background: rgba(6, 13, 20, 0.90);">
+            <div x-show="state.simMode === 'training'" class="rounded-xl bg-[#060d14]/95 border border-emerald-500/45 p-3 space-y-1.5 shadow-[0_12px_32px_rgba(0,0,0,0.65)]"
+                 style="background: rgba(6, 13, 20, 0.94);">
                 <div class="flex items-center justify-between text-[10px] font-bold text-emerald-300"
                      :class="rightHudOpen ? 'border-b border-slate-700/80 pb-1.5' : ''">
                     <span>MISI LATIHAN GATE</span>
@@ -313,8 +327,8 @@
             </div>
 
             {{-- COMBAT MODE PANEL (FPV KAMIKAZE & TACTICAL DROP) --}}
-            <div x-show="state.simMode === 'combat'" x-cloak class="rounded-xl bg-[#12070b]/90 backdrop-blur-md border border-rose-500/55 p-3 space-y-2 shadow-[0_12px_32px_rgba(0,0,0,0.7)]"
-                 style="background: rgba(18, 7, 11, 0.92);">
+            <div x-show="state.simMode === 'combat'" x-cloak class="rounded-xl bg-[#12070b]/95 border border-rose-500/55 p-3 space-y-2 shadow-[0_12px_32px_rgba(0,0,0,0.7)]"
+                 style="background: rgba(18, 7, 11, 0.95);">
                 <div class="flex items-center justify-between text-[10px] font-bold text-rose-300"
                      :class="rightHudOpen ? 'border-b border-rose-900/70 pb-1.5' : ''">
                     <span>MISI TEMPUR FPV</span>
@@ -370,13 +384,13 @@
 
             {{-- Kill Feed Toast --}}
             <div x-show="state.simMode === 'combat' && state.lastKillFeed" x-cloak
-                 class="rounded-xl bg-amber-950/95 backdrop-blur-md border border-amber-400 px-3 py-2 text-center text-[10px] font-bold text-amber-100 shadow-lg">
+                 class="rounded-xl bg-amber-950/95 border border-amber-400 px-3 py-2 text-center text-[10px] font-bold text-amber-100 shadow-lg">
                 <span x-text="state.lastKillFeed"></span>
             </div>
 
             {{-- Level Completed Celebration Banner (Training) --}}
             <div x-show="state.simMode === 'training' && state.levelCompleted" x-cloak
-                 class="rounded-xl bg-emerald-950/95 backdrop-blur-md border border-emerald-400 p-3 space-y-2 shadow-xl">
+                 class="rounded-xl bg-emerald-950/95 border border-emerald-400 p-3 space-y-2 shadow-xl">
                 <div class="text-[11px] font-black text-emerald-300">LEVEL SELESAI!</div>
                 <div class="text-[10px] text-slate-200"
                      x-text="'Semua gate tuntas' + (state.completedLapTime ? (' dalam ' + state.completedLapTime + 's!') : '!')"></div>
@@ -434,21 +448,21 @@
         </div>
 
         {{-- BOTTOM DUAL-STICK VISUALIZER (MODE 2) + CONTROLS GUIDE --}}
-        <div class="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-1.5 pointer-events-none">
-            <div class="flex items-center gap-2.5 sm:gap-4 px-3 sm:px-4 py-2 rounded-2xl bg-[#060d14]/90 backdrop-blur-md border border-cyan-500/30 shadow-[0_12px_32px_rgba(0,0,0,0.65)]"
-                 style="background: rgba(6, 13, 20, 0.90);">
+        <div class="sim-hud-layer absolute bottom-3 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-1.5 pointer-events-none">
+            <div class="flex items-center gap-2.5 sm:gap-4 px-3 sm:px-4 py-2 rounded-2xl bg-[#060d14]/95 border border-cyan-500/30 shadow-[0_12px_32px_rgba(0,0,0,0.65)]"
+                 style="background: rgba(6, 13, 20, 0.94);">
                 {{-- Left Stick: Throttle / Yaw --}}
                 <div class="flex items-center gap-2.5">
-                    <div class="relative w-14 h-14 rounded-full border border-cyan-500/50 bg-slate-950/80">
+                    <div class="relative w-14 h-14 rounded-full border border-cyan-500/50 bg-slate-950">
                         <div class="absolute inset-x-0 top-1/2 h-px bg-cyan-500/20"></div>
                         <div class="absolute inset-y-0 left-1/2 w-px bg-cyan-500/20"></div>
-                        <div class="absolute w-3.5 h-3.5 rounded-full bg-amber-400 border border-white shadow"
-                             :style="'left:calc(50% + ' + (state.sticks.yaw * 20) + 'px - 7px); top:calc(50% - ' + (state.sticks.throttle * 20) + 'px - 7px);'"></div>
+                        <div class="absolute left-1/2 top-1/2 -ml-[7px] -mt-[7px] w-3.5 h-3.5 rounded-full bg-amber-400 border border-white shadow"
+                             :style="'transform: translate3d(' + (state.sticks.yaw * 20).toFixed(1) + 'px,' + (-state.sticks.throttle * 20).toFixed(1) + 'px,0)'"></div>
                     </div>
                     <div class="font-mono text-[10px] leading-tight">
                         <div class="text-amber-300 font-bold">STIK KIRI</div>
-                        <div class="text-slate-400">THR / YAW</div>
-                        <div class="text-slate-300">W·S / A·D</div>
+                        <div class="text-slate-300">THR / YAW</div>
+                        <div class="text-slate-200">W·S / A·D</div>
                     </div>
                 </div>
 
@@ -458,20 +472,22 @@
                 <div class="flex items-center gap-2.5">
                     <div class="font-mono text-[10px] leading-tight text-right">
                         <div class="text-cyan-300 font-bold">STIK KANAN</div>
-                        <div class="text-slate-400">PITCH / ROLL</div>
-                        <div class="text-slate-300">&uarr;&darr; / &larr;&rarr;</div>
+                        <div class="text-slate-300">PITCH / ROLL</div>
+                        <div class="text-slate-200">&uarr;&darr; / &larr;&rarr;</div>
                     </div>
-                    <div class="relative w-14 h-14 rounded-full border border-cyan-500/50 bg-slate-950/80">
+                    <div class="relative w-14 h-14 rounded-full border border-cyan-500/50 bg-slate-950">
                         <div class="absolute inset-x-0 top-1/2 h-px bg-cyan-500/20"></div>
                         <div class="absolute inset-y-0 left-1/2 w-px bg-cyan-500/20"></div>
-                        <div class="absolute w-3.5 h-3.5 rounded-full bg-cyan-400 border border-white shadow"
-                             :style="'left:calc(50% + ' + (state.sticks.roll * 20) + 'px - 7px); top:calc(50% - ' + (state.sticks.pitch * 20) + 'px - 7px);'"></div>
+                        <div class="absolute left-1/2 top-1/2 -ml-[7px] -mt-[7px] w-3.5 h-3.5 rounded-full bg-cyan-400 border border-white shadow"
+                             :style="'transform: translate3d(' + (state.sticks.roll * 20).toFixed(1) + 'px,' + (-state.sticks.pitch * 20).toFixed(1) + 'px,0)'"></div>
                     </div>
                 </div>
             </div>
 
-            <div class="hidden sm:block px-3 py-1 rounded-full bg-black/70 border border-white/10 font-mono text-[10px] text-slate-300"
-                 x-text="state.simMode === 'combat' ? 'F: Arm/Safe · G: Drop Bom · X: Detonate · Q/E: Gimbal · C: Kamera · M: Mode Terbang · R: Luncur Ulang' : 'Q/E: Gimbal Kamera · C: Ganti Kamera · M: Ganti Mode Terbang · Space: Rem Hover · R: Reset Helipad'">
+            <div class="hidden sm:block px-3.5 py-1 rounded-full bg-[#060d14]/95 border border-slate-700/80 font-mono text-[10px] text-slate-200 shadow-lg"
+                 style="background: rgba(6, 13, 20, 0.94);">
+                <span x-show="state.simMode === 'combat'" x-cloak>F: Arm/Safe &middot; G: Drop Bom &middot; X: Detonate &middot; Q/E: Gimbal &middot; C: Kamera &middot; M: Mode Terbang &middot; R: Luncur Ulang</span>
+                <span x-show="state.simMode !== 'combat'">Q/E: Gimbal Kamera &middot; C: Ganti Kamera &middot; M: Ganti Mode Terbang &middot; Space: Rem Hover &middot; R: Reset Helipad</span>
             </div>
         </div>
     </main>
@@ -725,9 +741,31 @@ function droneSimulatorPage() {
                         this.$refs.simContainer,
                         this.$refs.osdCanvas,
                         (snapshot) => {
-                            this.state = snapshot;
-                            if (snapshot.calibration && !this.remoteModalOpen) {
-                                this.cal = { ...snapshot.calibration };
+                            for (const key in snapshot) {
+                                if (key === 'calibration') continue;
+                                if (key === 'sticks') {
+                                    const s = snapshot.sticks;
+                                    const st = this.state.sticks;
+                                    if (st.throttle !== s.throttle) st.throttle = s.throttle;
+                                    if (st.yaw !== s.yaw) st.yaw = s.yaw;
+                                    if (st.pitch !== s.pitch) st.pitch = s.pitch;
+                                    if (st.roll !== s.roll) st.roll = s.roll;
+                                    continue;
+                                }
+                                if (key === 'gamepad') {
+                                    const g = snapshot.gamepad;
+                                    const gp = this.state.gamepad;
+                                    if (gp.connected !== g.connected) gp.connected = g.connected;
+                                    if (gp.name !== g.name) gp.name = g.name;
+                                    if (this.remoteModalOpen) {
+                                        gp.axes = g.axes;
+                                        gp.buttonsCount = g.buttonsCount;
+                                    }
+                                    continue;
+                                }
+                                if (this.state[key] !== snapshot[key]) {
+                                    this.state[key] = snapshot[key];
+                                }
                             }
                         }
                     );
