@@ -182,7 +182,7 @@
     </div>
 
     {{-- TOP TACTICAL TELEMETRY HEADER --}}
-    <header x-show="!commandMode" class="sticky top-0 z-30 hud-glass border-b border-slate-300/80 dark:border-cyan-500/25">
+    <header x-show="!commandMode" class="sticky top-0 z-40 hud-glass border-b border-slate-300/80 dark:border-cyan-500/25">
         <div class="w-full px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-3">
             <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
                 <button type="button"
@@ -291,7 +291,7 @@
                     </button>
 
                     <div x-show="toolsOpen" x-cloak x-transition
-                         class="absolute right-0 mt-2 w-56 rounded-xl hud-glass border border-slate-300 dark:border-cyan-500/35 shadow-2xl p-1.5 space-y-1 z-50 font-mono text-xs">
+                         class="absolute right-0 mt-2 w-56 rounded-xl bg-white/95 dark:bg-[#07110c]/95 backdrop-blur-xl border border-slate-300 dark:border-cyan-500/40 shadow-2xl p-1.5 space-y-1 z-50 font-mono text-xs">
                         <button x-show="isAdmin" type="button"
                                 @click.prevent="toolsOpen = false; syncSources()"
                                 :disabled="syncing"
