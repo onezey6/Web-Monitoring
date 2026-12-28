@@ -34,7 +34,9 @@ class DroneMonitoringTest extends TestCase
             ->assertOk()
             ->assertSee('Live Drone Portal')
             ->assertSee('Live CCTV')
-            ->assertSee('drone-ai-vision.js?v=2')
+            ->assertSee('drone-ai-vision.js?v=3')
+            ->assertSee('Scan: Udara 2×2 (SAHI)')
+            ->assertSee('Filter Udara: ON')
             ->assertSee('Kunci Target')
             ->assertSee('AUTO-ZOOM TRACK');
 

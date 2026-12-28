@@ -3,7 +3,7 @@
 @section('title', 'Live Drone Command Portal // Tactical HUD')
 
 @section('content')
-<script defer src="{{ asset('js/drone-ai-vision.js') }}?v=2"></script>
+<script defer src="{{ asset('js/drone-ai-vision.js') }}?v=3"></script>
 <div x-data="dronePortal({
         baseUrl: '{{ url('/') }}',
         initialTheme: '{{ $preference->active_theme }}',
@@ -908,6 +908,15 @@
                     </div>
 
                     <select x-show="focusAiEnabled && focusAiConfig.mode === 'object'" x-cloak
+                            x-model="focusAiConfig.scanMode" @change="applyFocusAiConfig()"
+                            title="Mode Udara (SAHI) membagi layar menjadi petak zoom agar manusia kecil dari ketinggian drone terdeteksi jauh lebih akurat"
+                            class="rounded-lg border border-emerald-500/50 bg-black/70 px-2 py-1 text-[10px] text-emerald-300 font-bold">
+                        <option value="aerial_2x2">Scan: Udara 2×2 (SAHI)</option>
+                        <option value="aerial_3x2">Scan: Udara Tinggi 3×2</option>
+                        <option value="standard">Scan: Standar (Cepat)</option>
+                    </select>
+
+                    <select x-show="focusAiEnabled && focusAiConfig.mode === 'object'" x-cloak
                             x-model="focusAiConfig.filter" @change="applyFocusAiConfig()"
                             class="rounded-lg border border-slate-700 bg-black/70 px-2 py-1 text-[10px] text-slate-200">
                         <option value="all">Target: Semua Objek</option>
@@ -920,12 +929,21 @@
                         <span>Sensitivitas:</span>
                         <select x-model.number="focusAiConfig.minScore" @change="applyFocusAiConfig()"
                                 class="rounded border border-slate-700 bg-black/70 px-1.5 py-0.5 text-cyan-300">
-                            <option value="0.28">Tinggi (28%)</option>
+                            <option value="0.20">Udara Jauh (20%)</option>
+                            <option value="0.28">Tinggi / Drone (28%)</option>
                             <option value="0.40">Standar (40%)</option>
                             <option value="0.55">Ketat (55%)</option>
                             <option value="0.70">Sangat Ketat (70%)</option>
                         </select>
                     </label>
+
+                    <button x-show="focusAiEnabled && focusAiConfig.mode === 'object'" x-cloak
+                            type="button"
+                            @click.prevent="focusAiConfig.aerialFilter = !focusAiConfig.aerialFilter; applyFocusAiConfig()"
+                            title="Menyaring salah-deteksi khas sudut atas drone (mis. orang jongkok terbaca burung atau spanduk terbaca orang)"
+                            class="px-2 py-0.5 rounded border text-[10px] cursor-pointer"
+                            :class="focusAiConfig.aerialFilter ? 'border-emerald-500/50 text-emerald-300' : 'border-slate-700 text-slate-500'"
+                            x-text="focusAiConfig.aerialFilter ? 'Filter Udara: ON' : 'Filter Udara: OFF'"></button>
 
                     <label x-show="focusAiEnabled && focusAiConfig.mode === 'object'" x-cloak
                            class="inline-flex items-center gap-1 text-[10px] text-slate-400">
@@ -1903,7 +1921,7 @@ function dronePlayerCard(drone) {
                 this.$refs.aiCanvasEl,
                 (stats) => { this.aiStats = stats; }
             );
-            this.aiRunner.setConfig({ mode: this.aiMode, filter: 'all', crowdThreshold: 15, soundEnabled: true });
+            this.aiRunner.setConfig({ mode: this.aiMode, scanMode: 'aerial_2x2', filter: 'all', minScore: 0.28, aerialFilter: true, crowdThreshold: 15, soundEnabled: true });
             await this.aiRunner.start();
         },
 
@@ -2121,7 +2139,7 @@ function dronePortal(config) {
         focusMode: 'webrtc',
         focusAiEnabled: false,
         focusAiRunner: null,
-        focusAiConfig: { mode: 'object', filter: 'all', minScore: 0.40, crowdThreshold: 15, soundEnabled: true },
+        focusAiConfig: { mode: 'object', scanMode: 'aerial_2x2', filter: 'all', minScore: 0.28, aerialFilter: true, crowdThreshold: 15, soundEnabled: true },
         focusAiStats: { loading: false, ready: false, totalObjects: 0, totalObjectsPeak: 0, people: 0, peoplePeak: 0, peopleAvg: 0, vehicles: 0, vehiclesPeak: 0, cars: 0, motorcycles: 0, heavyVehicles: 0, others: 0, hotspots: 0, hotspotsPeak: 0, hotspotAreaPct: 0, crowdAlert: false, crowdAlertsCount: 0, lockedTarget: null, durationSeconds: 0, inferenceMs: 0, summaryText: '' },
         stagedSnapshots: [],
         droneReports: [],

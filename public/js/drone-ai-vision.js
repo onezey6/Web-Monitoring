@@ -1,13 +1,13 @@
 /**
- * MonitorBos Aerial AI Vision Engine (Tahap 2 — 100% Client-Side, 0% Server Load)
+ * MonitorBos Aerial AI Vision Engine (Tahap 2.5 — Aerial SAHI Edition, 100% Client-Side, 0% Server Load)
  * Supports:
- *  - Real-time Multi-Category Object & Crowd Counter (TensorFlow.js + COCO-SSD)
- *    Tracks: Total Objek, Orang, Mobil, Motor, Bus/Truk, Lainnya + Peaks & Averages
- *  - Visual Target Lock & Multi-Frame Tracking (Click-to-Lock or Auto-Lock Primary Target)
- *    IoU + Centroid proximity tracker with smooth reticle, motion trail, re-acquire window,
- *    and Digital Auto-Zoom PiP window following the locked target
+ *  - Full SSD MobileNetV2 backbone (with automatic Lite fallback)
+ *  - SAHI (Slicing Aided Hyper Inference) Tiled Zoom Scan (2x2 & 3x2 + Full-Frame Fusion + NMS)
+ *    for dramatically higher small-human recall from drone altitude (15m–80m)
+ *  - Single-instant frame snapshot per sweep (eliminates panning ghost boxes)
+ *  - Aerial False-Positive Guard (suppresses crouching-human -> "BURUNG" & wide signboard mislabels)
+ *  - Visual Target Lock & Multi-Frame Tracking + Digital Auto-Zoom PiP
  *  - Thermal / IR / MSX Hotspot Detector & Thermal Target Lock (DJI Mavic 2 Enterprise Dual)
- *  - Pixel-accurate object-cover bounding box alignment + Watermark Snapshot & Clip Burn-In
  */
 (function (window) {
     'use strict';
@@ -15,6 +15,14 @@
     const VEHICLE_CLASSES = new Set(['car', 'motorcycle', 'bus', 'truck', 'bicycle', 'boat', 'airplane', 'train']);
     const HEAVY_VEHICLE_CLASSES = new Set(['bus', 'truck']);
     const BAG_CLASSES = new Set(['backpack', 'handbag', 'suitcase']);
+    // Classes frequently hallucinated by COCO-SSD when viewing crouching/sitting people or grass/equipment from drone altitude
+    const AERIAL_NOISE_CLASSES = new Set([
+        'bird', 'cat', 'dog', 'sheep', 'cow', 'horse', 'bear', 'elephant', 'zebra', 'giraffe',
+        'fire hydrant', 'parking meter', 'potted plant', 'bench', 'chair', 'couch', 'bed', 'dining table',
+        'kite', 'frisbee', 'sports ball', 'baseball bat', 'baseball glove', 'skateboard', 'surfboard',
+        'tennis racket', 'bottle', 'wine glass', 'cup', 'fork', 'knife', 'spoon', 'bowl', 'book',
+        'clock', 'vase', 'scissors', 'teddy bear', 'hair drier', 'toothbrush', 'toilet', 'sink',
+    ]);
 
     const LABEL_MAP = {
         person: 'ORANG',
@@ -62,6 +70,7 @@
 
     const ModelLoader = {
         model: null,
+        modelBase: 'mobilenet_v2',
         promise: null,
 
         async ensureLoaded() {
@@ -80,7 +89,15 @@
                         await window.tf.ready();
                     }
                 } catch (_) {}
-                this.model = await window.cocoSsd.load({ base: 'lite_mobilenet_v2' });
+
+                // Prefer full MobileNetV2 for much stronger aerial small-person recall; fallback to lite if unavailable
+                try {
+                    this.model = await window.cocoSsd.load({ base: 'mobilenet_v2' });
+                    this.modelBase = 'mobilenet_v2';
+                } catch (_) {
+                    this.model = await window.cocoSsd.load({ base: 'lite_mobilenet_v2' });
+                    this.modelBase = 'lite_mobilenet_v2';
+                }
                 return this.model;
             })();
 
@@ -135,6 +152,22 @@
         return { vw, vh, scale, offsetX, offsetY };
     }
 
+    function computeBoxOverlap(a, b) {
+        const x1 = Math.max(a.vx, b.vx);
+        const y1 = Math.max(a.vy, b.vy);
+        const x2 = Math.min(a.vx + a.vw, b.vx + b.vw);
+        const y2 = Math.min(a.vy + a.vh, b.vy + b.vh);
+        const inter = Math.max(0, x2 - x1) * Math.max(0, y2 - y1);
+        if (inter <= 0) return { iou: 0, ioMin: 0 };
+        const areaA = Math.max(1, a.vw * a.vh);
+        const areaB = Math.max(1, b.vw * b.vh);
+        const union = areaA + areaB - inter;
+        return {
+            iou: union > 0 ? inter / union : 0,
+            ioMin: inter / Math.min(areaA, areaB),
+        };
+    }
+
     function computeIoU(a, b) {
         const x1 = Math.max(a.x, b.x);
         const y1 = Math.max(a.y, b.y);
@@ -146,6 +179,83 @@
         return union > 0 ? inter / union : 0;
     }
 
+    /**
+     * Build overlapping SAHI tile rectangles over a frame (fw x fh).
+     */
+    function buildSahiTiles(fw, fh, cols, rows, overlap) {
+        const tiles = [];
+        const stepX = fw / (cols - overlap * (cols - 1));
+        const stepY = fh / (rows - overlap * (rows - 1));
+        const strideX = stepX * (1 - overlap);
+        const strideY = stepY * (1 - overlap);
+
+        for (let r = 0; r < rows; r++) {
+            for (let c = 0; c < cols; c++) {
+                const sx = Math.min(Math.max(0, Math.round(c * strideX)), Math.max(0, fw - Math.round(stepX)));
+                const sy = Math.min(Math.max(0, Math.round(r * strideY)), Math.max(0, fh - Math.round(stepY)));
+                const sw = Math.min(fw - sx, Math.round(stepX));
+                const sh = Math.min(fh - sy, Math.round(stepY));
+                if (sw >= 64 && sh >= 64) {
+                    tiles.push({ sx, sy, sw, sh });
+                }
+            }
+        }
+        return tiles;
+    }
+
+    /**
+     * Class-aware Non-Maximum Suppression + Containment merge for SAHI tiled detections.
+     */
+    function mergeSahiDetections(rawBoxes) {
+        if (rawBoxes.length <= 1) return rawBoxes;
+
+        const sorted = [...rawBoxes].sort((a, b) => {
+            // Slight priority for sharper zoomed-tile detections when scores are nearly tied
+            const scoreA = a.score + (a.fromTile ? 0.025 : 0);
+            const scoreB = b.score + (b.fromTile ? 0.025 : 0);
+            return scoreB - scoreA;
+        });
+
+        const kept = [];
+        for (let i = 0; i < sorted.length; i++) {
+            const cand = sorted[i];
+            let duplicate = false;
+
+            for (let j = 0; j < kept.length; j++) {
+                const ref = kept[j];
+                const sameClass = cand.cls === ref.cls;
+                const sameVehicleGroup = VEHICLE_CLASSES.has(cand.cls) && VEHICLE_CLASSES.has(ref.cls);
+                if (!sameClass && !sameVehicleGroup) continue;
+
+                const { iou, ioMin } = computeBoxOverlap(cand, ref);
+                if (iou >= 0.40 || ioMin >= 0.68) {
+                    duplicate = true;
+                    break;
+                }
+
+                // Close center proximity check for duplicate people split across adjacent tile edges
+                if (cand.cls === 'person' && ref.cls === 'person') {
+                    const cxA = cand.vx + cand.vw / 2;
+                    const cyA = cand.vy + cand.vh / 2;
+                    const cxB = ref.vx + ref.vw / 2;
+                    const cyB = ref.vy + ref.vh / 2;
+                    const dist = Math.hypot(cxA - cxB, cyA - cyB);
+                    const minDim = Math.min(cand.vw, cand.vh, ref.vw, ref.vh);
+                    if (dist < minDim * 0.55) {
+                        duplicate = true;
+                        break;
+                    }
+                }
+            }
+
+            if (!duplicate) {
+                kept.push(cand);
+            }
+        }
+
+        return kept;
+    }
+
     function formatLockDuration(sec) {
         const m = String(Math.floor(sec / 60)).padStart(2, '0');
         const s = String(sec % 60).padStart(2, '0');
@@ -153,7 +263,8 @@
     }
 
     function drawCornerBox(ctx, x, y, w, h, color, label) {
-        const corner = Math.max(8, Math.min(18, Math.min(w, h) * 0.28));
+        const corner = Math.max(6, Math.min(18, Math.min(w, h) * 0.28));
+        const compact = w < 56 || h < 56;
 
         ctx.save();
         ctx.fillStyle = color + '18';
@@ -164,7 +275,7 @@
         ctx.strokeRect(x, y, w, h);
 
         ctx.strokeStyle = color;
-        ctx.lineWidth = 2.2;
+        ctx.lineWidth = compact ? 1.8 : 2.2;
         ctx.beginPath();
         // Top-left
         ctx.moveTo(x, y + corner); ctx.lineTo(x, y); ctx.lineTo(x + corner, y);
@@ -177,18 +288,18 @@
         ctx.stroke();
 
         if (label) {
-            ctx.font = 'bold 11px monospace';
-            const padX = 6;
+            ctx.font = compact ? 'bold 9px monospace' : 'bold 11px monospace';
+            const padX = compact ? 4 : 6;
             const textW = ctx.measureText(label).width;
-            const tagH = 18;
-            const tagY = y > tagH + 4 ? y - tagH - 2 : y + 2;
+            const tagH = compact ? 14 : 18;
+            const tagY = y > tagH + 3 ? y - tagH - 2 : y + 2;
 
             ctx.fillStyle = 'rgba(5, 8, 15, 0.86)';
             ctx.fillRect(x, tagY, textW + padX * 2, tagH);
             ctx.fillStyle = color;
-            ctx.fillRect(x, tagY, 3, tagH);
+            ctx.fillRect(x, tagY, compact ? 2 : 3, tagH);
             ctx.fillStyle = '#F8FAFC';
-            ctx.fillText(label, x + padX + 1, tagY + 13);
+            ctx.fillText(label, x + padX + 1, tagY + (compact ? 10 : 13));
         }
         ctx.restore();
     }
@@ -223,7 +334,6 @@
             ctx.stroke();
             ctx.setLineDash([]);
 
-            // Trail dots
             for (let i = 0; i < trail.length; i += 3) {
                 const alpha = 0.25 + (i / trail.length) * 0.65;
                 ctx.fillStyle = isSearching ? `rgba(245, 158, 11, ${alpha})` : `rgba(251, 113, 133, ${alpha})`;
@@ -421,6 +531,8 @@
             this.busy = false;
             this.timer = null;
             this.offscreen = document.createElement('canvas');
+            this.frameCanvas = document.createElement('canvas');
+            this.tileCanvas = document.createElement('canvas');
             this.lastAlertAt = 0;
             this.sessionStartedAt = null;
             this.samples = 0;
@@ -435,9 +547,11 @@
             this.lockedTarget = null;
             this.targetSeq = 0;
             this.config = {
-                mode: 'object',      // 'object' | 'thermal'
-                filter: 'all',       // 'all' | 'person' | 'vehicle'
-                minScore: 0.40,
+                mode: 'object',          // 'object' | 'thermal'
+                scanMode: 'aerial_2x2',  // 'standard' | 'aerial_2x2' | 'aerial_3x2'
+                filter: 'all',           // 'all' | 'person' | 'vehicle'
+                minScore: 0.28,
+                aerialFilter: true,      // suppresses crouching-human -> bird/furniture hallucinations
                 crowdThreshold: 15,
                 soundEnabled: true,
                 thermalSensitivity: 'medium',
@@ -446,6 +560,8 @@
                 ready: false,
                 loading: false,
                 mode: 'object',
+                scanMode: 'aerial_2x2',
+                modelBase: 'mobilenet_v2',
                 totalObjects: 0,
                 totalObjectsPeak: 0,
                 people: 0,
@@ -507,7 +623,7 @@
                 }
             }
 
-            this.emit({ loading: false, ready: true, error: '' });
+            this.emit({ loading: false, ready: true, modelBase: ModelLoader.modelBase, error: '' });
             this.scheduleNext(80);
         }
 
@@ -610,14 +726,12 @@
             const px = ((clientX - rect.left) / Math.max(1, rect.width)) * this.canvasEl.width;
             const py = ((clientY - rect.top) / Math.max(1, rect.height)) * this.canvasEl.height;
 
-            // 1. Prefer smallest bounding box directly containing the click point
             const hits = this.lastDetections.filter((d) => px >= d.x - 8 && px <= d.x + d.w + 8 && py >= d.y - 8 && py <= d.y + d.h + 8);
             let chosen = null;
             if (hits.length > 0) {
                 hits.sort((a, b) => (a.w * a.h) - (b.w * b.h));
                 chosen = hits[0];
             } else {
-                // 2. Fallback: nearest box center within 60px radius
                 let bestDist = 60;
                 this.lastDetections.forEach((d) => {
                     const dist = Math.hypot((d.x + d.w / 2) - px, (d.y + d.h / 2) - py);
@@ -639,7 +753,6 @@
             if (!this.lastDetections.length) {
                 return { ok: false, reason: 'Belum ada objek terdeteksi untuk dikunci.' };
             }
-            // Pick highest-priority visible object (score * sqrt(area))
             const ranked = [...this.lastDetections].sort((a, b) => {
                 const scoreA = (a.score || 0.5) * Math.sqrt(Math.max(1, a.w * a.h));
                 const scoreB = (b.score || 0.5) * Math.sqrt(Math.max(1, b.w * b.h));
@@ -673,7 +786,6 @@
                 const sameClass = d.cls === cur.cls;
                 const sameGroup = (VEHICLE_CLASSES.has(d.cls) && VEHICLE_CLASSES.has(cur.cls));
 
-                // Reject objects that teleported far away with zero overlap
                 const maxJump = cur.missedFrames > 0 ? 0.24 : 0.16;
                 if (iou < 0.04 && normDist > maxJump) return;
 
@@ -740,7 +852,6 @@
             const videoW = this.videoEl.videoWidth || 1280;
             const videoH = this.videoEl.videoHeight || 720;
 
-            // Compute padded crop rectangle around the target in video pixel coordinates
             const padScale = 1.85;
             let cropW = Math.max(96, t.vw * padScale);
             let cropH = cropW * (zh / zw);
@@ -759,7 +870,6 @@
             zctx.clearRect(0, 0, zw, zh);
             zctx.drawImage(this.videoEl, sx, sy, cropW, cropH, 0, 0, zw, zh);
 
-            // Draw zoomed crosshair overlay
             const color = t.status === 'SEARCHING' ? '#F59E0B' : '#F43F5E';
             zctx.save();
             zctx.strokeStyle = color;
@@ -771,7 +881,6 @@
             zctx.moveTo(zw / 2, zh / 2 + 5); zctx.lineTo(zw / 2, zh / 2 + 14);
             zctx.stroke();
 
-            // Corner ticks
             zctx.strokeStyle = color;
             zctx.lineWidth = 2;
             const c = 10;
@@ -793,7 +902,6 @@
 
             ctx.clearRect(0, 0, cw, ch);
             this.lastDetections.forEach((d) => {
-                // Skip drawing duplicate normal box directly under an active locked target
                 if (this.lockedTarget && this.lockedTarget.status === 'LOCKED' && computeIoU(this.lockedTarget, d) > 0.55) {
                     return;
                 }
@@ -806,7 +914,13 @@
         }
 
         emit(patch) {
-            this.lastStats = { ...this.lastStats, ...patch, mode: this.config.mode };
+            this.lastStats = {
+                ...this.lastStats,
+                ...patch,
+                mode: this.config.mode,
+                scanMode: this.config.scanMode || 'aerial_2x2',
+                modelBase: ModelLoader.modelBase,
+            };
             this.onUpdate(this.lastStats);
         }
 
@@ -814,6 +928,126 @@
             if (!this.running) return;
             clearTimeout(this.timer);
             this.timer = setTimeout(() => this.tick(), ms);
+        }
+
+        /**
+         * Run either standard full-frame detection or SAHI overlapping tiled zoom inference
+         * over a single frozen snapshot of the current video frame.
+         */
+        async runObjectDetection(model, vw, vh) {
+            const scanMode = this.config.scanMode || 'aerial_2x2';
+            const minScore = Number(this.config.minScore || 0.28);
+            const isAerial = scanMode === 'aerial_2x2' || scanMode === 'aerial_3x2';
+            // Give `person` slightly deeper recall floor in aerial tiles while keeping other classes at minScore
+            const queryFloor = isAerial ? Math.max(0.16, minScore - 0.05) : minScore;
+
+            if (!isAerial) {
+                const preds = await model.detect(this.videoEl, 40, minScore);
+                return preds.map((p) => ({
+                    cls: p.class,
+                    score: p.score,
+                    vx: p.bbox[0],
+                    vy: p.bbox[1],
+                    vw: p.bbox[2],
+                    vh: p.bbox[3],
+                    fromTile: false,
+                }));
+            }
+
+            // Capture 1 consistent snapshot so panning never creates double-ghost boxes across tiles
+            const snapW = Math.min(vw, 1280);
+            const snapH = Math.round(snapW * (vh / Math.max(1, vw)));
+            if (this.frameCanvas.width !== snapW || this.frameCanvas.height !== snapH) {
+                this.frameCanvas.width = snapW;
+                this.frameCanvas.height = snapH;
+            }
+            const fctx = this.frameCanvas.getContext('2d', { alpha: false });
+            if (!fctx) return [];
+            fctx.drawImage(this.videoEl, 0, 0, snapW, snapH);
+
+            const scaleToVideoX = vw / snapW;
+            const scaleToVideoY = vh / snapH;
+            const rawBoxes = [];
+
+            // Pass 1: Full-frame sweep (catches large/close objects that span multiple tiles)
+            const fullPreds = await model.detect(this.frameCanvas, 35, queryFloor);
+            fullPreds.forEach((p) => {
+                rawBoxes.push({
+                    cls: p.class,
+                    score: p.score,
+                    vx: p.bbox[0] * scaleToVideoX,
+                    vy: p.bbox[1] * scaleToVideoY,
+                    vw: p.bbox[2] * scaleToVideoX,
+                    vh: p.bbox[3] * scaleToVideoY,
+                    fromTile: false,
+                });
+            });
+
+            // Pass 2: Zoomed overlapping SAHI tiles (makes small humans 2.6x–4.5x larger in pixel area)
+            const cols = scanMode === 'aerial_3x2' ? 3 : 2;
+            const rows = 2;
+            const overlap = scanMode === 'aerial_3x2' ? 0.22 : 0.24;
+            const tiles = buildSahiTiles(snapW, snapH, cols, rows, overlap);
+
+            const tileW = 480;
+            const tileH = 360;
+            if (this.tileCanvas.width !== tileW || this.tileCanvas.height !== tileH) {
+                this.tileCanvas.width = tileW;
+                this.tileCanvas.height = tileH;
+            }
+            const tctx = this.tileCanvas.getContext('2d', { alpha: false });
+            if (tctx) {
+                for (let i = 0; i < tiles.length; i++) {
+                    if (!this.running) return [];
+                    const tile = tiles[i];
+                    tctx.drawImage(this.frameCanvas, tile.sx, tile.sy, tile.sw, tile.sh, 0, 0, tileW, tileH);
+
+                    const tilePreds = await model.detect(this.tileCanvas, 30, queryFloor);
+                    const txScale = (tile.sw / tileW) * scaleToVideoX;
+                    const tyScale = (tile.sh / tileH) * scaleToVideoY;
+                    const baseVx = tile.sx * scaleToVideoX;
+                    const baseVy = tile.sy * scaleToVideoY;
+
+                    tilePreds.forEach((p) => {
+                        rawBoxes.push({
+                            cls: p.class,
+                            score: p.score,
+                            vx: baseVx + p.bbox[0] * txScale,
+                            vy: baseVy + p.bbox[1] * tyScale,
+                            vw: p.bbox[2] * txScale,
+                            vh: p.bbox[3] * tyScale,
+                            fromTile: true,
+                        });
+                    });
+
+                    // Yield briefly every 2 tiles to keep UI & WebRTC video playback completely silky
+                    if (i % 2 === 1) {
+                        await new Promise((r) => setTimeout(r, 0));
+                    }
+                }
+            }
+
+            // Apply aerial anti-noise & threshold guard before NMS
+            const filtered = rawBoxes.filter((b) => {
+                const isPerson = b.cls === 'person';
+                // Non-person objects must pass the user's strict minScore
+                if (!isPerson && b.score < minScore) {
+                    return false;
+                }
+                if (this.config.aerialFilter) {
+                    // Suppress low/medium-confidence hallucinations (e.g., crouching human misread as "BURUNG")
+                    if (AERIAL_NOISE_CLASSES.has(b.cls) && b.score < 0.78) {
+                        return false;
+                    }
+                    // Reject wide signboard/banner shapes falsely tagged as low-confidence "ORANG"
+                    if (isPerson && b.vh > 0 && (b.vw / b.vh) > 2.4 && b.score < 0.56) {
+                        return false;
+                    }
+                }
+                return true;
+            });
+
+            return mergeSahiDetections(filtered);
         }
 
         async tick() {
@@ -890,7 +1124,9 @@
                     const model = await ModelLoader.ensureLoaded();
                     if (!this.running) return;
 
-                    const predictions = await model.detect(this.videoEl, 35, Number(this.config.minScore || 0.40));
+                    const predictions = await this.runObjectDetection(model, vw, vh);
+                    if (!this.running) return;
+
                     let people = 0;
                     let vehicles = 0;
                     let cars = 0;
@@ -900,7 +1136,7 @@
                     const dets = [];
 
                     predictions.forEach((pred) => {
-                        const cls = pred.class;
+                        const cls = pred.cls;
                         const isPerson = cls === 'person';
                         const isVehicle = VEHICLE_CLASSES.has(cls);
 
@@ -918,11 +1154,10 @@
                             others++;
                         }
 
-                        const [bx, by, bw, bh] = pred.bbox;
-                        const x = bx * scale + offsetX;
-                        const y = by * scale + offsetY;
-                        const w = bw * scale;
-                        const h = bh * scale;
+                        const x = pred.vx * scale + offsetX;
+                        const y = pred.vy * scale + offsetY;
+                        const w = pred.vw * scale;
+                        const h = pred.vh * scale;
 
                         let color = '#A78BFA';
                         if (isPerson) color = '#10B981';
@@ -938,10 +1173,10 @@
                             y,
                             w,
                             h,
-                            vx: bx,
-                            vy: by,
-                            vw: bw,
-                            vh: bh,
+                            vx: pred.vx,
+                            vy: pred.vy,
+                            vw: pred.vw,
+                            vh: pred.vh,
                         });
                     });
 
@@ -971,7 +1206,10 @@
                     const durationSeconds = this.sessionStartedAt ? Math.max(1, Math.floor((Date.now() - this.sessionStartedAt) / 1000)) : 0;
                     const peopleAvg = Number((this.peopleSum / Math.max(1, this.samples)).toFixed(1));
                     const locked = this.serializeLockedTarget();
-                    const summaryText = `AI TOTAL ${totalObjects}: ${people} ORANG · ${vehicles} KENDARAAN${others > 0 ? ' · ' + others + ' LAIN' : ''}${locked ? ' · LOCK ' + locked.id + ' (' + locked.label + ')' : ''}`;
+                    const modeTag = this.config.scanMode === 'aerial_3x2'
+                        ? 'SAHI 3x2'
+                        : (this.config.scanMode === 'aerial_2x2' ? 'SAHI 2x2' : 'STD');
+                    const summaryText = `AI ${modeTag} (${totalObjects}): ${people} ORANG · ${vehicles} KENDARAAN${others > 0 ? ' · ' + others + ' LAIN' : ''}${locked ? ' · LOCK ' + locked.id + ' (' + locked.label + ')' : ''}`;
                     this.emit({
                         totalObjects,
                         totalObjectsPeak: this.totalObjectsPeak,
@@ -999,7 +1237,9 @@
                 // Ignore transient frame decode issues
             } finally {
                 this.busy = false;
-                const nextDelay = this.config.mode === 'thermal' ? 110 : 160;
+                const nextDelay = this.config.mode === 'thermal'
+                    ? 110
+                    : (this.config.scanMode === 'standard' ? 160 : 200);
                 this.scheduleNext(nextDelay);
             }
         }
