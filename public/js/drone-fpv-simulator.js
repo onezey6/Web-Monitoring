@@ -1323,7 +1323,7 @@
         update(throttleNorm, speedMs, airborne, opts) {
             if (!this.enabled || !this.ctx || !this.masterGain) return;
             const o = opts || {};
-            const isFpv = o.flightMode !== 'mavic_gps' || o.simMode === 'combat';
+            const isFpv = o.flightMode !== 'mavic_gps' || o.mavicSpeedTier === 'sport' || o.simMode === 'combat';
             const roll = o.roll || 0;
             const pitch = o.pitch || 0;
             const yaw = o.yaw || 0;
@@ -5088,7 +5088,13 @@
             };
 
             const stickSmoothRate =
-                this.flightMode === 'mavic_gps' ? 11.5 : this.flightMode === 'fpv_angle' ? 17.0 : 26.0;
+                this.flightMode === 'mavic_gps'
+                    ? this.mavicSpeedTier === 'sport'
+                        ? 24.0
+                        : 11.5
+                    : this.flightMode === 'fpv_angle'
+                    ? 19.0
+                    : 26.0;
             const alpha = dampFactor(stickSmoothRate, dt);
             this.smoothSticks.throttle = lerp(this.smoothSticks.throttle, this.sticks.throttle, alpha);
             this.smoothSticks.yaw = lerp(this.smoothSticks.yaw, this.sticks.yaw, alpha);
@@ -5144,10 +5150,11 @@
                     : 0;
 
             if (this.flightMode === 'mavic_gps') {
+                const isSport = this.mavicSpeedTier === 'sport';
                 const tierMap = {
-                    tripod: { maxHoriz: 7.5, maxVert: 3.6, yawRate: 1.05, tilt: 0.16, accel: 3.8 },
-                    normal: { maxHoriz: 16.5, maxVert: 6.5, yawRate: 1.85, tilt: 0.32, accel: 4.9 },
-                    sport: { maxHoriz: 28.5, maxVert: 9.5, yawRate: 2.4, tilt: 0.48, accel: 6.2 },
+                    tripod: { maxHoriz: 7.5, maxVert: 3.6, yawRate: 1.05, tilt: 0.16, accel: 3.8, vertAccel: 5.4, attRate: 8.0 },
+                    normal: { maxHoriz: 16.5, maxVert: 6.5, yawRate: 1.85, tilt: 0.32, accel: 4.9, vertAccel: 5.8, attRate: 9.0 },
+                    sport: { maxHoriz: 42.0, maxVert: 18.0, yawRate: 3.65, tilt: 0.82, accel: 12.5, vertAccel: 11.5, attRate: 18.5 },
                 };
                 const t = tierMap[this.mavicSpeedTier] || tierMap.normal;
 
@@ -5157,21 +5164,22 @@
                 const rightX = Math.cos(this.yawRad);
                 const rightZ = -Math.sin(this.yawRad);
 
-                const targetVx = (fwdX * pitch + rightX * roll) * t.maxHoriz + windX * 0.25;
-                const targetVz = (fwdZ * pitch + rightZ * roll) * t.maxHoriz + windZ * 0.25;
+                const targetVx = (fwdX * pitch + rightX * roll) * t.maxHoriz + windX * (isSport ? 0.16 : 0.25);
+                const targetVz = (fwdZ * pitch + rightZ * roll) * t.maxHoriz + windZ * (isSport ? 0.16 : 0.25);
                 const targetVy = throttle * t.maxVert;
 
                 const horizBlend = dampFactor(t.accel, dt);
-                const vertBlend = dampFactor(5.4, dt);
+                const vertBlend = dampFactor(t.vertAccel, dt);
                 this.vel.x = lerp(this.vel.x, targetVx, horizBlend);
                 this.vel.z = lerp(this.vel.z, targetVz, horizBlend);
                 this.vel.y = lerp(this.vel.y, targetVy, vertBlend);
 
-                const hoverSwayP = this.airborne ? Math.sin(this.simClockSec * 1.9) * 0.007 : 0;
-                const hoverSwayR = this.airborne ? Math.cos(this.simClockSec * 1.55) * 0.007 : 0;
-                const attBlend = dampFactor(8.0, dt);
+                const hoverSwayP = this.airborne && !isSport ? Math.sin(this.simClockSec * 1.9) * 0.007 : 0;
+                const hoverSwayR = this.airborne && !isSport ? Math.cos(this.simClockSec * 1.55) * 0.007 : 0;
+                const attBlend = dampFactor(t.attRate, dt);
+                const yawBankAssist = isSport ? -yaw * 0.18 : 0;
                 this.pitchRad = lerp(this.pitchRad, -pitch * t.tilt + hoverSwayP, attBlend);
-                this.rollRad = lerp(this.rollRad, -roll * t.tilt + hoverSwayR, attBlend);
+                this.rollRad = lerp(this.rollRad, -roll * t.tilt + yawBankAssist + hoverSwayR, attBlend);
                 this._eTmp1.set(this.pitchRad, this.yawRad, this.rollRad, 'YXZ');
                 this.quat.setFromEuler(this._eTmp1);
             } else if (this.flightMode === 'fpv_angle') {
@@ -5694,7 +5702,8 @@
                 }
             });
 
-            const isRealFpvLens = this.cameraView === 'fpv' && (this.flightMode !== 'mavic_gps' || this.simMode === 'combat');
+            const isSportFpv = this.flightMode === 'mavic_gps' && this.mavicSpeedTier === 'sport';
+            const isRealFpvLens = this.cameraView === 'fpv' && (this.flightMode !== 'mavic_gps' || isSportFpv || this.simMode === 'combat');
             const baseFov =
                 this.cameraView === 'los'
                     ? 56
@@ -5703,9 +5712,9 @@
                     : isRealFpvLens
                     ? 88
                     : 78;
-            const maxExtraFov = this.cameraView === 'los' ? 0 : isRealFpvLens ? 14 : 12;
-            const targetFov = baseFov + clamp((speedMs / 28) * maxExtraFov, 0, maxExtraFov);
-            const nextFov = lerp(this.currentFov, targetFov, dampFactor(5.5, dt));
+            const maxExtraFov = this.cameraView === 'los' ? 0 : isRealFpvLens ? 16 : 12;
+            const targetFov = baseFov + clamp((speedMs / 32) * maxExtraFov, 0, maxExtraFov);
+            const nextFov = lerp(this.currentFov, targetFov, dampFactor(isSportFpv ? 8.5 : 5.5, dt));
             if (Math.abs(nextFov - this.currentFov) > 0.02) {
                 this.currentFov = nextFov;
                 this.camera.fov = this.currentFov;
@@ -5722,14 +5731,17 @@
                 this.camera.position.set(this.pos.x, this.pos.y + hoverBobY, this.pos.z);
 
                 if (this.flightMode === 'mavic_gps') {
-                    const gimbalRad = (this.smoothGimbalPitchDeg * Math.PI) / 180 + vibX;
-                    const subtleBank = this.rollRad * 0.07 + vibY;
-                    this._eTmp1.set(gimbalRad, this.yawRad, subtleBank, 'YXZ');
+                    const gimbalRad =
+                        (this.smoothGimbalPitchDeg * Math.PI) / 180 +
+                        (isSportFpv ? this.pitchRad * 0.36 : 0) +
+                        vibX;
+                    const bankAngle = this.rollRad * (isSportFpv ? 0.68 : 0.07) + vibY;
+                    this._eTmp1.set(gimbalRad, this.yawRad, bankAngle, 'YXZ');
                     this._qTmp1.setFromEuler(this._eTmp1);
                     if (this.cameraSnapPending) {
                         this.fpvSmoothQuat.copy(this._qTmp1);
                     } else {
-                        this.fpvSmoothQuat.slerp(this._qTmp1, dampFactor(16, dt));
+                        this.fpvSmoothQuat.slerp(this._qTmp1, dampFactor(isSportFpv ? 26 : 16, dt));
                     }
                     this.camera.quaternion.copy(this.fpvSmoothQuat);
                 } else {
@@ -5753,7 +5765,7 @@
                 const desiredCamPos = this._vTmp3.copy(this.pos).add(backOffset);
                 desiredCamPos.y = Math.max(0.88, desiredCamPos.y);
 
-                const lookAhead = this._vTmp1.copy(this.pos).addScaledVector(this.vel, 0.14);
+                const lookAhead = this._vTmp1.copy(this.pos).addScaledVector(this.vel, isSportFpv ? 0.18 : 0.14);
                 lookAhead.y = Math.max(0.45, lookAhead.y + 0.18);
 
                 if (this.cameraSnapPending) {
@@ -5761,8 +5773,8 @@
                     this.chaseLookTarget.copy(lookAhead);
                     this.cameraSnapPending = false;
                 } else {
-                    this.chaseCamPos.lerp(desiredCamPos, dampFactor(7.2, dt));
-                    this.chaseLookTarget.lerp(lookAhead, dampFactor(11.5, dt));
+                    this.chaseCamPos.lerp(desiredCamPos, dampFactor(isSportFpv ? 11.5 : 7.2, dt));
+                    this.chaseLookTarget.lerp(lookAhead, dampFactor(isSportFpv ? 16.0 : 11.5, dt));
                 }
 
                 this.camera.position.copy(this.chaseCamPos);
@@ -5804,7 +5816,8 @@
 
             const cx = w / 2;
             const cy = h / 2;
-            const isRealFpvOsd = this.cameraView === 'fpv' && (this.simMode === 'combat' || this.flightMode !== 'mavic_gps');
+            const isSportFpv = this.flightMode === 'mavic_gps' && this.mavicSpeedTier === 'sport';
+            const isRealFpvOsd = this.cameraView === 'fpv' && (this.simMode === 'combat' || isSportFpv || this.flightMode !== 'mavic_gps');
 
             // 0. Subtle Wide-Angle FPV Optical Vignette (pure smooth gradient, zero flicker!)
             if (this.cameraView === 'fpv') {
@@ -5960,6 +5973,8 @@
                         ? 'ACRO'
                         : this.flightMode === 'fpv_angle'
                         ? 'ANGLE'
+                        : this.mavicSpeedTier === 'sport'
+                        ? 'SPORT FPV'
                         : 'GPS HOLD';
                 const lq = Math.max(22, Math.round(99 - this.ewJamStrength * 74));
                 const rssi = Math.round(-44 - this.ewJamStrength * 54 - clamp(this.pos.length() * 0.08, 0, 18));
@@ -6253,6 +6268,7 @@
             this.drawOsdHud();
             this.sound.update(this.smoothSticks.throttle, this.vel.length(), this.airborne, {
                 flightMode: this.flightMode,
+                mavicSpeedTier: this.mavicSpeedTier,
                 simMode: this.simMode,
                 roll: this.smoothSticks.roll,
                 pitch: this.smoothSticks.pitch,

@@ -21,7 +21,7 @@
 </style>
 <script defer src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
 <script defer src="{{ asset('js/drone-dji-serial.js') }}?v=4"></script>
-<script defer src="{{ asset('js/drone-fpv-simulator.js') }}?v=9"></script>
+<script defer src="{{ asset('js/drone-fpv-simulator.js') }}?v=10"></script>
 
 <div x-data="droneSimulatorPage()"
      x-init="init()"
@@ -175,7 +175,7 @@
         </div>
 
         {{-- REAL FULLSCREEN MINIMAL GOGGLES TELEMETRY STRIP (BOTTOM-LEFT, only when Betaflight FPV OSD is not active) --}}
-        <div x-show="realFullscreen && !fullscreenShowPanels && !(state.cameraView === 'fpv' && (state.simMode === 'combat' || state.flightMode !== 'mavic_gps'))" x-cloak
+        <div x-show="realFullscreen && !fullscreenShowPanels && !(state.cameraView === 'fpv' && (state.simMode === 'combat' || state.flightMode !== 'mavic_gps' || state.mavicSpeedTier === 'sport'))" x-cloak
              class="sim-hud-layer absolute bottom-3 left-3 z-20 pointer-events-none flex flex-wrap items-center gap-2 px-3 py-1.5 rounded-lg border border-cyan-500/35 font-mono text-[11px] text-slate-100 shadow-lg"
              style="background: rgba(6, 13, 20, 0.82);">
             <span class="font-bold text-white" x-text="'ALT ' + state.altitude + 'm'"></span>
