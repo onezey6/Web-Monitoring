@@ -22,10 +22,13 @@
 
 <div x-data="droneSimulatorPage()"
      x-init="init()"
+     @fullscreenchange.window="handleFullscreenChange()"
+     @keydown.window="handleGlobalShortcut($event)"
      class="sim-cockpit h-screen w-screen overflow-hidden flex flex-col bg-[#060D14] text-slate-100 select-none">
 
     {{-- TOP COCKPIT COMMAND BAR --}}
-    <header @click="const b = $event.target.closest('button'); if (b) b.blur();"
+    <header x-show="!realFullscreen"
+            @click="const b = $event.target.closest('button'); if (b) b.blur();"
             class="sim-hud-layer shrink-0 min-h-[3.5rem] px-2.5 sm:px-4 py-1.5 bg-[#060d14] border-b border-cyan-500/30 flex items-center justify-between gap-2 z-30 overflow-x-auto no-scrollbar">
         <div class="flex items-center gap-2 min-w-0">
             <a href="{{ route('drone.index') }}"
@@ -111,6 +114,15 @@
                     :class="soundOn ? 'border-emerald-500/60 bg-emerald-500/15 text-emerald-300' : 'border-slate-700 text-slate-400 hover:text-white'"
                     x-text="soundOn ? 'SFX ON' : 'SFX OFF'"></button>
 
+            <button type="button" @click.prevent="enterRealFullscreen()"
+                    title="Mode Full Layar Latihan Real (Sembunyikan Header & Panel · Tekan Esc untuk Keluar)"
+                    class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-cyan-400/70 bg-cyan-500/20 hover:bg-cyan-500/35 text-cyan-200 text-[11px] font-bold cursor-pointer">
+                <svg class="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" />
+                </svg>
+                <span>Full Layar</span>
+            </button>
+
             <button type="button" @click.prevent="resetDrone()"
                     title="Reset Posisi ke Helipad H (Tombol R)"
                     class="px-2.5 py-1.5 rounded-lg border border-rose-500/50 bg-rose-500/15 hover:bg-rose-500/30 text-rose-200 text-[11px] font-bold cursor-pointer">
@@ -135,8 +147,47 @@
             </div>
         </div>
 
+        {{-- REAL FULLSCREEN FLOATING MINI-CONTROLS (TOP-RIGHT) --}}
+        <div x-show="realFullscreen" x-cloak
+             @click="const b = $event.target.closest('button'); if (b) b.blur();"
+             class="sim-hud-layer absolute top-3 right-3 z-30 flex items-center gap-1.5 font-mono text-[10px] opacity-60 hover:opacity-100 transition-opacity">
+            <button type="button" @click.prevent="toggleFullscreenPanels()"
+                    title="Tampilkan / Sembunyikan Panel Telemetri & Misi (Tombol H)"
+                    class="px-2.5 py-1.5 rounded-lg border border-cyan-400/60 text-cyan-200 font-bold cursor-pointer shadow-lg"
+                    style="background: rgba(6, 13, 20, 0.88);"
+                    x-text="fullscreenShowPanels ? 'Sembunyi Panel [H]' : 'Tampil Panel [H]'"></button>
+            <button type="button" @click.prevent="cycleCameraView()"
+                    title="Ganti Sudut Kamera (Tombol C)"
+                    class="px-2.5 py-1.5 rounded-lg border border-slate-600 text-slate-200 font-bold cursor-pointer shadow-lg"
+                    style="background: rgba(6, 13, 20, 0.88);"
+                    x-text="'Kamera: ' + (state.cameraView === 'fpv' ? 'FPV' : (state.cameraView === 'chase' ? '3D' : 'LOS'))"></button>
+            <button type="button" @click.prevent="exitRealFullscreen()"
+                    title="Keluar dari Mode Full Layar (Tombol Esc)"
+                    class="px-2.5 py-1.5 rounded-lg border border-rose-500/70 text-rose-200 font-bold cursor-pointer shadow-lg"
+                    style="background: rgba(35, 8, 14, 0.90);">
+                Keluar [Esc]
+            </button>
+        </div>
+
+        {{-- REAL FULLSCREEN MINIMAL GOGGLES TELEMETRY STRIP (BOTTOM-LEFT) --}}
+        <div x-show="realFullscreen && !fullscreenShowPanels" x-cloak
+             class="sim-hud-layer absolute bottom-3 left-3 z-20 pointer-events-none flex flex-wrap items-center gap-2 px-3 py-1.5 rounded-lg border border-cyan-500/35 font-mono text-[11px] text-slate-100 shadow-lg"
+             style="background: rgba(6, 13, 20, 0.82);">
+            <span class="font-bold text-white" x-text="'ALT ' + state.altitude + 'm'"></span>
+            <span class="text-slate-500">&middot;</span>
+            <span class="font-bold text-cyan-300" x-text="state.speedKmh + ' km/h'"></span>
+            <span class="text-slate-500">&middot;</span>
+            <span class="font-bold" :class="state.batteryPct > 30 ? 'text-emerald-400' : 'text-rose-400'" x-text="'BAT ' + state.batteryPct + '%'"></span>
+            <span class="text-slate-500">&middot;</span>
+            <span class="text-amber-300 font-bold" x-text="(state.flightMode === 'mavic_gps' ? 'GMB ' + state.gimbalPitchDeg : 'TILT ' + state.fpvUptiltDeg) + '°'"></span>
+            <span class="text-slate-500">&middot;</span>
+            <span x-show="state.simMode === 'training'" class="text-emerald-300 font-bold" x-text="'GATE ' + state.nextGate + '/' + state.totalGates"></span>
+            <span x-show="state.simMode === 'combat'" x-cloak class="text-rose-300 font-bold" x-text="'TARGET ' + state.targetsDestroyed + '/' + state.totalCombatTargets + ' · SISA ' + state.dronesRemaining"></span>
+        </div>
+
         {{-- LEFT FLOATING TELEMETRY & FLIGHT TUNING PANEL --}}
-        <aside class="sim-hud-layer absolute top-3 left-3 z-20 w-56 max-h-[calc(100%-6.5rem)] overflow-y-auto no-scrollbar space-y-2 font-mono text-[11px]">
+        <aside x-show="!realFullscreen || fullscreenShowPanels"
+               class="sim-hud-layer absolute top-3 left-3 z-20 w-56 max-h-[calc(100%-6.5rem)] overflow-y-auto no-scrollbar space-y-2 font-mono text-[11px]">
             <div class="rounded-xl bg-[#060d14]/95 border border-cyan-500/45 p-3 space-y-2 shadow-[0_12px_32px_rgba(0,0,0,0.65)]"
                  style="background: rgba(6, 13, 20, 0.94);">
                 <div class="flex items-center justify-between text-[10px] text-cyan-300 font-bold"
@@ -272,7 +323,9 @@
         </aside>
 
         {{-- RIGHT FLOATING GATE CIRCUIT OR COMBAT MISSION PANEL --}}
-        <aside class="sim-hud-layer absolute top-3 right-3 z-20 w-56 max-h-[calc(100%-6.5rem)] overflow-y-auto no-scrollbar font-mono text-[11px] space-y-2">
+        <aside x-show="!realFullscreen || fullscreenShowPanels"
+               class="sim-hud-layer absolute z-20 w-56 max-h-[calc(100%-6.5rem)] overflow-y-auto no-scrollbar font-mono text-[11px] space-y-2"
+               :class="realFullscreen ? 'top-12 right-3' : 'top-3 right-3'">
             {{-- TRAINING MODE PANEL --}}
             <div x-show="state.simMode === 'training'" class="rounded-xl bg-[#060d14]/95 border border-emerald-500/45 p-3 space-y-1.5 shadow-[0_12px_32px_rgba(0,0,0,0.65)]"
                  style="background: rgba(6, 13, 20, 0.94);">
@@ -448,7 +501,8 @@
         </div>
 
         {{-- BOTTOM DUAL-STICK VISUALIZER (MODE 2) + CONTROLS GUIDE --}}
-        <div class="sim-hud-layer absolute bottom-3 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-1.5 pointer-events-none">
+        <div x-show="!realFullscreen || fullscreenShowPanels"
+             class="sim-hud-layer absolute bottom-3 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-1.5 pointer-events-none">
             <div class="flex items-center gap-2.5 sm:gap-4 px-3 sm:px-4 py-2 rounded-2xl bg-[#060d14]/95 border border-cyan-500/30 shadow-[0_12px_32px_rgba(0,0,0,0.65)]"
                  style="background: rgba(6, 13, 20, 0.94);">
                 {{-- Left Stick: Throttle / Yaw --}}
@@ -662,6 +716,8 @@ function droneSimulatorPage() {
         remoteModalOpen: false,
         leftHudOpen: true,
         rightHudOpen: true,
+        realFullscreen: false,
+        fullscreenShowPanels: false,
         djiSerial: {
             supported: true,
             connected: false,
@@ -851,6 +907,61 @@ function droneSimulatorPage() {
             simEngine?.resetCalibration();
             if (simEngine) {
                 this.cal = { ...simEngine.calibration };
+            }
+        },
+
+        triggerViewportResize() {
+            this.$nextTick(() => simEngine?.handleResize());
+            setTimeout(() => simEngine?.handleResize(), 80);
+            setTimeout(() => simEngine?.handleResize(), 240);
+        },
+
+        enterRealFullscreen() {
+            this.realFullscreen = true;
+            this.fullscreenShowPanels = false;
+            const el = document.documentElement;
+            if (el && el.requestFullscreen && !document.fullscreenElement) {
+                el.requestFullscreen().catch(() => {});
+            }
+            this.triggerViewportResize();
+        },
+
+        exitRealFullscreen() {
+            this.realFullscreen = false;
+            this.fullscreenShowPanels = false;
+            if (document.fullscreenElement && document.exitFullscreen) {
+                document.exitFullscreen().catch(() => {});
+            }
+            this.triggerViewportResize();
+        },
+
+        handleFullscreenChange() {
+            if (!document.fullscreenElement && this.realFullscreen) {
+                this.realFullscreen = false;
+                this.fullscreenShowPanels = false;
+            }
+            this.triggerViewportResize();
+        },
+
+        toggleFullscreenPanels() {
+            this.fullscreenShowPanels = !this.fullscreenShowPanels;
+        },
+
+        cycleCameraView() {
+            const order = ['fpv', 'chase', 'los'];
+            const next = order[(order.indexOf(this.state.cameraView) + 1) % order.length];
+            simEngine?.setCameraView(next);
+        },
+
+        handleGlobalShortcut(e) {
+            const tag = (e.target && e.target.tagName ? e.target.tagName : '').toUpperCase();
+            if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+            if (e.repeat) return;
+            if (e.code === 'KeyH' && this.realFullscreen) {
+                e.preventDefault();
+                this.toggleFullscreenPanels();
+            } else if (e.code === 'Escape' && this.realFullscreen && !document.fullscreenElement) {
+                this.exitRealFullscreen();
             }
         },
     };
