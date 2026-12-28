@@ -146,7 +146,7 @@
 
     const QUALITY_PRESETS = {
         low: {
-            maxDpr: 1.0,
+            maxDpr: 0.9,
             shadows: false,
             shadowMapSize: 512,
             shadowFrustum: 64,
@@ -165,7 +165,7 @@
             shadowRadius: 2.0,
             fogScale: 1.0,
             cloudCount: 10,
-            particleCount: 60,
+            particleCount: 42,
             anisotropy: 4,
             exposureBoost: 0.02,
         },
@@ -176,8 +176,8 @@
             shadowFrustum: 74,
             shadowRadius: 3.0,
             fogScale: 0.85,
-            cloudCount: 16,
-            particleCount: 140,
+            cloudCount: 14,
+            particleCount: 120,
             anisotropy: 8,
             exposureBoost: 0.04,
         },
@@ -1741,6 +1741,7 @@
             this._pendingPalms = [];
             this._lastShadowSnapX = 99999;
             this._lastShadowSnapZ = 99999;
+            this._shadowFrameSkip = 0;
 
             // Combat Mode State (FPV Kamikaze + Tactical Drop)
             this.simMode = 'training'; // 'training' | 'combat'
@@ -1859,6 +1860,8 @@
             this.renderer.toneMappingExposure = 1.08;
             this.renderer.shadowMap.enabled = preset.shadows !== false;
             this.renderer.shadowMap.type = this.quality === 'ultra' ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
+            this.renderer.shadowMap.autoUpdate = this.quality === 'ultra';
+            this.renderer.shadowMap.needsUpdate = true;
             this.containerEl.innerHTML = '';
             this.containerEl.appendChild(this.renderer.domElement);
 
@@ -1900,7 +1903,7 @@
             this.buildSkyAndClouds();
             this.buildAirParticles();
             this.buildDroneModel();
-            if (Fx && this.pbrLib && this.droneGroup) {
+            if (Fx && this.pbrLib && this.droneGroup && this.quality === 'ultra') {
                 Fx.enhanceGroupWithPbr(this.droneGroup, this.pbrLib, this.sssUniforms);
             }
             this.buildRotorWashEffects();
@@ -2108,7 +2111,8 @@
                 this.scene.fog = new THREE.FogExp2(theme.fogColor, theme.fogDensity * preset.fogScale);
             }
             if (this.renderer) {
-                this.renderer.toneMappingExposure = theme.exposure + preset.exposureBoost;
+                const gradeBoost = { cinematic: 0.02, tactical: -0.04, natural: 0.0, dramatic: 0.08 }[this.colorGrade] || 0;
+                this.renderer.toneMappingExposure = theme.exposure + preset.exposureBoost + (this.quality !== 'ultra' ? gradeBoost : 0);
             }
             if (this.skyUniforms) {
                 this.skyUniforms.uTopColor.value.setHex(theme.topColor);
@@ -2119,7 +2123,10 @@
                 this.skyUniforms.uSunGlow.value.setHex(theme.sunGlow);
                 this.skyUniforms.uStarStrength.value = theme.starStrength;
                 if (this.skyUniforms.uCloudDensity) {
-                    this.skyUniforms.uCloudDensity.value = key === 'night' ? 0.28 : theme.cloudOpacity;
+                    // Procedural per-pixel sky clouds run only on Ultra (3D clouds cover Low/HD at 60 FPS)
+                    this.skyUniforms.uCloudDensity.value = this.quality === 'ultra'
+                        ? (key === 'night' ? 0.28 : theme.cloudOpacity)
+                        : 0.0;
                 }
             }
             if (this.sssUniforms) {
@@ -2640,7 +2647,9 @@
                 const trunkInst = new THREE.InstancedMesh(trunkGeo, trunkMat, trees.length);
                 const crown1Inst = new THREE.InstancedMesh(crown1Geo, foliageMat, trees.length);
                 const crown2Inst = new THREE.InstancedMesh(crown2Geo, foliageTopMat, trees.length);
-                crown1Inst.castShadow = true;
+                if (this.quality === 'ultra') {
+                    crown1Inst.castShadow = true;
+                }
 
                 for (let i = 0; i < trees.length; i++) {
                     const t = trees[i];
@@ -2679,7 +2688,9 @@
                 const seg1Inst = new THREE.InstancedMesh(seg1Geo, trunkMat, palms.length);
                 const seg2Inst = new THREE.InstancedMesh(seg2Geo, trunkMat, palms.length);
                 const frondInst = new THREE.InstancedMesh(frondGeo, frondMat, palms.length * 6);
-                frondInst.castShadow = true;
+                if (this.quality === 'ultra') {
+                    frondInst.castShadow = true;
+                }
 
                 const parentObj = new THREE.Object3D();
                 const childObj = new THREE.Object3D();
@@ -3259,6 +3270,7 @@
             this._pendingPalms = [];
             this._lastShadowSnapX = 99999;
             this._lastShadowSnapZ = 99999;
+            this._shadowFrameSkip = 0;
 
             if (this.arena === 'beginner') {
                 this.buildBeginnerAcademyArena();
@@ -3279,10 +3291,13 @@
             }
 
             this.commitInstancedFoliage();
-            if (window.DroneSimCinematicFx && this.pbrLib) {
+            if (window.DroneSimCinematicFx && this.pbrLib && this.quality === 'ultra') {
                 window.DroneSimCinematicFx.enhanceGroupWithPbr(this.worldGroup, this.pbrLib, this.sssUniforms);
             }
             this.scene.add(this.worldGroup);
+            if (this.renderer && this.renderer.shadowMap) {
+                this.renderer.shadowMap.needsUpdate = true;
+            }
             this.applyAtmosphere(this.timeOfDay);
         }
 
@@ -5652,6 +5667,7 @@
 
         setQuality(qualityKey) {
             if (!QUALITY_PRESETS[qualityKey] || qualityKey === this.quality) return;
+            const prevQuality = this.quality;
             this.quality = qualityKey;
             const preset = QUALITY_PRESETS[qualityKey];
             saveGfxPrefs({
@@ -5665,6 +5681,7 @@
                 this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, preset.maxDpr));
                 this.renderer.shadowMap.enabled = preset.shadows !== false;
                 this.renderer.shadowMap.type = this.quality === 'ultra' ? this.THREE.PCFSoftShadowMap : this.THREE.PCFShadowMap;
+                this.renderer.shadowMap.autoUpdate = this.quality === 'ultra';
                 this.renderer.shadowMap.needsUpdate = true;
             }
             if (this.textures && this.renderer) {
@@ -5699,7 +5716,11 @@
             }
             this.rebuildClouds();
             this.buildAirParticles();
-            this.applyAtmosphere(this.timeOfDay);
+            if ((prevQuality === 'ultra') !== (this.quality === 'ultra')) {
+                this.buildArena(this.arena);
+            } else {
+                this.applyAtmosphere(this.timeOfDay);
+            }
             this.pushTelemetry(true);
         }
 
@@ -5728,6 +5749,9 @@
             });
             if (this.postFx) {
                 this.postFx.setColorGrade(grade);
+            }
+            if (this.quality !== 'ultra') {
+                this.applyAtmosphere(this.timeOfDay);
             }
             this.pushTelemetry(true);
         }
@@ -6331,6 +6355,14 @@
                     this.sunLight.target.updateMatrixWorld();
                     const dir = this._vTmp1.set(...theme.sunDir).normalize();
                     this.sunLight.position.set(snapX + dir.x * 165, Math.max(40, dir.y * 165), snapZ + dir.z * 165);
+                    if (this.renderer && this.renderer.shadowMap) {
+                        this.renderer.shadowMap.needsUpdate = true;
+                    }
+                } else if (this.quality === 'hd' && this.renderer && this.renderer.shadowMap && !this.renderer.shadowMap.autoUpdate) {
+                    this._shadowFrameSkip = (this._shadowFrameSkip + 1) % 3;
+                    if (this._shadowFrameSkip === 0) {
+                        this.renderer.shadowMap.needsUpdate = true;
+                    }
                 }
             }
 

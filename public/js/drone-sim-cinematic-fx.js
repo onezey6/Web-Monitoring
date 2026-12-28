@@ -534,8 +534,17 @@
                 this.rt.dispose();
                 this.rt = null;
             }
-            if (this.quality === 'low') return;
-            const res = this.quality === 'ultra' ? 512 : 256;
+            // Real mirrored planar reflection RT only runs on Ultra; Low & HD use zero-cost Fresnel sky reflection
+            if (this.quality !== 'ultra') {
+                this.surfaces.forEach((s) => {
+                    if (s.uniforms) {
+                        s.uniforms.tReflect.value = null;
+                        s.uniforms.uUsePlanar.value = 0.0;
+                    }
+                });
+                return;
+            }
+            const res = 256;
             this.rt = new THREE.WebGLRenderTarget(res, res, {
                 minFilter: THREE.LinearFilter,
                 magFilter: THREE.LinearFilter,
@@ -552,11 +561,6 @@
         setQuality(quality) {
             this.quality = quality || 'hd';
             this._rebuildRT();
-            if (this.quality === 'low') {
-                this.surfaces.forEach((s) => {
-                    if (s.uniforms) s.uniforms.uUsePlanar.value = 0.0;
-                });
-            }
         }
 
         clear() {
@@ -686,7 +690,7 @@
             for (let i = 0; i < this.surfaces.length; i++) {
                 this.surfaces[i].uniforms.uTime.value = timeSec;
             }
-            if (!this.rt || this.quality === 'low') return;
+            if (!this.rt || this.quality !== 'ultra') return;
 
             // Pick closest surface to camera
             let primary = this.surfaces[0];
@@ -703,11 +707,10 @@
 
             this._fwd.set(0, 0, -1).applyQuaternion(camera.quaternion);
             // Skip mirror capture when water is far away or camera is pitched skyward
-            if (bestDist > 260 || this._fwd.y > 0.45) return;
+            if (bestDist > 220 || this._fwd.y > 0.4) return;
 
-            // Throttle mirror render cadence (every 4th frame on HD, every 2nd on Ultra) for locked 60 FPS
-            const cadence = this.quality === 'ultra' ? 2 : 4;
-            this._frameSkip = (this._frameSkip + 1) % cadence;
+            // Throttle mirror render cadence (every 4th frame on Ultra)
+            this._frameSkip = (this._frameSkip + 1) % 4;
             const updateMirror = this._frameSkip === 0;
 
             const mirrorCam = this.mirrorCam;
@@ -866,18 +869,19 @@
 
         updateAtmosphere(theme, tod, quality) {
             const THREE = this.THREE;
-            const visible = quality !== 'low';
+            // Volumetric god-rays only on Ultra to preserve locked 60 FPS on Ringan & HD
+            const visible = quality === 'ultra';
             this.group.visible = visible;
             if (!visible) return;
 
             this.uniforms.uColor.value.setHex(tod === 'night' ? 0x6ea8ff : theme.sunGlow);
             const base = tod === 'sunset' ? 0.16 : tod === 'night' ? 0.08 : 0.11;
-            this.uniforms.uIntensity.value = quality === 'ultra' ? base * 1.15 : base * 0.85;
+            this.uniforms.uIntensity.value = base;
 
             const sunDir = new THREE.Vector3(...theme.sunDir).normalize();
             const up = new THREE.Vector3(0, 1, 0);
             const q = new THREE.Quaternion().setFromUnitVectors(up, sunDir);
-            const maxShafts = quality === 'ultra' ? this.shafts.length : 4;
+            const maxShafts = 4;
             for (let i = 0; i < this.shafts.length; i++) {
                 this.shafts[i].visible = i < maxShafts;
                 this.shafts[i].quaternion.copy(q);
@@ -1057,18 +1061,18 @@
         }
 
         isActive() {
-            return this.quality !== 'low' && this.rt !== null;
+            return this.quality === 'ultra' && this.rt !== null;
         }
 
         resize(width, height) {
             const THREE = this.THREE;
             const dpr = this.renderer.getPixelRatio ? this.renderer.getPixelRatio() : 1;
-            const scale = this.quality === 'ultra' ? 1.0 : 0.85;
-            const rw = Math.max(2, Math.round(width * dpr * scale));
-            const rh = Math.max(2, Math.round(height * dpr * scale));
+            const rw = Math.max(2, Math.round(width * dpr * 0.85));
+            const rh = Math.max(2, Math.round(height * dpr * 0.85));
             this.uniforms.uResolution.value.set(rw, rh);
 
-            if (this.quality === 'low') {
+            // Direct rendering (no offscreen FBO post-FX) on Low & HD for guaranteed 60 FPS
+            if (this.quality !== 'ultra') {
                 if (this.rt) {
                     this.rt.dispose();
                     this.rt = null;
@@ -1078,19 +1082,17 @@
             }
 
             this.renderer.toneMapping = THREE.NoToneMapping;
-            this.uniforms.uBloomStrength.value = this.quality === 'ultra' ? 0.24 : 0.16;
-            this.uniforms.uChromatic.value = this.quality === 'ultra' ? 0.0014 : 0.0;
+            this.uniforms.uBloomStrength.value = 0.20;
+            this.uniforms.uChromatic.value = 0.001;
 
             if (this.rt) {
                 this.rt.setSize(rw, rh);
             } else {
-                const isWebGL2 = this.renderer.capabilities && this.renderer.capabilities.isWebGL2;
-                const samples = this.quality === 'ultra' && isWebGL2 ? 2 : 0;
                 this.rt = new THREE.WebGLRenderTarget(rw, rh, {
                     minFilter: THREE.LinearFilter,
                     magFilter: THREE.LinearFilter,
                     type: THREE.UnsignedByteType,
-                    samples,
+                    samples: 0,
                 });
                 this.uniforms.tDiffuse.value = this.rt.texture;
             }
