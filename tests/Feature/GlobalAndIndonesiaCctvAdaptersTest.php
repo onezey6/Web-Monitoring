@@ -5,11 +5,18 @@ namespace Tests\Feature;
 use App\Models\User;
 use App\Services\CameraDeduplicationService;
 use App\Services\CctvAdapters\BogorKotaAdapter;
+use App\Services\CctvAdapters\GlobalCanada511Adapter;
+use App\Services\CctvAdapters\GlobalFinlandDigitrafficAdapter;
 use App\Services\CctvAdapters\GlobalHongKongAdapter;
+use App\Services\CctvAdapters\GlobalIcelandAdapter;
 use App\Services\CctvAdapters\GlobalNewZealandAdapter;
 use App\Services\CctvAdapters\GlobalSingaporeLtaAdapter;
+use App\Services\CctvAdapters\GlobalSpainDgtAdapter;
 use App\Services\CctvAdapters\GlobalUkTflAdapter;
+use App\Services\CctvAdapters\GlobalUs511Adapter;
+use App\Services\CctvAdapters\GlobalUsIowaAdapter;
 use App\Services\CctvAdapters\GlobalUsWsdotAdapter;
+use App\Services\CctvAdapters\GlobalWorldWebcamsAdapter;
 use App\Services\CctvAdapters\MagelangKotaAdapter;
 use App\Services\CctvAdapters\SurakartaKotaAdapter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -307,5 +314,158 @@ XML, 200),
             ->assertOk()
             ->assertSee('Amerika Serikat (Washington)')
             ->assertSee('Kota Bogor');
+    }
+
+    public function test_extended_global_adapters_parse_spain_iceland_finland_canada_us_and_worldcams(): void
+    {
+        Http::preventStrayRequests();
+        Http::fake([
+            'https://nap.dgt.es/datex2/v3/dgt/DevicePublication/camaras_datex2_v36.xml' => Http::response(<<<'XML'
+<?xml version="1.0" encoding="UTF-8"?>
+<d2:payload xmlns:ns2="http://levelC/schema/3/faultAndStatus" xmlns:loc="http://levelC/schema/3/locationReferencing" xmlns:lse="http://levelC/schema/3/locationReferencingSpanishExtension" xmlns:fse="http://levelC/schema/3/faultAndStatusSpanishExtension">
+  <ns2:device id="176130">
+    <ns2:pointLocation>
+      <loc:roadName>A-62</loc:roadName>
+      <loc:roadDestination>BURGOS</loc:roadDestination>
+      <loc:latitude>42.2624</loc:latitude>
+      <loc:longitude>-3.9403</loc:longitude>
+      <lse:kilometerPoint>25.3</lse:kilometerPoint>
+      <lse:province>BURGOS</lse:province>
+    </ns2:pointLocation>
+    <fse:deviceUrl>https://etraffic.dgt.es/camarasEtraffic/176130.jpg</fse:deviceUrl>
+  </ns2:device>
+</d2:payload>
+XML, 200),
+            'https://gagnaveita.vegagerdin.is/api/vefmyndavelar2014_1' => Http::response([
+                [
+                    'Myndavel' => 'Hellisheidi',
+                    'Vegheiti' => 'Hringvegur',
+                    'Skyring' => 'Hellisheidi West',
+                    'Slod' => 'https://www.vegagerdin.is/vgdata/vefmyndavelar/hellisheidi_1.jpg',
+                    'Breidd' => 64.018296,
+                    'Lengd' => -21.342636,
+                ],
+            ], 200),
+            'https://tie.digitraffic.fi/api/weathercam/v1/stations' => Http::response([
+                'features' => [
+                    [
+                        'geometry' => ['coordinates' => [23.99616, 60.05374, 0]],
+                        'properties' => [
+                            'name' => 'kt51_Inkoo',
+                            'collectionStatus' => 'GATHERING',
+                            'presets' => [['id' => 'C0150301', 'inCollection' => true]],
+                        ],
+                    ],
+                ],
+            ], 200),
+            'https://services.arcgis.com/8lRhdTsQyJpO52F1/arcgis/rest/services/Traffic_Cameras_View/FeatureServer/0/query*' => Http::response([
+                'features' => [
+                    [
+                        'attributes' => [
+                            'Desc_' => 'I-35 Ames',
+                            'VideoURL' => 'https://video.iowadot.gov/hls/ames/amtv05lb/playlist.m3u8',
+                            'ImageURL' => 'https://atmsqf.iowadot.gov/SNAPSHOTS/amtv05hd.jpeg',
+                            'REGION' => 'Ames',
+                            'latitude' => 41.979323,
+                            'longitude' => -93.571019,
+                        ],
+                    ],
+                ],
+            ], 200),
+            'https://511on.ca/map/mapIcons/Cameras' => Http::response([
+                'item2' => [['itemId' => '1', 'location' => [43.65, -79.38], 'title' => 'Toronto QEW']],
+            ], 200),
+            'https://fl511.com/map/mapIcons/Cameras' => Http::response([
+                'item2' => [['itemId' => '10', 'location' => [25.76, -80.19], 'title' => 'Miami I-95']],
+            ], 200),
+            'https://*/map/mapIcons/Cameras' => Http::response(['item2' => []], 200),
+            'https://www.youtube.com/*' => Http::response('"isLiveNow":true,"videoId":"ABCdef12345"', 200),
+        ]);
+
+        $es = app(GlobalSpainDgtAdapter::class)->fetchFeeds();
+        $this->assertNull($es['error']);
+        $this->assertCount(1, $es['items']);
+        $this->assertSame('Spanyol', $es['items'][0]['region']);
+        $this->assertSame('https://etraffic.dgt.es/camarasEtraffic/176130.jpg', $es['items'][0]['stream_url']);
+
+        $is = app(GlobalIcelandAdapter::class)->fetchFeeds();
+        $this->assertNull($is['error']);
+        $this->assertCount(1, $is['items']);
+        $this->assertSame('Islandia', $is['items'][0]['region']);
+
+        $fi = app(GlobalFinlandDigitrafficAdapter::class)->fetchFeeds();
+        $this->assertNull($fi['error']);
+        $this->assertCount(1, $fi['items']);
+        $this->assertSame('https://weathercam.digitraffic.fi/C0150301.jpg', $fi['items'][0]['stream_url']);
+
+        $ia = app(GlobalUsIowaAdapter::class)->fetchFeeds();
+        $this->assertNull($ia['error']);
+        $this->assertCount(1, $ia['items']);
+        $this->assertSame('HLS', $ia['items'][0]['stream_type']);
+        $this->assertSame('Amerika Serikat (Iowa)', $ia['items'][0]['region']);
+
+        $ca = app(GlobalCanada511Adapter::class)->fetchFeeds();
+        $this->assertNull($ca['error']);
+        $this->assertCount(1, $ca['items']);
+        $this->assertSame('Kanada', $ca['items'][0]['region']);
+        $this->assertSame('https://511on.ca/map/Cctv/1', $ca['items'][0]['stream_url']);
+
+        $us511 = app(GlobalUs511Adapter::class)->fetchFeeds();
+        $this->assertNull($us511['error']);
+        $this->assertCount(1, $us511['items']);
+        $this->assertSame('Amerika Serikat (Florida)', $us511['items'][0]['region']);
+
+        $world = app(GlobalWorldWebcamsAdapter::class)->fetchFeeds();
+        $this->assertNull($world['error']);
+        $this->assertCount(9, $world['items']);
+        $this->assertSame('https://www.youtube-nocookie.com/embed/ABCdef12345?autoplay=1&mute=1', $world['items'][0]['stream_url']);
+    }
+
+    public function test_country_filter_groups_all_us_states_and_filters_new_global_countries(): void
+    {
+        $admin = User::factory()->create();
+        $dedup = app(CameraDeduplicationService::class);
+
+        $seeds = [
+            ['name' => 'Jakarta Monas', 'region' => 'DKI Jakarta', 'source_portal' => 'jakcctv', 'stream_url' => 'https://example.com/jkt.m3u8'],
+            ['name' => 'Miami I-95', 'region' => 'Amerika Serikat (Florida)', 'source_portal' => 'us.511', 'stream_url' => 'https://example.com/fl.jpg'],
+            ['name' => 'Ames I-35', 'region' => 'Amerika Serikat (Iowa)', 'source_portal' => 'us.iowa', 'stream_url' => 'https://example.com/ia.m3u8'],
+            ['name' => 'Madrid A-1', 'region' => 'Spanyol', 'source_portal' => 'es.dgt', 'stream_url' => 'https://example.com/es.jpg'],
+            ['name' => 'Toronto QEW', 'region' => 'Kanada', 'source_portal' => 'ca.511', 'stream_url' => 'https://example.com/ca.jpg'],
+            ['name' => 'Mekkah Haram', 'region' => 'Arab Saudi', 'source_portal' => 'global.worldcams', 'stream_url' => 'https://www.youtube-nocookie.com/embed/IsJTAdC3-Jw'],
+        ];
+
+        foreach ($seeds as $seed) {
+            $dedup->storeOrMerge(array_merge([
+                'category' => 'Publik',
+                'location' => $seed['region'],
+            ], $seed));
+        }
+
+        $this->actingAs($admin)
+            ->getJson('/api/cameras?country=Amerika%20Serikat')
+            ->assertOk()
+            ->assertJsonCount(2, 'data');
+
+        $this->actingAs($admin)
+            ->getJson('/api/cameras?country=Spanyol')
+            ->assertOk()
+            ->assertJsonCount(1, 'data');
+
+        $this->actingAs($admin)
+            ->getJson('/api/cameras?country=Kanada')
+            ->assertOk()
+            ->assertJsonCount(1, 'data');
+
+        $this->actingAs($admin)
+            ->getJson('/api/cameras?country=Arab%20Saudi')
+            ->assertOk()
+            ->assertJsonCount(1, 'data');
+
+        $this->actingAs($admin)
+            ->getJson('/api/cameras?country=Indonesia')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.region', 'DKI Jakarta');
     }
 }

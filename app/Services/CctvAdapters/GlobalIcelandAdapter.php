@@ -23,8 +23,9 @@ class GlobalIcelandAdapter extends AbstractPortalAdapter
     {
         try {
             $response = $this->httpClient()
-                ->connectTimeout(10)
+                ->connectTimeout(12)
                 ->timeout(25)
+                ->retry(2, 1200, throw: false)
                 ->get(self::ENDPOINT);
 
             if (! $response->successful()) {
