@@ -2,6 +2,7 @@
 
 namespace App\Services\CctvAdapters;
 
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
@@ -22,9 +23,13 @@ class GlobalNewZealandAdapter extends AbstractPortalAdapter
     public function fetchFeeds(): array
     {
         try {
-            $response = $this->httpClient()
-                ->connectTimeout(8)
-                ->timeout(20)
+            $response = Http::connectTimeout(10)
+                ->timeout(25)
+                ->withHeaders([
+                    'User-Agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+                    'Accept' => 'application/xml, text/xml',
+                ])
+                ->withOptions(['verify' => false])
                 ->get(self::ENDPOINT);
 
             if (! $response->successful()) {
@@ -34,7 +39,8 @@ class GlobalNewZealandAdapter extends AbstractPortalAdapter
                 ];
             }
 
-            $xml = @simplexml_load_string($response->body());
+            $body = ltrim($response->body(), "\xEF\xBB\xBF \t\r\n");
+            $xml = @simplexml_load_string($body, 'SimpleXMLElement', LIBXML_NOCDATA | LIBXML_RECOVER);
             if ($xml === false || ! isset($xml->camera)) {
                 return ['items' => [], 'error' => 'Gagal membaca XML kamera dari NZTA.'];
             }
@@ -56,10 +62,10 @@ class GlobalNewZealandAdapter extends AbstractPortalAdapter
 
                 $streamUrl = str_starts_with($imgPath, 'http')
                     ? $imgPath
-                    : 'https://trafficnz.info/' . ltrim($imgPath, '/');
+                    : 'https://trafficnz.info/'.ltrim($imgPath, '/');
 
                 $displayName = $name !== '' ? $name : $desc;
-                $location = trim(($nzRegion !== '' ? "{$nzRegion}, New Zealand" : 'New Zealand') . ($desc !== '' ? " — {$desc}" : ''));
+                $location = trim(($nzRegion !== '' ? "{$nzRegion}, New Zealand" : 'New Zealand').($desc !== '' ? " — {$desc}" : ''));
 
                 $items[] = [
                     'name' => $displayName,
