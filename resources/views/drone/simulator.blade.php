@@ -5,23 +5,20 @@
 @section('content')
 <style>
     .sim-hud-layer {
-        transform: translate3d(0, 0, 0);
-        -webkit-transform: translate3d(0, 0, 0);
+        isolation: isolate;
         backface-visibility: hidden;
         -webkit-backface-visibility: hidden;
-        will-change: transform;
-        contain: layout style;
+        -webkit-font-smoothing: antialiased;
+        text-rendering: geometricPrecision;
+        contain: layout style paint;
     }
     .sim-cockpit button:focus {
         outline: none;
     }
-    .sim-real-fpv-cam canvas {
-        filter: contrast(1.09) saturate(0.80) brightness(1.02);
-    }
 </style>
 <script defer src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
 <script defer src="{{ asset('js/drone-dji-serial.js') }}?v=4"></script>
-<script defer src="{{ asset('js/drone-fpv-simulator.js') }}?v=11"></script>
+<script defer src="{{ asset('js/drone-fpv-simulator.js') }}?v=12"></script>
 
 <div x-data="droneSimulatorPage()"
      x-init="init()"
@@ -142,10 +139,10 @@
 
     {{-- MAIN 3D FLIGHT VIEWPORT --}}
     <main class="relative flex-1 min-h-0 overflow-hidden bg-[#08131d]">
-        {{-- Three.js WebGL Mount --}}
+        {{-- Three.js WebGL Mount (no CSS filter on 60 FPS WebGL canvas so Chromium compositor never flickers overlapping text) --}}
         <div x-ref="simContainer"
-             class="absolute inset-0 w-full h-full"
-             :class="realCamFilter && (state.simMode === 'combat' || state.cameraView === 'fpv') ? 'sim-real-fpv-cam' : ''"></div>
+             class="absolute inset-0 w-full h-full z-0"
+             style="isolation: isolate;"></div>
 
         {{-- Artificial Horizon & Gate Indicator Canvas --}}
         <canvas x-ref="osdCanvas" class="absolute inset-0 w-full h-full pointer-events-none z-10"></canvas>
@@ -161,34 +158,34 @@
         {{-- REAL FULLSCREEN FLOATING MINI-CONTROLS (TOP-RIGHT) --}}
         <div x-show="realFullscreen" x-cloak
              @click="const b = $event.target.closest('button'); if (b) b.blur();"
-             class="sim-hud-layer absolute top-3 right-3 z-30 flex items-center gap-1.5 font-mono text-[10px] opacity-60 hover:opacity-100 transition-opacity">
+             class="sim-hud-layer absolute top-3 right-3 z-30 flex items-center gap-1.5 font-mono text-[10px]">
             <button type="button" @click.prevent="toggleFullscreenPanels()"
                     title="Tampilkan / Sembunyikan Panel Telemetri & Misi (Tombol H)"
                     class="px-2.5 py-1.5 rounded-lg border border-cyan-400/60 text-cyan-200 font-bold cursor-pointer shadow-lg"
-                    style="background: rgba(6, 13, 20, 0.88);"
+                    style="background-color: #071018;"
                     x-text="fullscreenShowPanels ? 'Sembunyi Panel [H]' : 'Tampil Panel [H]'"></button>
             <button type="button" @click.prevent="cycleCameraView()"
                     title="Ganti Sudut Kamera (Tombol C)"
                     class="px-2.5 py-1.5 rounded-lg border border-slate-600 text-slate-200 font-bold cursor-pointer shadow-lg"
-                    style="background: rgba(6, 13, 20, 0.88);"
+                    style="background-color: #071018;"
                     x-text="'Kamera: ' + (state.cameraView === 'fpv' ? 'FPV' : (state.cameraView === 'chase' ? '3D' : 'LOS'))"></button>
             <button type="button" @click.prevent="exitRealFullscreen()"
                     title="Keluar dari Mode Full Layar (Tombol Esc)"
                     class="px-2.5 py-1.5 rounded-lg border border-rose-500/70 text-rose-200 font-bold cursor-pointer shadow-lg"
-                    style="background: rgba(35, 8, 14, 0.90);">
+                    style="background-color: #23080e;">
                 Keluar [Esc]
             </button>
         </div>
 
         {{-- REAL FULLSCREEN MINIMAL GOGGLES TELEMETRY STRIP (BOTTOM-LEFT, only when Betaflight FPV OSD is not active) --}}
         <div x-show="realFullscreen && !fullscreenShowPanels && !(state.cameraView === 'fpv' && (state.simMode === 'combat' || state.flightMode !== 'mavic_gps' || state.mavicSpeedTier === 'sport'))" x-cloak
-             class="sim-hud-layer absolute bottom-3 left-3 z-20 pointer-events-none flex flex-wrap items-center gap-2 px-3 py-1.5 rounded-lg border border-cyan-500/35 font-mono text-[11px] text-slate-100 shadow-lg"
-             style="background: rgba(6, 13, 20, 0.82);">
+             class="sim-hud-layer absolute bottom-3 left-3 z-20 pointer-events-none flex flex-wrap items-center gap-2 px-3 py-1.5 rounded-lg border border-cyan-500/40 font-mono text-[11px] text-slate-100 shadow-lg"
+             style="background-color: #071018;">
             <span class="font-bold text-white" x-text="'ALT ' + state.altitude + 'm'"></span>
             <span class="text-slate-500">&middot;</span>
             <span class="font-bold text-cyan-300" x-text="state.speedKmh + ' km/h'"></span>
             <span class="text-slate-500">&middot;</span>
-            <span class="font-bold" :class="state.batteryPct > 30 ? 'text-emerald-400' : 'text-rose-400'" x-text="'BAT ' + state.batteryPct + '%'"></span>
+            <span class="font-bold" :style="{ color: state.batteryPct > 30 ? '#34d399' : '#fb7185' }" x-text="'BAT ' + state.batteryPct + '%'"></span>
             <span class="text-slate-500">&middot;</span>
             <span class="text-amber-300 font-bold" x-text="(state.flightMode === 'mavic_gps' ? 'GMB ' + state.gimbalPitchDeg : 'TILT ' + state.fpvUptiltDeg) + '°'"></span>
             <span class="text-slate-500">&middot;</span>
@@ -200,41 +197,44 @@
         {{-- LEFT FLOATING TELEMETRY & FLIGHT TUNING PANEL --}}
         <aside x-show="!realFullscreen || fullscreenShowPanels"
                class="sim-hud-layer absolute top-3 left-3 z-20 w-56 max-h-[calc(100%-6.5rem)] overflow-y-auto no-scrollbar space-y-2 font-mono text-[11px]">
-            <div class="rounded-xl bg-[#060d14]/95 border border-cyan-500/45 p-3 space-y-2 shadow-[0_12px_32px_rgba(0,0,0,0.65)]"
-                 style="background: rgba(6, 13, 20, 0.94);">
+            <div class="rounded-xl border border-cyan-500/45 p-3 space-y-2 shadow-[0_12px_32px_rgba(0,0,0,0.7)]"
+                 style="background-color: #071018;">
                 <div class="flex items-center justify-between text-[10px] text-cyan-300 font-bold"
-                     :class="leftHudOpen ? 'border-b border-slate-700/80 pb-1.5' : ''">
+                     :style="leftHudOpen ? 'border-bottom:1px solid rgba(51,65,85,0.85);padding-bottom:6px' : ''">
                     <span class="tracking-wide">TELEMETRI DRONE</span>
                     <div class="flex items-center gap-1.5">
                         <span class="px-1.5 py-0.5 rounded text-[9px] font-bold"
-                              :class="state.fps >= 50 ? 'bg-emerald-500/25 text-emerald-300' : (state.fps >= 30 ? 'bg-amber-500/25 text-amber-300' : 'bg-rose-500/25 text-rose-300')"
+                              :style="{
+                                  backgroundColor: state.fps >= 50 ? '#064e3b' : (state.fps >= 30 ? '#451a03' : '#4c0519'),
+                                  color: state.fps >= 50 ? '#6ee7b7' : (state.fps >= 30 ? '#fcd34d' : '#fda4af')
+                              }"
                               x-text="state.fps + ' FPS'"></span>
                         <span x-text="state.airborne ? 'TERBANG' : 'DARAT'"
-                              :class="state.airborne ? 'text-emerald-400' : 'text-amber-300'"></span>
+                              :style="{ color: state.airborne ? '#34d399' : '#fcd34d' }"></span>
                         <button type="button" @click.prevent="leftHudOpen = !leftHudOpen"
                                 :title="leftHudOpen ? 'Sembunyikan Panel Telemetri' : 'Tampilkan Panel Telemetri'"
-                                class="ml-0.5 px-1.5 py-0.5 rounded border border-slate-600 bg-slate-800/90 hover:border-cyan-400 text-slate-200 text-[9px] leading-none cursor-pointer"
+                                class="ml-0.5 px-1.5 py-0.5 rounded border border-slate-600 bg-slate-800 hover:border-cyan-400 text-slate-200 text-[9px] leading-none cursor-pointer"
                                 x-text="leftHudOpen ? '−' : '+'"></button>
                     </div>
                 </div>
 
                 <div x-show="leftHudOpen" class="space-y-2">
                 <div class="grid grid-cols-2 gap-1.5">
-                    <div class="rounded-lg bg-slate-900/90 border border-slate-700/70 px-2 py-1.5">
+                    <div class="rounded-lg border border-slate-700/80 px-2 py-1.5" style="background-color: #0f1a24;">
                         <div class="text-[9px] text-slate-300 font-semibold">TINGGI (ALT)</div>
                         <div class="text-sm font-bold text-white" x-text="state.altitude + ' m'"></div>
                     </div>
-                    <div class="rounded-lg bg-slate-900/90 border border-slate-700/70 px-2 py-1.5">
+                    <div class="rounded-lg border border-slate-700/80 px-2 py-1.5" style="background-color: #0f1a24;">
                         <div class="text-[9px] text-slate-300 font-semibold">KECEPATAN</div>
                         <div class="text-sm font-bold text-cyan-300" x-text="state.speedKmh + ' km/h'"></div>
                     </div>
-                    <div class="rounded-lg bg-slate-900/90 border border-slate-700/70 px-2 py-1.5">
+                    <div class="rounded-lg border border-slate-700/80 px-2 py-1.5" style="background-color: #0f1a24;">
                         <div class="text-[9px] text-slate-300 font-semibold">BATERAI</div>
                         <div class="text-sm font-bold"
-                             :class="state.batteryPct > 30 ? 'text-emerald-400' : 'text-rose-400'"
+                             :style="{ color: state.batteryPct > 30 ? '#34d399' : '#fb7185' }"
                              x-text="state.batteryPct + '%'"></div>
                     </div>
-                    <div class="rounded-lg bg-slate-900/90 border border-slate-700/70 px-2 py-1.5">
+                    <div class="rounded-lg border border-slate-700/80 px-2 py-1.5" style="background-color: #0f1a24;">
                         <div class="text-[9px] text-slate-300 font-semibold" x-text="state.flightMode === 'mavic_gps' ? 'GIMBAL' : 'UPTILT'"></div>
                         <div class="text-sm font-bold text-amber-300"
                              x-text="(state.flightMode === 'mavic_gps' ? state.gimbalPitchDeg : state.fpvUptiltDeg) + '°'"></div>
@@ -347,8 +347,8 @@
 
             {{-- BEGINNER ACADEMY 7-STEP INTERACTIVE PANEL --}}
             <div x-show="state.simMode === 'beginner'" x-cloak
-                 class="rounded-xl bg-[#060d14]/95 border border-cyan-400/55 p-3 space-y-2.5 shadow-[0_12px_32px_rgba(0,0,0,0.7)]"
-                 style="background: rgba(6, 13, 20, 0.95);">
+                 class="rounded-xl border border-cyan-400/55 p-3 space-y-2.5 shadow-[0_12px_32px_rgba(0,0,0,0.75)]"
+                 style="background-color: #071018;">
                 <div class="flex items-center justify-between text-[10px] font-bold text-cyan-300"
                      :class="rightHudOpen ? 'border-b border-slate-700/80 pb-1.5' : ''">
                     <span>AKADEMI PILOT PEMULA</span>
@@ -425,8 +425,8 @@
             </div>
 
             {{-- TRAINING MODE PANEL --}}
-            <div x-show="state.simMode === 'training'" class="rounded-xl bg-[#060d14]/95 border border-emerald-500/45 p-3 space-y-1.5 shadow-[0_12px_32px_rgba(0,0,0,0.65)]"
-                 style="background: rgba(6, 13, 20, 0.94);">
+            <div x-show="state.simMode === 'training'" class="rounded-xl border border-emerald-500/45 p-3 space-y-1.5 shadow-[0_12px_32px_rgba(0,0,0,0.7)]"
+                 style="background-color: #071018;">
                 <div class="flex items-center justify-between text-[10px] font-bold text-emerald-300"
                      :class="rightHudOpen ? 'border-b border-slate-700/80 pb-1.5' : ''">
                     <span>MISI LATIHAN GATE</span>
@@ -478,8 +478,8 @@
             </div>
 
             {{-- COMBAT MODE PANEL (FPV KAMIKAZE & TACTICAL DROP) --}}
-            <div x-show="state.simMode === 'combat'" x-cloak class="rounded-xl bg-[#12070b]/95 border border-rose-500/55 p-3 space-y-2 shadow-[0_12px_32px_rgba(0,0,0,0.7)]"
-                 style="background: rgba(18, 7, 11, 0.95);">
+            <div x-show="state.simMode === 'combat'" x-cloak class="rounded-xl border border-rose-500/55 p-3 space-y-2 shadow-[0_12px_32px_rgba(0,0,0,0.75)]"
+                 style="background-color: #14080d;">
                 <div class="flex items-center justify-between text-[10px] font-bold text-rose-300"
                      :class="rightHudOpen ? 'border-b border-rose-900/70 pb-1.5' : ''">
                     <span>MISI TEMPUR FPV</span>
@@ -500,7 +500,7 @@
                     </div>
                     <div class="flex justify-between">
                         <span class="text-slate-300">Drone FPV Sisa:</span>
-                        <span class="font-bold" :class="state.dronesRemaining > 2 ? 'text-amber-300' : 'text-rose-400'" x-text="state.dronesRemaining + ' unit'"></span>
+                        <span class="font-bold" :style="{ color: state.dronesRemaining > 2 ? '#fcd34d' : '#fb7185' }" x-text="state.dronesRemaining + ' unit'"></span>
                     </div>
                     <div class="flex justify-between">
                         <span class="text-slate-300">Skor Tempur:</span>
@@ -624,11 +624,11 @@
             </div>
         </div>
 
-        {{-- BOTTOM DUAL-STICK VISUALIZER (MODE 2) + CONTROLS GUIDE --}}
+        {{-- BOTTOM DUAL-STICK VISUALIZER (MODE 2) — Isolated from static shortcut bar below --}}
         <div x-show="!realFullscreen || fullscreenShowPanels"
-             class="sim-hud-layer absolute bottom-3 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-1.5 pointer-events-none">
-            <div class="flex items-center gap-2.5 sm:gap-4 px-3 sm:px-4 py-2 rounded-2xl bg-[#060d14]/95 border border-cyan-500/30 shadow-[0_12px_32px_rgba(0,0,0,0.65)]"
-                 style="background: rgba(6, 13, 20, 0.94);">
+             class="sim-hud-layer absolute bottom-11 inset-x-0 z-20 flex justify-center pointer-events-none">
+            <div class="flex items-center gap-2.5 sm:gap-4 px-3 sm:px-4 py-2 rounded-2xl border border-cyan-500/35 shadow-[0_12px_32px_rgba(0,0,0,0.7)]"
+                 style="background-color: #071018;">
                 {{-- Left Stick: Throttle / Yaw --}}
                 <div class="flex items-center gap-2.5">
                     <div class="relative w-14 h-14 rounded-full border border-cyan-500/50 bg-slate-950">
@@ -661,9 +661,13 @@
                     </div>
                 </div>
             </div>
+        </div>
 
-            <div class="hidden sm:block px-3.5 py-1 rounded-full bg-[#060d14]/95 border border-slate-700/80 font-mono text-[10px] text-slate-200 shadow-lg"
-                 style="background: rgba(6, 13, 20, 0.94);">
+        {{-- STATIC BOTTOM SHORTCUT GUIDE PILL (100% Opaque Solid Layer — Zero Dynamic Children) --}}
+        <div x-show="!realFullscreen || fullscreenShowPanels"
+             class="sim-hud-layer hidden sm:flex absolute bottom-2.5 inset-x-0 z-20 justify-center pointer-events-none">
+            <div class="px-3.5 py-1 rounded-full border border-slate-700 font-mono text-[10px] text-slate-200 shadow-lg"
+                 style="background-color: #071018;">
                 <span x-show="state.simMode === 'combat'" x-cloak>F: Arm/Safe &middot; G: Drop Bom &middot; X: Detonate &middot; Q/E: Gimbal &middot; C: Kamera &middot; M: Mode Terbang &middot; R: Luncur Ulang</span>
                 <span x-show="state.simMode !== 'combat'">Q/E: Gimbal Kamera &middot; C: Ganti Kamera &middot; M: Ganti Mode Terbang &middot; Space: Rem Hover &middot; R: Reset Helipad</span>
             </div>
