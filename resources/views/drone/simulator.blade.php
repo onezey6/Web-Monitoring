@@ -15,10 +15,13 @@
     .sim-cockpit button:focus {
         outline: none;
     }
+    .sim-real-fpv-cam canvas {
+        filter: contrast(1.09) saturate(0.80) brightness(1.02);
+    }
 </style>
 <script defer src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
 <script defer src="{{ asset('js/drone-dji-serial.js') }}?v=4"></script>
-<script defer src="{{ asset('js/drone-fpv-simulator.js') }}?v=8"></script>
+<script defer src="{{ asset('js/drone-fpv-simulator.js') }}?v=9"></script>
 
 <div x-data="droneSimulatorPage()"
      x-init="init()"
@@ -134,7 +137,9 @@
     {{-- MAIN 3D FLIGHT VIEWPORT --}}
     <main class="relative flex-1 min-h-0 overflow-hidden bg-[#08131d]">
         {{-- Three.js WebGL Mount --}}
-        <div x-ref="simContainer" class="absolute inset-0 w-full h-full"></div>
+        <div x-ref="simContainer"
+             class="absolute inset-0 w-full h-full"
+             :class="realCamFilter && (state.simMode === 'combat' || state.cameraView === 'fpv') ? 'sim-real-fpv-cam' : ''"></div>
 
         {{-- Artificial Horizon & Gate Indicator Canvas --}}
         <canvas x-ref="osdCanvas" class="absolute inset-0 w-full h-full pointer-events-none z-10"></canvas>
@@ -169,8 +174,8 @@
             </button>
         </div>
 
-        {{-- REAL FULLSCREEN MINIMAL GOGGLES TELEMETRY STRIP (BOTTOM-LEFT) --}}
-        <div x-show="realFullscreen && !fullscreenShowPanels" x-cloak
+        {{-- REAL FULLSCREEN MINIMAL GOGGLES TELEMETRY STRIP (BOTTOM-LEFT, only when Betaflight FPV OSD is not active) --}}
+        <div x-show="realFullscreen && !fullscreenShowPanels && !(state.cameraView === 'fpv' && (state.simMode === 'combat' || state.flightMode !== 'mavic_gps'))" x-cloak
              class="sim-hud-layer absolute bottom-3 left-3 z-20 pointer-events-none flex flex-wrap items-center gap-2 px-3 py-1.5 rounded-lg border border-cyan-500/35 font-mono text-[11px] text-slate-100 shadow-lg"
              style="background: rgba(6, 13, 20, 0.82);">
             <span class="font-bold text-white" x-text="'ALT ' + state.altitude + 'm'"></span>
@@ -305,7 +310,13 @@
 
                 {{-- Graphics Quality Preset Selector --}}
                 <div class="pt-1 space-y-1">
-                    <div class="text-[9px] text-slate-300 font-semibold tracking-wide">KUALITAS GRAFIK</div>
+                    <div class="flex items-center justify-between text-[9px] text-slate-300 font-semibold tracking-wide">
+                        <span>KUALITAS GRAFIK</span>
+                        <button type="button" @click.prevent="realCamFilter = !realCamFilter"
+                                class="px-1.5 py-0.5 rounded border text-[9px] font-bold cursor-pointer transition-colors"
+                                :class="realCamFilter ? 'border-amber-400 bg-amber-500/25 text-amber-200' : 'border-slate-700 bg-slate-900 text-slate-400'"
+                                x-text="realCamFilter ? 'OPTIK: REAL' : 'OPTIK: VIVID'"></button>
+                    </div>
                     <div class="grid grid-cols-3 gap-1 text-[10px]">
                         <button type="button" @click.prevent="setQuality('low')"
                                 class="py-1 rounded border transition-colors cursor-pointer"
@@ -718,6 +729,7 @@ function droneSimulatorPage() {
         rightHudOpen: true,
         realFullscreen: false,
         fullscreenShowPanels: false,
+        realCamFilter: true,
         djiSerial: {
             supported: true,
             connected: false,

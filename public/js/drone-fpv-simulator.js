@@ -115,26 +115,26 @@
 
     const ATMOSPHERE_THEMES = {
         day: {
-            topColor: 0x1668cc,
-            horizonColor: 0xb7dff9,
-            bottomColor: 0x628599,
-            fogColor: 0xaad4f0,
-            fogDensity: 0.00095,
-            sunDir: [0.54, 0.72, 0.43],
-            sunColor: 0xfff8ea,
-            sunGlow: 0xffe6b8,
-            sunIntensity: 2.45,
-            hemiSky: 0xe3f3ff,
-            hemiGround: 0x42563d,
-            hemiIntensity: 1.1,
-            exposure: 1.08,
+            topColor: 0x3f78b8,
+            horizonColor: 0xd9e6f0,
+            bottomColor: 0x6f7c82,
+            fogColor: 0xc5d5e2,
+            fogDensity: 0.00105,
+            sunDir: [0.58, 0.68, 0.44],
+            sunColor: 0xfff5e2,
+            sunGlow: 0xffe4bc,
+            sunIntensity: 2.75,
+            hemiSky: 0xdce9f5,
+            hemiGround: 0x4b4c42,
+            hemiIntensity: 1.05,
+            exposure: 1.04,
             starStrength: 0.0,
-            cloudColor: 0xffffff,
-            cloudOpacity: 0.74,
-            windowEmissive: 0.08,
-            lampGlow: 0.1,
-            beamOpacity: 0.09,
-            mountainColor: 0x5c829b,
+            cloudColor: 0xf4f7fa,
+            cloudOpacity: 0.72,
+            windowEmissive: 0.06,
+            lampGlow: 0.08,
+            beamOpacity: 0.08,
+            mountainColor: 0x677985,
             osdBackdrop: true,
         },
         sunset: {
@@ -824,6 +824,121 @@
             return bundle;
         }
 
+        weatheredApartment(variant) {
+            const v = variant || 0;
+            const key = 'weathered_apt_' + v;
+            return this._makeCanvasTex(
+                key,
+                512,
+                512,
+                (ctx, w, h) => {
+                    const rand = mulberry32(4400 + v * 173);
+                    const bases = ['#8d8a81', '#7d7f7c', '#989082', '#747571'];
+                    ctx.fillStyle = bases[v % bases.length];
+                    ctx.fillRect(0, 0, w, h);
+
+                    // Precast concrete slab grid seams
+                    const cols = 4;
+                    const rows = 5;
+                    const cw = w / cols;
+                    const ch = h / rows;
+
+                    // Subtle mottled concrete weathering
+                    for (let i = 0; i < 160; i++) {
+                        const x = rand() * w;
+                        const y = rand() * h;
+                        const r = 18 + rand() * 54;
+                        const g = ctx.createRadialGradient(x, y, 2, x, y, r);
+                        g.addColorStop(0, rand() > 0.5 ? 'rgba(42,40,36,0.16)' : 'rgba(220,216,204,0.12)');
+                        g.addColorStop(1, 'rgba(0,0,0,0)');
+                        ctx.fillStyle = g;
+                        ctx.beginPath();
+                        ctx.arc(x, y, r, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+
+                    // Panel joint lines
+                    ctx.strokeStyle = 'rgba(38,36,33,0.45)';
+                    ctx.lineWidth = 2;
+                    for (let r = 0; r <= rows; r++) {
+                        ctx.beginPath();
+                        ctx.moveTo(0, r * ch);
+                        ctx.lineTo(w, r * ch);
+                        ctx.stroke();
+                    }
+                    for (let c = 0; c <= cols; c++) {
+                        ctx.beginPath();
+                        ctx.moveTo(c * cw, 0);
+                        ctx.lineTo(c * cw, h);
+                        ctx.stroke();
+                    }
+
+                    // Recessed weathered apartment windows, dark blown-out rooms & rain/soot streaks
+                    for (let r = 0; r < rows; r++) {
+                        for (let c = 0; c < cols; c++) {
+                            const wx = c * cw + 18;
+                            const wy = r * ch + 18;
+                            const ww = cw - 36;
+                            const wh = ch - 34;
+
+                            // Concrete sill shadow & grime streak underneath
+                            const streak = ctx.createLinearGradient(0, wy + wh, 0, wy + wh + 28);
+                            streak.addColorStop(0, 'rgba(30,28,25,0.42)');
+                            streak.addColorStop(1, 'rgba(30,28,25,0)');
+                            ctx.fillStyle = streak;
+                            ctx.fillRect(wx - 2, wy + wh, ww + 4, 28);
+
+                            // Outer recessed concrete frame
+                            ctx.fillStyle = '#53514b';
+                            ctx.fillRect(wx - 4, wy - 4, ww + 8, wh + 8);
+
+                            // Dark interior cavity / shattered glass
+                            const blownOut = rand() < 0.42;
+                            if (blownOut) {
+                                ctx.fillStyle = '#0d0f11';
+                                ctx.fillRect(wx, wy, ww, wh);
+                                // Blast soot above blown-out window
+                                const soot = ctx.createRadialGradient(
+                                    wx + ww / 2,
+                                    wy,
+                                    4,
+                                    wx + ww / 2,
+                                    wy - 6,
+                                    ww * 0.75
+                                );
+                                soot.addColorStop(0, 'rgba(18,16,14,0.62)');
+                                soot.addColorStop(1, 'rgba(18,16,14,0)');
+                                ctx.fillStyle = soot;
+                                ctx.fillRect(wx - 16, wy - 24, ww + 32, 30);
+                            } else {
+                                const wg = ctx.createLinearGradient(wx, wy, wx + ww, wy + wh);
+                                wg.addColorStop(0, '#2a3740');
+                                wg.addColorStop(0.5, '#1a2329');
+                                wg.addColorStop(1, '#101518');
+                                ctx.fillStyle = wg;
+                                ctx.fillRect(wx, wy, ww, wh);
+                                // Mullions (weathered white/grey frame bars)
+                                ctx.fillStyle = '#9e9b90';
+                                ctx.fillRect(wx + ww * 0.48, wy, 3, wh);
+                                ctx.fillRect(wx, wy + wh * 0.34, ww, 3);
+                            }
+
+                            // Concrete window sill ledge
+                            ctx.fillStyle = '#b1ada2';
+                            ctx.fillRect(wx - 5, wy + wh + 1, ww + 10, 5);
+                        }
+                    }
+
+                    // Fine grit & concrete grain
+                    for (let i = 0; i < 3200; i++) {
+                        ctx.fillStyle = rand() > 0.5 ? 'rgba(255,250,240,0.08)' : 'rgba(24,22,19,0.12)';
+                        ctx.fillRect(rand() * w, rand() * h, 2, 2);
+                    }
+                },
+                { repeat: [1, 1] }
+            );
+        }
+
         dirtField() {
             return this._makeCanvasTex(
                 'dirt_warzone',
@@ -831,22 +946,22 @@
                 512,
                 (ctx, w, h) => {
                     const rand = mulberry32(9911);
-                    ctx.fillStyle = '#5c5340';
+                    ctx.fillStyle = '#635b49';
                     ctx.fillRect(0, 0, w, h);
 
-                    for (let i = 0; i < 190; i++) {
+                    for (let i = 0; i < 220; i++) {
                         const x = rand() * w;
                         const y = rand() * h;
-                        const r = 16 + rand() * 52;
+                        const r = 14 + rand() * 54;
                         const g = ctx.createRadialGradient(x, y, 2, x, y, r);
                         const roll = rand();
                         g.addColorStop(
                             0,
                             roll > 0.62
-                                ? 'rgba(72,82,48,0.22)'
+                                ? 'rgba(82,90,56,0.26)'
                                 : roll > 0.3
-                                ? 'rgba(116,98,70,0.22)'
-                                : 'rgba(54,46,36,0.26)'
+                                ? 'rgba(132,118,90,0.22)'
+                                : 'rgba(54,48,38,0.28)'
                         );
                         g.addColorStop(1, 'rgba(0,0,0,0)');
                         ctx.fillStyle = g;
@@ -855,16 +970,16 @@
                         ctx.fill();
                     }
 
-                    for (let i = 0; i < 4800; i++) {
+                    for (let i = 0; i < 5800; i++) {
                         const x = rand() * w;
                         const y = rand() * h;
                         const v = rand();
                         ctx.fillStyle =
-                            v > 0.66
-                                ? 'rgba(138,122,92,0.24)'
-                                : v > 0.33
-                                ? 'rgba(64,58,44,0.28)'
-                                : 'rgba(84,96,56,0.18)';
+                            v > 0.68
+                                ? 'rgba(154,142,116,0.25)'
+                                : v > 0.34
+                                ? 'rgba(66,60,48,0.28)'
+                                : 'rgba(92,102,64,0.22)';
                         ctx.fillRect(x, y, 2, 2);
                     }
                 },
@@ -1010,22 +1125,68 @@
         }
     }
 
+    // Realistic 4-Motor Brushless Quadrotor + Aerodynamic Propwash + ESC Chime Audio Engine
     class RotorAudio {
         constructor() {
             this.ctx = null;
-            this.osc1 = null;
-            this.osc2 = null;
-            this.gain = null;
+            this.motors = [];
+            this.masterGain = null;
+            this.motorFilter = null;
+            this.whineFilter = null;
+            this.whineGain = null;
+            this.airFilter = null;
+            this.airGain = null;
+            this.propwashFilter = null;
+            this.propwashGain = null;
             this.enabled = false;
+            this._smoothRpm = 0.08;
         }
 
         setEnabled(on) {
+            const wasEnabled = this.enabled;
             this.enabled = Boolean(on);
             if (this.enabled) {
                 this.init();
-            } else if (this.gain && this.ctx) {
-                this.gain.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.05);
+                if (!wasEnabled) {
+                    this.playArmChime();
+                }
+            } else if (this.masterGain && this.ctx) {
+                this.masterGain.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.06);
             }
+        }
+
+        playArmChime() {
+            if (!this.enabled) return;
+            this.init();
+            if (!this.ctx) return;
+            try {
+                // Authentic BLHeli / Betaflight / DJI ESC brushless motor startup sequence
+                const notes = [
+                    { f: 1175, t: 0.0, d: 0.09, v: 0.07 },
+                    { f: 1397, t: 0.1, d: 0.09, v: 0.075 },
+                    { f: 1760, t: 0.2, d: 0.11, v: 0.08 },
+                    { f: 1397, t: 0.38, d: 0.09, v: 0.075 },
+                    { f: 2093, t: 0.49, d: 0.22, v: 0.09 },
+                ];
+                const now = this.ctx.currentTime + 0.02;
+                notes.forEach((n) => {
+                    const osc = this.ctx.createOscillator();
+                    const g = this.ctx.createGain();
+                    osc.type = 'square';
+                    const lp = this.ctx.createBiquadFilter();
+                    lp.type = 'lowpass';
+                    lp.frequency.value = n.f * 2.2;
+                    osc.frequency.setValueAtTime(n.f, now + n.t);
+                    g.gain.setValueAtTime(0.0001, now + n.t);
+                    g.gain.linearRampToValueAtTime(n.v, now + n.t + 0.012);
+                    g.gain.exponentialRampToValueAtTime(0.0001, now + n.t + n.d);
+                    osc.connect(lp);
+                    lp.connect(g);
+                    g.connect(this.ctx.destination);
+                    osc.start(now + n.t);
+                    osc.stop(now + n.t + n.d + 0.02);
+                });
+            } catch (_) {}
         }
 
         init() {
@@ -1036,37 +1197,208 @@
             try {
                 const AudioCtx = window.AudioContext || window.webkitAudioContext;
                 if (!AudioCtx) return;
-                this.ctx = new AudioCtx();
-                this.osc1 = this.ctx.createOscillator();
-                this.osc2 = this.ctx.createOscillator();
-                const filter = this.ctx.createBiquadFilter();
-                this.gain = this.ctx.createGain();
+                const ctx = new AudioCtx();
+                this.ctx = ctx;
 
-                this.osc1.type = 'sawtooth';
-                this.osc2.type = 'triangle';
-                this.osc1.frequency.value = 115;
-                this.osc2.frequency.value = 232;
-                filter.type = 'lowpass';
-                filter.frequency.value = 540;
-                this.gain.gain.value = 0.0001;
+                // Master chain: DynamicsCompressor -> MasterGain -> Destination
+                const comp = ctx.createDynamicsCompressor();
+                comp.threshold.value = -16;
+                comp.knee.value = 18;
+                comp.ratio.value = 6;
+                comp.attack.value = 0.004;
+                comp.release.value = 0.12;
 
-                this.osc1.connect(filter);
-                this.osc2.connect(filter);
-                filter.connect(this.gain);
-                this.gain.connect(this.ctx.destination);
-                this.osc1.start();
-                this.osc2.start();
+                this.masterGain = ctx.createGain();
+                this.masterGain.gain.value = 0.0001;
+                comp.connect(this.masterGain);
+                this.masterGain.connect(ctx.destination);
+
+                // Shared Motor Body Filter (warm BPF buzz & prop harmonic timbre)
+                this.motorFilter = ctx.createBiquadFilter();
+                this.motorFilter.type = 'lowpass';
+                this.motorFilter.frequency.value = 1200;
+                this.motorFilter.Q.value = 1.8;
+                this.motorFilter.connect(comp);
+
+                // Shared High-KV Brushless Bell Whine Bus (iconic FPV scream on punch-outs!)
+                this.whineFilter = ctx.createBiquadFilter();
+                this.whineFilter.type = 'bandpass';
+                this.whineFilter.frequency.value = 1850;
+                this.whineFilter.Q.value = 2.6;
+                this.whineGain = ctx.createGain();
+                this.whineGain.gain.value = 0.015;
+                this.whineFilter.connect(this.whineGain);
+                this.whineGain.connect(comp);
+
+                // 4 Slightly Detuned Brushless Motors (FL, FR, RL, RR) for natural quadrotor chorus
+                const motorSpecs = [
+                    { detune: 0.986, p: 1, r: 1, y: -1 },
+                    { detune: 1.014, p: 1, r: -1, y: 1 },
+                    { detune: 0.993, p: -1, r: 1, y: 1 },
+                    { detune: 1.025, p: -1, r: -1, y: -1 },
+                ];
+
+                this.motors = motorSpecs.map((spec) => {
+                    const oscFund = ctx.createOscillator();
+                    const oscHarm = ctx.createOscillator();
+                    const oscWhine = ctx.createOscillator();
+                    const fundGain = ctx.createGain();
+                    const harmGain = ctx.createGain();
+                    const wGain = ctx.createGain();
+
+                    oscFund.type = 'triangle';
+                    oscHarm.type = 'sawtooth';
+                    oscWhine.type = 'sine';
+
+                    oscFund.frequency.value = 140 * spec.detune;
+                    oscHarm.frequency.value = 280 * spec.detune;
+                    oscWhine.frequency.value = 580 * spec.detune;
+
+                    fundGain.gain.value = 0.14;
+                    harmGain.gain.value = 0.055;
+                    wGain.gain.value = 0.04;
+
+                    oscFund.connect(fundGain);
+                    oscHarm.connect(harmGain);
+                    fundGain.connect(this.motorFilter);
+                    harmGain.connect(this.motorFilter);
+
+                    oscWhine.connect(wGain);
+                    wGain.connect(this.whineFilter);
+
+                    oscFund.start();
+                    oscHarm.start();
+                    oscWhine.start();
+
+                    return { spec, oscFund, oscHarm, oscWhine, harmGain, wGain };
+                });
+
+                // 2-Second Looping Pink-Weighted Noise Buffer for Real Prop Air Slice & Propwash
+                const bufLen = ctx.sampleRate * 2;
+                const noiseBuf = ctx.createBuffer(1, bufLen, ctx.sampleRate);
+                const data = noiseBuf.getChannelData(0);
+                let b0 = 0,
+                    b1 = 0,
+                    b2 = 0;
+                for (let i = 0; i < bufLen; i++) {
+                    const white = Math.random() * 2 - 1;
+                    b0 = 0.997 * b0 + white * 0.029;
+                    b1 = 0.985 * b1 + white * 0.032;
+                    b2 = 0.95 * b2 + white * 0.048;
+                    data[i] = clamp((b0 + b1 + b2 + white * 0.24) * 1.4, -1, 1);
+                }
+
+                // Air Slice / Wind Rush Path
+                const airNoise = ctx.createBufferSource();
+                airNoise.buffer = noiseBuf;
+                airNoise.loop = true;
+                this.airFilter = ctx.createBiquadFilter();
+                this.airFilter.type = 'bandpass';
+                this.airFilter.frequency.value = 950;
+                this.airFilter.Q.value = 0.75;
+                this.airGain = ctx.createGain();
+                this.airGain.gain.value = 0.02;
+                airNoise.connect(this.airFilter);
+                this.airFilter.connect(this.airGain);
+                this.airGain.connect(comp);
+                airNoise.start();
+
+                // Low-Mid Propwash Turbulence Flutter Path (activates on dives & sharp maneuvers!)
+                const washNoise = ctx.createBufferSource();
+                washNoise.buffer = noiseBuf;
+                washNoise.loop = true;
+                this.propwashFilter = ctx.createBiquadFilter();
+                this.propwashFilter.type = 'bandpass';
+                this.propwashFilter.frequency.value = 260;
+                this.propwashFilter.Q.value = 1.4;
+                this.propwashGain = ctx.createGain();
+                this.propwashGain.gain.value = 0.01;
+                washNoise.connect(this.propwashFilter);
+                this.propwashFilter.connect(this.propwashGain);
+                this.propwashGain.connect(comp);
+                washNoise.start();
             } catch (_) {}
         }
 
-        update(throttleNorm, speedMs, airborne) {
-            if (!this.enabled || !this.ctx || !this.gain) return;
-            const load = clamp((airborne ? 0.32 : 0.08) + Math.abs(throttleNorm) * 0.5 + speedMs * 0.014, 0.05, 1.0);
-            const baseFreq = 95 + load * 175;
+        update(throttleNorm, speedMs, airborne, opts) {
+            if (!this.enabled || !this.ctx || !this.masterGain) return;
+            const o = opts || {};
+            const isFpv = o.flightMode !== 'mavic_gps' || o.simMode === 'combat';
+            const roll = o.roll || 0;
+            const pitch = o.pitch || 0;
+            const yaw = o.yaw || 0;
+            const velY = o.velY || 0;
+            const crashed = Boolean(o.crashed || o.signalLost);
+
             const now = this.ctx.currentTime;
-            this.osc1.frequency.setTargetAtTime(baseFreq, now, 0.04);
-            this.osc2.frequency.setTargetAtTime(baseFreq * 2.02, now, 0.04);
-            this.gain.gain.setTargetAtTime(airborne ? 0.025 + load * 0.032 : 0.006, now, 0.06);
+            if (crashed) {
+                this.masterGain.gain.setTargetAtTime(0.0001, now, 0.04);
+                return;
+            }
+
+            const maneuverLoad = (Math.abs(roll) + Math.abs(pitch) + Math.abs(yaw)) * 0.14;
+            const thrLift = isFpv
+                ? clamp(0.45 + throttleNorm * 0.55, 0.05, 1.0)
+                : clamp(0.32 + Math.max(0, throttleNorm) * 0.52 + Math.abs(throttleNorm) * 0.12, 0.08, 1.0);
+            const targetRpm = airborne
+                ? clamp(thrLift * 0.72 + speedMs * 0.012 + maneuverLoad, 0.18, 1.15)
+                : 0.09;
+
+            // Fast spool-up like real brushless ESCs
+            this._smoothRpm = lerp(this._smoothRpm, targetRpm, 0.24);
+            const rpm = this._smoothRpm;
+
+            // Acoustic Profile: 5-inch High-KV FPV scream vs Quiet Mavic 2 Enterprise hum
+            const baseBpf = isFpv ? 155 + rpm * 375 : 112 + rpm * 168;
+            const whineMult = isFpv ? 3.85 : 2.95;
+
+            for (let i = 0; i < this.motors.length; i++) {
+                const m = this.motors[i];
+                const mixerDelta =
+                    airborne
+                        ? (pitch * m.spec.p * 0.085 + roll * m.spec.r * 0.105 + yaw * m.spec.y * 0.07)
+                        : 0;
+                const mFreq = clamp(baseBpf * m.spec.detune * (1 + mixerDelta), 65, 920);
+                m.oscFund.frequency.setTargetAtTime(mFreq, now, 0.025);
+                m.oscHarm.frequency.setTargetAtTime(mFreq * 2.01, now, 0.025);
+                m.oscWhine.frequency.setTargetAtTime(mFreq * whineMult, now, 0.025);
+                m.harmGain.gain.setTargetAtTime(isFpv ? 0.075 : 0.038, now, 0.04);
+                m.wGain.gain.setTargetAtTime(isFpv ? 0.055 : 0.018, now, 0.04);
+            }
+
+            // Dynamic Timbre & Aerodynamic Air / Propwash Turbulence
+            this.motorFilter.frequency.setTargetAtTime(
+                isFpv ? 780 + rpm * 2150 : 540 + rpm * 1050,
+                now,
+                0.035
+            );
+            this.whineFilter.frequency.setTargetAtTime(
+                clamp(baseBpf * whineMult, 480, 3600),
+                now,
+                0.03
+            );
+            this.whineGain.gain.setTargetAtTime(
+                airborne ? (isFpv ? 0.05 + rpm * 0.14 : 0.012 + rpm * 0.035) : 0.005,
+                now,
+                0.04
+            );
+
+            // Air rush surges with RPM + forward airspeed
+            const airCutoff = clamp(580 + rpm * 1250 + speedMs * 48, 450, 3800);
+            const airLevel = airborne ? clamp(0.035 + rpm * 0.095 + speedMs * 0.0045, 0.02, 0.28) : 0.008;
+            this.airFilter.frequency.setTargetAtTime(airCutoff, now, 0.04);
+            this.airGain.gain.setTargetAtTime(airLevel, now, 0.05);
+
+            // Propwash turbulence flutter when descending rapidly or carving tight turns
+            const descentWash = velY < -1.2 ? clamp((-velY - 1.2) * 0.08, 0, 0.24) : 0;
+            const turnWash = airborne ? clamp(maneuverLoad * 0.35, 0, 0.16) : 0;
+            const washFlutter = 0.8 + 0.2 * Math.sin(now * 48);
+            this.propwashFilter.frequency.setTargetAtTime(210 + rpm * 190, now, 0.04);
+            this.propwashGain.gain.setTargetAtTime((descentWash + turnWash) * washFlutter, now, 0.04);
+
+            // Master output level
+            const masterTarget = airborne ? clamp(0.11 + rpm * 0.16, 0.08, 0.3) : 0.035;
+            this.masterGain.gain.setTargetAtTime(masterTarget, now, 0.045);
         }
 
         destroy() {
@@ -1075,6 +1407,7 @@
                     this.ctx.close();
                 } catch (_) {}
                 this.ctx = null;
+                this.motors = [];
             }
         }
     }
@@ -3776,6 +4109,143 @@
             return { group: g };
         }
 
+        buildRuinedApartmentBlock(x, z, width, floors, depth, rotY, variant) {
+            const THREE = this.THREE;
+            const height = floors * 3.4;
+            const g = new THREE.Group();
+            g.position.set(x, 0, z);
+            g.rotation.y = rotY || 0;
+
+            const wallTex = this.textures.weatheredApartment(variant);
+            const wallMat = new THREE.MeshStandardMaterial({
+                map: wallTex,
+                roughness: 0.92,
+                metalness: 0.04,
+            });
+            const slabMat = new THREE.MeshStandardMaterial({ color: 0x6f6c64, roughness: 0.94 });
+            const darkMat = new THREE.MeshStandardMaterial({ color: 0x1e2022, roughness: 0.95 });
+            const rubbleMat = new THREE.MeshStandardMaterial({ color: 0x7a766d, roughness: 0.96 });
+
+            // Left & right wings with open fly-through central archway on ground floor!
+            const archW = 6.2;
+            const wingW = Math.max(4.5, (width - archW) / 2);
+            const archH = 4.2;
+
+            const leftWing = new THREE.Mesh(new THREE.BoxGeometry(wingW, height, depth), wallMat);
+            leftWing.position.set(-(archW / 2 + wingW / 2), height / 2, 0);
+            leftWing.castShadow = true;
+            leftWing.receiveShadow = true;
+            g.add(leftWing);
+
+            const rightWing = new THREE.Mesh(new THREE.BoxGeometry(wingW, height, depth), wallMat);
+            rightWing.position.set(archW / 2 + wingW / 2, height / 2, 0);
+            rightWing.castShadow = true;
+            rightWing.receiveShadow = true;
+            g.add(rightWing);
+
+            // Upper floors bridging above the open ground fly-through archway
+            const upperH = Math.max(3.4, height - archH);
+            const bridge = new THREE.Mesh(new THREE.BoxGeometry(archW + 0.4, upperH, depth), wallMat);
+            bridge.position.set(0, archH + upperH / 2, 0);
+            bridge.castShadow = true;
+            bridge.receiveShadow = true;
+            g.add(bridge);
+
+            // Roof parapet rim & elevator stairwell penthouse
+            const roofSlab = new THREE.Mesh(new THREE.BoxGeometry(width + 0.5, 0.5, depth + 0.5), slabMat);
+            roofSlab.position.set(0, height + 0.25, 0);
+            roofSlab.receiveShadow = true;
+            g.add(roofSlab);
+
+            const roofHut = new THREE.Mesh(new THREE.BoxGeometry(4.6, 2.8, 4.2), slabMat);
+            roofHut.position.set(-width * 0.22, height + 1.6, 0);
+            roofHut.castShadow = true;
+            g.add(roofHut);
+
+            // Protruding weathered concrete balconies on front facade
+            for (let fl = 1; fl < floors; fl++) {
+                [-width * 0.3, width * 0.3].forEach((bx) => {
+                    const balc = new THREE.Mesh(new THREE.BoxGeometry(4.2, 1.1, 1.5), slabMat);
+                    balc.position.set(bx, fl * 3.4 + 0.55, depth / 2 + 0.72);
+                    balc.castShadow = true;
+                    balc.receiveShadow = true;
+                    g.add(balc);
+                });
+            }
+
+            // Ground concrete rubble & debris chunks near corners
+            const rand = mulberry32(Math.abs(Math.round(x * 17 + z * 31)) + 9);
+            for (let i = 0; i < 6; i++) {
+                const rx = (rand() > 0.5 ? 1 : -1) * (archW * 0.65 + rand() * (width * 0.38));
+                const rz = (rand() > 0.5 ? 1 : -1) * (depth / 2 + 0.8 + rand() * 2.4);
+                const rb = new THREE.Mesh(
+                    new THREE.DodecahedronGeometry(0.55 + rand() * 0.8, 0),
+                    rand() > 0.4 ? rubbleMat : darkMat
+                );
+                rb.position.set(rx, 0.38, rz);
+                rb.scale.set(1.3, 0.65, 1.1);
+                rb.castShadow = true;
+                g.add(rb);
+            }
+
+            this.worldGroup.add(g);
+
+            // Add bounding colliders for left & right wings (leaving archway clear for FPV fly-through!)
+            const isRot90 = Math.abs(Math.sin(rotY || 0)) > 0.7;
+            if (!isRot90) {
+                this.colliders.push({
+                    minX: x - width / 2,
+                    maxX: x - archW / 2,
+                    minY: 0,
+                    maxY: height + 0.5,
+                    minZ: z - depth / 2,
+                    maxZ: z + depth / 2,
+                });
+                this.colliders.push({
+                    minX: x + archW / 2,
+                    maxX: x + width / 2,
+                    minY: 0,
+                    maxY: height + 0.5,
+                    minZ: z - depth / 2,
+                    maxZ: z + depth / 2,
+                });
+                this.colliders.push({
+                    minX: x - archW / 2,
+                    maxX: x + archW / 2,
+                    minY: archH,
+                    maxY: height + 0.5,
+                    minZ: z - depth / 2,
+                    maxZ: z + depth / 2,
+                });
+            } else {
+                this.colliders.push({
+                    minX: x - depth / 2,
+                    maxX: x + depth / 2,
+                    minY: 0,
+                    maxY: height + 0.5,
+                    minZ: z - width / 2,
+                    maxZ: z - archW / 2,
+                });
+                this.colliders.push({
+                    minX: x - depth / 2,
+                    maxX: x + depth / 2,
+                    minY: 0,
+                    maxY: height + 0.5,
+                    minZ: z + archW / 2,
+                    maxZ: z + width / 2,
+                });
+                this.colliders.push({
+                    minX: x - depth / 2,
+                    maxX: x + depth / 2,
+                    minY: archH,
+                    maxY: height + 0.5,
+                    minZ: z - archW / 2,
+                    maxZ: z + archW / 2,
+                });
+            }
+            return { height };
+        }
+
         buildCombatArena() {
             const THREE = this.THREE;
             const waveSpeedBoost = 1 + (this.combatWave - 1) * 0.16;
@@ -3998,6 +4468,47 @@
                 });
             });
 
+            // 6) Urban Ruined Multi-Story Apartment District (FPV Urban Fly-Through & Courtyard Targets!)
+            const aptSpecs = [
+                { x: -34, z: -48, w: 22, fl: 4, d: 11, rot: 0, v: 0 },
+                { x: 34, z: -48, w: 22, fl: 5, d: 11, rot: 0, v: 1 },
+                { x: -46, z: -82, w: 24, fl: 4, d: 11, rot: Math.PI / 2, v: 2 },
+                { x: 46, z: -82, w: 24, fl: 5, d: 11, rot: Math.PI / 2, v: 3 },
+            ];
+            aptSpecs.forEach((a) => {
+                this.buildRuinedApartmentBlock(a.x, a.z, a.w, a.fl, a.d, a.rot, a.v);
+            });
+
+            // 2 Tactical Targets inside the Urban Apartment Courtyard & Rooftop OP
+            const urbanPost = this.buildBunkerMesh();
+            urbanPost.group.scale.set(0.75, 0.75, 0.75);
+            urbanPost.group.position.set(-22, 0, -76);
+            addTarget({
+                type: 'bunker',
+                label: 'POS APARTEMEN',
+                points: 300,
+                pos: new THREE.Vector3(-22, 2.0, -76),
+                hitRadius: 6.2,
+                mesh: urbanPost.group,
+                moving: false,
+                isJammer: false,
+            });
+
+            const rooftopRadar = this.buildRadarTruckMesh();
+            rooftopRadar.group.scale.set(0.72, 0.72, 0.72);
+            rooftopRadar.group.position.set(34, 17.5, -48);
+            addTarget({
+                type: 'radar',
+                label: 'POS ATAP',
+                points: 350,
+                pos: new THREE.Vector3(34, 19.3, -48),
+                hitRadius: 5.8,
+                mesh: rooftopRadar.group,
+                radarDish: rooftopRadar.radarDish,
+                moving: false,
+                isJammer: false,
+            });
+
             this.totalCombatTargets = this.combatTargets.length;
             this.targetsDestroyed = 0;
             this.missionStatus = 'active';
@@ -4208,7 +4719,11 @@
 
         toggleArmed() {
             this.armed = !this.armed;
-            playChime(this.armed ? [740, 1080] : [480, 320], 0.06);
+            if (this.armed && this.sound && this.sound.enabled) {
+                this.sound.playArmChime();
+            } else {
+                playChime(this.armed ? [740, 1080] : [480, 320], 0.06);
+            }
             this.pushTelemetry(true);
         }
 
@@ -5179,8 +5694,16 @@
                 }
             });
 
-            const baseFov = this.cameraView === 'los' ? 56 : this.cameraView === 'chase' ? 68 : 74;
-            const maxExtraFov = this.cameraView === 'los' ? 0 : 12;
+            const isRealFpvLens = this.cameraView === 'fpv' && (this.flightMode !== 'mavic_gps' || this.simMode === 'combat');
+            const baseFov =
+                this.cameraView === 'los'
+                    ? 56
+                    : this.cameraView === 'chase'
+                    ? 68
+                    : isRealFpvLens
+                    ? 88
+                    : 78;
+            const maxExtraFov = this.cameraView === 'los' ? 0 : isRealFpvLens ? 14 : 12;
             const targetFov = baseFov + clamp((speedMs / 28) * maxExtraFov, 0, maxExtraFov);
             const nextFov = lerp(this.currentFov, targetFov, dampFactor(5.5, dt));
             if (Math.abs(nextFov - this.currentFov) > 0.02) {
@@ -5190,11 +5713,17 @@
             }
 
             if (this.cameraView === 'fpv') {
+                // Realistic micro camera prop-vibration scaled by thrust & speed
+                const vibAmp = this.airborne
+                    ? (isRealFpvLens ? 0.0022 : 0.0008) * (0.4 + Math.abs(this.smoothSticks.throttle) * 0.8 + speedMs * 0.03)
+                    : 0;
+                const vibX = vibAmp ? Math.sin(this.simClockSec * 58) * vibAmp : 0;
+                const vibY = vibAmp ? Math.cos(this.simClockSec * 73) * vibAmp : 0;
                 this.camera.position.set(this.pos.x, this.pos.y + hoverBobY, this.pos.z);
 
                 if (this.flightMode === 'mavic_gps') {
-                    const gimbalRad = (this.smoothGimbalPitchDeg * Math.PI) / 180;
-                    const subtleBank = this.rollRad * 0.07;
+                    const gimbalRad = (this.smoothGimbalPitchDeg * Math.PI) / 180 + vibX;
+                    const subtleBank = this.rollRad * 0.07 + vibY;
                     this._eTmp1.set(gimbalRad, this.yawRad, subtleBank, 'YXZ');
                     this._qTmp1.setFromEuler(this._eTmp1);
                     if (this.cameraSnapPending) {
@@ -5205,7 +5734,7 @@
                     this.camera.quaternion.copy(this.fpvSmoothQuat);
                 } else {
                     this._qTmp1.copy(this.quat);
-                    this._qTmp2.setFromAxisAngle(this._vTmp1.set(1, 0, 0), (this.fpvUptiltDeg * Math.PI) / 180);
+                    this._qTmp2.setFromAxisAngle(this._vTmp1.set(1, 0, 0), (this.fpvUptiltDeg * Math.PI) / 180 + vibX);
                     this._qTmp1.multiply(this._qTmp2);
                     if (this.cameraSnapPending) {
                         this.fpvSmoothQuat.copy(this._qTmp1);
@@ -5275,25 +5804,87 @@
 
             const cx = w / 2;
             const cy = h / 2;
+            const isRealFpvOsd = this.cameraView === 'fpv' && (this.simMode === 'combat' || this.flightMode !== 'mavic_gps');
 
-            // 1. Artificial Horizon & Pitch Ladder (zero shadowBlur = 10x faster & sharper!)
+            // 0. Subtle Wide-Angle FPV Optical Vignette (pure smooth gradient, zero flicker!)
+            if (this.cameraView === 'fpv') {
+                const vig = ctx.createRadialGradient(cx, cy, Math.min(w, h) * 0.34, cx, cy, Math.max(w, h) * 0.72);
+                vig.addColorStop(0, 'rgba(0,0,0,0)');
+                vig.addColorStop(0.75, 'rgba(0,0,0,0.08)');
+                vig.addColorStop(1, 'rgba(0,0,0,0.42)');
+                ctx.fillStyle = vig;
+                ctx.fillRect(0, 0, w, h);
+            }
+
+            // 0b. Authentic Physical Contact-Detonator Trigger Wire Prongs in FPV Combat View (like FPV Kamikaze Drone)
+            if (this.simMode === 'combat' && this.cameraView === 'fpv' && this.armed && this.signalLostTimer <= 0) {
+                ctx.save();
+                const swayX = -this.smoothSticks.roll * 14;
+                const swayY = this.smoothSticks.pitch * 10 + (this.airborne ? Math.sin(this.simClockSec * 44) * 1.4 : 0);
+                const baseY = h + 12;
+                const tipY = h - Math.min(132, h * 0.175) + swayY;
+
+                // Left & Right looped metallic trigger wires curving slightly toward center
+                const drawWire = (side) => {
+                    const startX = cx + side * 66 + swayX * 0.4;
+                    const midX = cx + side * 46 + swayX;
+                    const tipX = cx + side * 22 + swayX * 1.25;
+                    const loopX = cx + side * 38 + swayX * 1.15;
+
+                    // Dark drop shadow / silhouette
+                    ctx.strokeStyle = 'rgba(12, 10, 8, 0.85)';
+                    ctx.lineWidth = 5.5;
+                    ctx.lineCap = 'round';
+                    ctx.beginPath();
+                    ctx.moveTo(startX, baseY);
+                    ctx.quadraticCurveTo(midX, tipY + 34, tipX, tipY);
+                    ctx.quadraticCurveTo(loopX, tipY - 12, loopX + side * 12, tipY + 26);
+                    ctx.stroke();
+
+                    // Metallic copper/steel highlight
+                    ctx.strokeStyle = '#9ca3af';
+                    ctx.lineWidth = 2.4;
+                    ctx.beginPath();
+                    ctx.moveTo(startX - side * 0.6, baseY);
+                    ctx.quadraticCurveTo(midX - side * 0.6, tipY + 34, tipX, tipY);
+                    ctx.quadraticCurveTo(loopX, tipY - 12, loopX + side * 12, tipY + 26);
+                    ctx.stroke();
+                };
+                drawWire(-1);
+                drawWire(1);
+                ctx.restore();
+            }
+
+            // Helper for authentic Betaflight Crisp White Text with Sharp Black Outline
+            const drawBetaText = (text, x, y, align, size, color) => {
+                ctx.font = `bold ${size || 13}px monospace`;
+                ctx.textAlign = align || 'left';
+                ctx.lineWidth = 3;
+                ctx.strokeStyle = 'rgba(0, 0, 0, 0.88)';
+                ctx.strokeText(text, x, y);
+                ctx.fillStyle = color || '#F8FAFC';
+                ctx.fillText(text, x, y);
+            };
+
+            // 1. Artificial Horizon & Pitch Ladder (Betaflight crisp white in Real FPV, green in Mavic)
             ctx.save();
             ctx.translate(cx, cy);
             ctx.rotate(-rollRad);
 
             const pxPerDeg = 3.2;
             ctx.font = 'bold 10px monospace';
+            const lineCol = isRealFpvOsd ? 'rgba(248, 250, 252, 0.86)' : 'rgba(74, 222, 128, 0.9)';
+            const txtCol = isRealFpvOsd ? '#F8FAFC' : '#86EFAC';
 
             for (let deg = -30; deg <= 30; deg += 10) {
                 const y = (deg + pitchDeg) * pxPerDeg;
                 if (Math.abs(y) > h * 0.24) continue;
-                const halfW = deg === 0 ? 78 : 34;
+                const halfW = deg === 0 ? 74 : 30;
                 const gap = deg === 0 ? 18 : 14;
                 if (deg < 0) ctx.setLineDash([4, 3]);
                 else ctx.setLineDash([]);
 
-                // Crisp dark backing stroke for daytime readability (no GPU blur cost)
-                ctx.strokeStyle = 'rgba(0, 0, 0, 0.58)';
+                ctx.strokeStyle = 'rgba(0, 0, 0, 0.7)';
                 ctx.lineWidth = 3.2;
                 ctx.beginPath();
                 ctx.moveTo(-halfW, y);
@@ -5302,16 +5893,16 @@
                 ctx.lineTo(halfW, y);
                 ctx.stroke();
 
-                ctx.strokeStyle = 'rgba(74, 222, 128, 0.9)';
+                ctx.strokeStyle = lineCol;
                 ctx.lineWidth = 1.5;
                 ctx.stroke();
 
                 if (deg !== 0) {
                     const lbl = String(deg);
-                    ctx.fillStyle = 'rgba(0, 0, 0, 0.72)';
+                    ctx.fillStyle = 'rgba(0, 0, 0, 0.78)';
                     ctx.fillText(lbl, halfW + 7, y + 4);
                     ctx.fillText(lbl, -halfW - 21, y + 4);
-                    ctx.fillStyle = '#86EFAC';
+                    ctx.fillStyle = txtCol;
                     ctx.fillText(lbl, halfW + 6, y + 3);
                     ctx.fillText(lbl, -halfW - 22, y + 3);
                 }
@@ -5319,27 +5910,78 @@
             ctx.setLineDash([]);
             ctx.restore();
 
-            // Fixed center aircraft reticle
+            // Fixed center aircraft reticle (minimalist white Betaflight crosshair in Real FPV)
             ctx.save();
-            ctx.strokeStyle = 'rgba(0, 0, 0, 0.65)';
+            ctx.strokeStyle = 'rgba(0, 0, 0, 0.75)';
             ctx.lineWidth = 4;
             ctx.beginPath();
-            ctx.moveTo(cx - 18, cy);
-            ctx.lineTo(cx - 6, cy);
-            ctx.lineTo(cx - 6, cy + 5);
-            ctx.moveTo(cx + 18, cy);
-            ctx.lineTo(cx + 6, cy);
-            ctx.lineTo(cx + 6, cy + 5);
+            ctx.moveTo(cx - 16, cy);
+            ctx.lineTo(cx - 5, cy);
+            ctx.lineTo(cx - 5, cy + 4);
+            ctx.moveTo(cx + 16, cy);
+            ctx.lineTo(cx + 5, cy);
+            ctx.lineTo(cx + 5, cy + 4);
             ctx.stroke();
 
-            ctx.strokeStyle = '#F59E0B';
-            ctx.lineWidth = 2;
+            ctx.strokeStyle = isRealFpvOsd ? '#FFFFFF' : '#F59E0B';
+            ctx.lineWidth = 1.8;
             ctx.stroke();
-            ctx.fillStyle = '#F59E0B';
+            ctx.fillStyle = isRealFpvOsd ? '#FFFFFF' : '#F59E0B';
             ctx.beginPath();
-            ctx.arc(cx, cy, 2.2, 0, Math.PI * 2);
+            ctx.arc(cx, cy, 2.0, 0, Math.PI * 2);
             ctx.fill();
             ctx.restore();
+
+            // 1b. Authentic Betaflight Real-World FPV Telemetry Overlay (LiPo Voltage Sag, Timer, LQ, Mode)
+            if (isRealFpvOsd && this.signalLostTimer <= 0) {
+                ctx.save();
+                const thrPct = Math.round(
+                    clamp(
+                        this.flightMode === 'mavic_gps'
+                            ? 50 + this.smoothSticks.throttle * 50
+                            : (this.calibration.centeredThrottle
+                                ? 45 + this.smoothSticks.throttle * 55
+                                : (this.smoothSticks.throttle + 1) * 50),
+                        0,
+                        100
+                    )
+                );
+                // Realistic 4S LiPo voltage with live throttle sag (just like real FPV goggles: 4.20V -> 3.40V/cell)
+                const baseCellV = 3.42 + (this.batteryPct / 100) * 0.78;
+                const sagV = this.airborne ? (thrPct / 100) * 0.28 : 0;
+                const cellV = Math.max(3.2, baseCellV - sagV);
+                const packV = cellV * 4;
+                const voltColor = cellV < 3.52 ? '#FCA5A5' : '#F8FAFC';
+                const totalSec = Math.floor(this.simClockSec);
+                const mm = String(Math.floor(totalSec / 60)).padStart(2, '0');
+                const ss = String(totalSec % 60).padStart(2, '0');
+                const modeLbl =
+                    this.flightMode === 'fpv_acro'
+                        ? 'ACRO'
+                        : this.flightMode === 'fpv_angle'
+                        ? 'ANGLE'
+                        : 'GPS HOLD';
+                const lq = Math.max(22, Math.round(99 - this.ewJamStrength * 74));
+                const rssi = Math.round(-44 - this.ewJamStrength * 54 - clamp(this.pos.length() * 0.08, 0, 18));
+
+                // Keep well clear of side panels when visible, hug corners nicely in Fullscreen
+                const padX = Math.max(18, Math.min(34, w * 0.025));
+                const botY = h - 46;
+
+                drawBetaText(`${cellV.toFixed(2)}V  (${packV.toFixed(1)}V)`, padX, botY - 22, 'left', 14, voltColor);
+                drawBetaText(`THR ${String(thrPct).padStart(2, '0')}%   ${mm}:${ss}`, padX, botY - 4, 'left', 12, '#E2E8F0');
+
+                drawBetaText(`${modeLbl}   ALT ${Math.max(0, this.pos.y - 0.45).toFixed(1)}M`, w - padX, botY - 22, 'right', 13, '#F8FAFC');
+                drawBetaText(
+                    `LQ 2:${lq}  ${rssi}dBm`,
+                    w - padX,
+                    botY - 4,
+                    'right',
+                    12,
+                    lq < 65 ? '#FCA5A5' : '#E2E8F0'
+                );
+                ctx.restore();
+            }
 
             // 2. Top Compass Heading Tape
             ctx.save();
@@ -5609,7 +6251,16 @@
             this.updateAtmosphereAndEffects(dt);
             this.renderer.render(this.scene, this.camera);
             this.drawOsdHud();
-            this.sound.update(this.smoothSticks.throttle, this.vel.length(), this.airborne);
+            this.sound.update(this.smoothSticks.throttle, this.vel.length(), this.airborne, {
+                flightMode: this.flightMode,
+                simMode: this.simMode,
+                roll: this.smoothSticks.roll,
+                pitch: this.smoothSticks.pitch,
+                yaw: this.smoothSticks.yaw,
+                velY: this.vel.y,
+                crashed: this.crashed,
+                signalLost: this.signalLostTimer > 0,
+            });
             this.pushTelemetry(false);
 
             this.rafId = requestAnimationFrame((t) => this.loop(t));
