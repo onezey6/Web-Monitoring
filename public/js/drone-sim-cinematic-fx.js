@@ -86,18 +86,45 @@
             this.THREE = THREE;
             this.anisotropy = Math.max(1, anisotropy || 4);
             this.sets = new Map();
+            this.repeatCache = new Map();
         }
 
         setAnisotropy(val) {
             this.anisotropy = Math.max(1, val || 4);
-            this.sets.forEach((set) => {
+            const apply = (set) => {
                 ['normalMap', 'roughnessMap', 'aoMap'].forEach((k) => {
                     if (set[k]) {
                         set[k].anisotropy = this.anisotropy;
                         set[k].needsUpdate = true;
                     }
                 });
-            });
+            };
+            this.sets.forEach(apply);
+            this.repeatCache.forEach(apply);
+        }
+
+        getSetWithRepeat(kind, rx, ry) {
+            const base = this.getSet(kind);
+            const r1 = Math.max(1, Math.round((rx || 1) * 10) / 10);
+            const r2 = Math.max(1, Math.round((ry || 1) * 10) / 10);
+            if (r1 === 1 && r2 === 1) return base;
+
+            const key = `${kind}:${r1}x${r2}`;
+            if (this.repeatCache.has(key)) return this.repeatCache.get(key);
+
+            const cloneRepeat = (tex) => {
+                const c = tex.clone();
+                c.repeat.set(r1, r2);
+                c.needsUpdate = true;
+                return c;
+            };
+            const cached = {
+                normalMap: cloneRepeat(base.normalMap),
+                roughnessMap: cloneRepeat(base.roughnessMap),
+                aoMap: cloneRepeat(base.aoMap),
+            };
+            this.repeatCache.set(key, cached);
+            return cached;
         }
 
         /**
@@ -107,7 +134,7 @@
             if (this.sets.has(kind)) return this.sets.get(kind);
 
             const THREE = this.THREE;
-            const size = kind === 'water' ? 256 : 256;
+            const size = 128;
             const heights = new Float32Array(size * size);
 
             const cfg = {
@@ -233,12 +260,15 @@
         }
 
         dispose() {
-            this.sets.forEach((set) => {
+            const disposeSet = (set) => {
                 if (set.normalMap) set.normalMap.dispose();
                 if (set.roughnessMap) set.roughnessMap.dispose();
                 if (set.aoMap) set.aoMap.dispose();
-            });
+            };
+            this.sets.forEach(disposeSet);
+            this.repeatCache.forEach(disposeSet);
             this.sets.clear();
+            this.repeatCache.clear();
         }
     }
 
@@ -335,28 +365,20 @@
                 }
 
                 const kind = classifyMaterialKind(mat);
-                const set = pbrLib.getSet(kind);
-                const repeat = mat.map && mat.map.repeat ? [mat.map.repeat.x, mat.map.repeat.y] : [2, 2];
-
-                const bindWithRepeat = (baseTex) => {
-                    if (repeat[0] === 1 && repeat[1] === 1) return baseTex;
-                    const cloned = baseTex.clone();
-                    cloned.repeat.set(repeat[0], repeat[1]);
-                    cloned.needsUpdate = true;
-                    return cloned;
-                };
+                const repeat = mat.map && mat.map.repeat ? [mat.map.repeat.x, mat.map.repeat.y] : [1, 1];
+                const set = pbrLib.getSetWithRepeat(kind, repeat[0], repeat[1]);
 
                 if (!mat.normalMap) {
-                    mat.normalMap = bindWithRepeat(set.normalMap);
+                    mat.normalMap = set.normalMap;
                     const ns = kind === 'rock' ? 1.15 : kind === 'metal' ? 0.35 : kind === 'grass' ? 0.65 : 0.75;
                     mat.normalScale = new THREE.Vector2(ns, ns);
                 }
                 if (!mat.roughnessMap) {
-                    mat.roughnessMap = bindWithRepeat(set.roughnessMap);
+                    mat.roughnessMap = set.roughnessMap;
                 }
-                if (!mat.aoMap && geo && geo.attributes && geo.attributes.uv2) {
-                    mat.aoMap = bindWithRepeat(set.aoMap);
-                    mat.aoMapIntensity = kind === 'metal' ? 0.35 : 0.72;
+                if (!mat.aoMap && geo && geo.attributes && geo.attributes.uv2 && (kind === 'concrete' || kind === 'rock' || kind === 'asphalt')) {
+                    mat.aoMap = set.aoMap;
+                    mat.aoMapIntensity = 0.62;
                 }
                 mat.needsUpdate = true;
             }
@@ -415,12 +437,12 @@
 
                 float fbmCloud(vec2 p) {
                     float v = 0.0;
-                    float a = 0.5;
+                    float a = 0.52;
                     mat2 rot = mat2(0.8, 0.6, -0.6, 0.8);
-                    for (int i = 0; i < 4; i++) {
+                    for (int i = 0; i < 3; i++) {
                         v += a * vnoise(p);
                         p = rot * p * 2.04;
-                        a *= 0.5;
+                        a *= 0.48;
                     }
                     return v;
                 }
@@ -455,8 +477,8 @@
                     if (h > 0.025 && uCloudDensity > 0.01) {
                         vec2 uv = dir.xz / (h + 0.24) * 1.45 + vec2(uTime * 0.014, uTime * 0.006);
                         float cBase = fbmCloud(uv);
-                        float cDetail = fbmCloud(uv * 2.3 - vec2(uTime * 0.008, 0.0));
-                        float cloud = smoothstep(0.46, 0.78, cBase * 0.72 + cDetail * 0.34);
+                        float cDetail = vnoise(uv * 3.1 - vec2(uTime * 0.012, 0.0));
+                        float cloud = smoothstep(0.45, 0.78, cBase * 0.78 + cDetail * 0.28);
                         float horizonFade = smoothstep(0.025, 0.22, h);
                         float cloudMask = cloud * horizonFade * uCloudDensity;
 
@@ -464,7 +486,7 @@
                         float silver = pow(sunDot, 5.0) * 0.55;
                         vec3 cloudLit = mix(uHorizonColor * 0.95, vec3(1.0, 0.98, 0.95) * 1.15, clamp(0.45 + silver, 0.0, 1.0));
                         vec3 cloudShadow = mix(uTopColor * 0.55, uHorizonColor * 0.72, 0.5);
-                        vec3 cloudCol = mix(cloudShadow, cloudLit, smoothstep(0.45, 0.85, cDetail)) + uSunGlow * silver * 0.45;
+                        vec3 cloudCol = mix(cloudShadow, cloudLit, smoothstep(0.35, 0.85, cDetail)) + uSunGlow * silver * 0.45;
                         col = mix(col, cloudCol, clamp(cloudMask * 0.68, 0.0, 0.82));
                     }
 
@@ -500,6 +522,8 @@
                 0.0, 0.0, 0.5, 0.5,
                 0.0, 0.0, 0.0, 1.0
             );
+            this._fwd = new THREE.Vector3();
+            this._up = new THREE.Vector3();
             this._frameSkip = 0;
             this._rebuildRT();
         }
@@ -511,7 +535,7 @@
                 this.rt = null;
             }
             if (this.quality === 'low') return;
-            const res = this.quality === 'ultra' ? 768 : 512;
+            const res = this.quality === 'ultra' ? 512 : 256;
             this.rt = new THREE.WebGLRenderTarget(res, res, {
                 minFilter: THREE.LinearFilter,
                 magFilter: THREE.LinearFilter,
@@ -657,7 +681,7 @@
         /**
          * Render live mirrored planar reflection pass for the nearest water plane.
          */
-        renderReflection(renderer, scene, camera, timeSec) {
+        renderReflection(renderer, scene, camera, timeSec, skipObjects) {
             if (this.surfaces.length === 0) return;
             for (let i = 0; i < this.surfaces.length; i++) {
                 this.surfaces[i].uniforms.uTime.value = timeSec;
@@ -677,31 +701,35 @@
             }
             if (camera.position.y <= primary.y + 0.08) return;
 
-            // On HD quality, update mirror every 2nd frame for locked 60 FPS; Ultra updates every frame
-            this._frameSkip = (this._frameSkip + 1) % 2;
-            const updateMirror = this.quality === 'ultra' || this._frameSkip === 0;
+            this._fwd.set(0, 0, -1).applyQuaternion(camera.quaternion);
+            // Skip mirror capture when water is far away or camera is pitched skyward
+            if (bestDist > 260 || this._fwd.y > 0.45) return;
+
+            // Throttle mirror render cadence (every 4th frame on HD, every 2nd on Ultra) for locked 60 FPS
+            const cadence = this.quality === 'ultra' ? 2 : 4;
+            this._frameSkip = (this._frameSkip + 1) % cadence;
+            const updateMirror = this._frameSkip === 0;
 
             const mirrorCam = this.mirrorCam;
             mirrorCam.fov = camera.fov;
             mirrorCam.aspect = camera.aspect;
             mirrorCam.near = camera.near;
-            mirrorCam.far = camera.far;
+            mirrorCam.far = Math.min(camera.far, 260);
             mirrorCam.updateProjectionMatrix();
 
             // Mirror camera position & look direction cleanly across y = primary.y
             const waterY = primary.y;
             mirrorCam.position.set(camera.position.x, 2 * waterY - camera.position.y, camera.position.z);
 
-            const forward = new this.THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
-            forward.y = -forward.y;
-            const up = new this.THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion);
-            up.y = -up.y;
+            this._fwd.y = -this._fwd.y;
+            this._up.set(0, 1, 0).applyQuaternion(camera.quaternion);
+            this._up.y = -this._up.y;
 
-            mirrorCam.up.copy(up);
+            mirrorCam.up.copy(this._up);
             mirrorCam.lookAt(
-                mirrorCam.position.x + forward.x,
-                mirrorCam.position.y + forward.y,
-                mirrorCam.position.z + forward.z
+                mirrorCam.position.x + this._fwd.x,
+                mirrorCam.position.y + this._fwd.y,
+                mirrorCam.position.z + this._fwd.z
             );
             mirrorCam.updateMatrixWorld();
 
@@ -715,9 +743,19 @@
 
             if (!updateMirror) return;
 
-            // Hide water planes during reflection capture
+            // Hide water planes & expensive volumetric/particle overlays during reflection capture
             for (let i = 0; i < this.surfaces.length; i++) {
                 this.surfaces[i].mesh.visible = false;
+            }
+            const hiddenSkip = [];
+            if (skipObjects) {
+                for (let i = 0; i < skipObjects.length; i++) {
+                    const obj = skipObjects[i];
+                    if (obj && obj.visible) {
+                        obj.visible = false;
+                        hiddenSkip.push(obj);
+                    }
+                }
             }
             const prevTarget = renderer.getRenderTarget();
             const prevShadowAuto = renderer.shadowMap.autoUpdate;
@@ -728,6 +766,9 @@
             renderer.setRenderTarget(prevTarget);
             renderer.shadowMap.autoUpdate = prevShadowAuto;
 
+            for (let i = 0; i < hiddenSkip.length; i++) {
+                hiddenSkip[i].visible = true;
+            }
             for (let i = 0; i < this.surfaces.length; i++) {
                 this.surfaces[i].mesh.visible = true;
             }
@@ -765,7 +806,7 @@
                 transparent: true,
                 depthWrite: false,
                 blending: THREE.AdditiveBlending,
-                side: THREE.DoubleSide,
+                side: THREE.FrontSide,
                 vertexShader: `
                     varying vec2 vUv;
                     varying vec3 vNormalView;
@@ -803,21 +844,19 @@
                 [-46, 0, -52, 8, 22, 118],
                 [52, 0, -68, 9, 24, 126],
                 [-14, 0, -108, 10, 28, 134],
-                [84, 0, 26, 7, 20, 110],
-                [-78, 0, 38, 8, 22, 114],
-                [18, 0, 62, 7, 19, 108],
-                [-34, 0, 10, 6, 17, 104],
-                [38, 0, -18, 6, 18, 106],
+                [64, 0, 26, 7, 20, 110],
+                [-68, 0, 38, 8, 22, 114],
+                [24, 0, -16, 6, 18, 106],
             ];
 
             for (let i = 0; i < placements.length; i++) {
                 const [px, py, pz, rTop, rBot, h] = placements[i];
-                const geo = new THREE.CylinderGeometry(rTop, rBot, h, 14, 1, true);
+                const geo = new THREE.CylinderGeometry(rTop, rBot, h, 10, 1, true);
                 geo.translate(0, h * 0.5, 0);
                 const mesh = new THREE.Mesh(geo, mat);
                 mesh.position.set(px, py, pz);
                 mesh.renderOrder = 3;
-                mesh.frustumCulled = false;
+                mesh.frustumCulled = true;
                 mesh.userData.skipPbrEnhance = true;
                 this.group.add(mesh);
                 this.shafts.push(mesh);
@@ -838,7 +877,9 @@
             const sunDir = new THREE.Vector3(...theme.sunDir).normalize();
             const up = new THREE.Vector3(0, 1, 0);
             const q = new THREE.Quaternion().setFromUnitVectors(up, sunDir);
+            const maxShafts = quality === 'ultra' ? this.shafts.length : 4;
             for (let i = 0; i < this.shafts.length; i++) {
+                this.shafts[i].visible = i < maxShafts;
                 this.shafts[i].quaternion.copy(q);
             }
         }
@@ -918,15 +959,14 @@
                     }
 
                     vec3 sampleBloom(vec2 uv) {
-                        vec2 px = 2.2 / uResolution;
-                        vec3 c = texture2D(tDiffuse, uv).rgb;
+                        vec2 px = 2.6 / uResolution;
                         vec3 b1 = texture2D(tDiffuse, uv + vec2(px.x, px.y)).rgb;
                         vec3 b2 = texture2D(tDiffuse, uv + vec2(-px.x, px.y)).rgb;
                         vec3 b3 = texture2D(tDiffuse, uv + vec2(px.x, -px.y)).rgb;
                         vec3 b4 = texture2D(tDiffuse, uv + vec2(-px.x, -px.y)).rgb;
-                        vec3 avg = (c + b1 + b2 + b3 + b4) * 0.2;
+                        vec3 avg = (b1 + b2 + b3 + b4) * 0.25;
                         float lum = dot(avg, vec3(0.2126, 0.7152, 0.0722));
-                        return avg * smoothstep(0.76, 1.35, lum);
+                        return avg * smoothstep(0.76, 1.18, lum);
                     }
 
                     float hashGrain(vec2 p) {
@@ -937,27 +977,26 @@
                         vec2 centered = vUv - 0.5;
                         float distCenter = length(centered);
 
-                        // 11. GPU Directional + Radial Camera Motion Blur (8-tap velocity kernel)
+                        // 11. GPU Directional + Radial Camera Motion Blur (fast 4-tap kernel)
                         vec2 totalBlur = uBlurVel + centered * uRadialBlur * distCenter;
                         float blurMag = length(totalBlur);
                         vec3 col;
 
-                        if (blurMag > 0.00055) {
-                            vec2 stepVec = clamp(totalBlur, vec2(-0.045), vec2(0.045)) / 7.0;
-                            vec3 acc = vec3(0.0);
-                            for (int i = 0; i < 8; i++) {
-                                float t = float(i) - 3.5;
-                                vec2 suv = clamp(vUv + stepVec * t, vec2(0.001), vec2(0.999));
-                                acc += texture2D(tDiffuse, suv).rgb;
-                            }
-                            col = acc * 0.125;
-                        } else {
-                            // Crisp edge chromatic dispersion when stationary / subtle lens realism
+                        if (blurMag > 0.0012) {
+                            vec2 stepVec = clamp(totalBlur, vec2(-0.04), vec2(0.04)) * 0.3333;
+                            vec3 acc = texture2D(tDiffuse, clamp(vUv - stepVec * 1.5, vec2(0.001), vec2(0.999))).rgb;
+                            acc += texture2D(tDiffuse, clamp(vUv - stepVec * 0.5, vec2(0.001), vec2(0.999))).rgb;
+                            acc += texture2D(tDiffuse, clamp(vUv + stepVec * 0.5, vec2(0.001), vec2(0.999))).rgb;
+                            acc += texture2D(tDiffuse, clamp(vUv + stepVec * 1.5, vec2(0.001), vec2(0.999))).rgb;
+                            col = acc * 0.25;
+                        } else if (uChromatic > 0.0001) {
                             float ca = uChromatic * distCenter;
                             float r = texture2D(tDiffuse, clamp(vUv + centered * ca, 0.0, 1.0)).r;
                             float g = texture2D(tDiffuse, vUv).g;
                             float b = texture2D(tDiffuse, clamp(vUv - centered * ca, 0.0, 1.0)).b;
                             col = vec3(r, g, b);
+                        } else {
+                            col = texture2D(tDiffuse, vUv).rgb;
                         }
 
                         // Subtle optical bloom glow around sun, gates, water specular & explosions
@@ -1024,8 +1063,9 @@
         resize(width, height) {
             const THREE = this.THREE;
             const dpr = this.renderer.getPixelRatio ? this.renderer.getPixelRatio() : 1;
-            const rw = Math.max(2, Math.round(width * dpr));
-            const rh = Math.max(2, Math.round(height * dpr));
+            const scale = this.quality === 'ultra' ? 1.0 : 0.85;
+            const rw = Math.max(2, Math.round(width * dpr * scale));
+            const rh = Math.max(2, Math.round(height * dpr * scale));
             this.uniforms.uResolution.value.set(rw, rh);
 
             if (this.quality === 'low') {
@@ -1033,18 +1073,23 @@
                     this.rt.dispose();
                     this.rt = null;
                 }
+                this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
                 return;
             }
+
+            this.renderer.toneMapping = THREE.NoToneMapping;
+            this.uniforms.uBloomStrength.value = this.quality === 'ultra' ? 0.24 : 0.16;
+            this.uniforms.uChromatic.value = this.quality === 'ultra' ? 0.0014 : 0.0;
 
             if (this.rt) {
                 this.rt.setSize(rw, rh);
             } else {
                 const isWebGL2 = this.renderer.capabilities && this.renderer.capabilities.isWebGL2;
-                const samples = this.quality === 'ultra' && isWebGL2 ? 4 : 0;
+                const samples = this.quality === 'ultra' && isWebGL2 ? 2 : 0;
                 this.rt = new THREE.WebGLRenderTarget(rw, rh, {
                     minFilter: THREE.LinearFilter,
                     magFilter: THREE.LinearFilter,
-                    type: isWebGL2 ? THREE.HalfFloatType : THREE.UnsignedByteType,
+                    type: THREE.UnsignedByteType,
                     samples,
                 });
                 this.uniforms.tDiffuse.value = this.rt.texture;
@@ -1057,7 +1102,6 @@
                 this.rt.dispose();
                 this.rt = null;
             }
-            this.uniforms.uBloomStrength.value = this.quality === 'ultra' ? 0.28 : 0.20;
             this.resize(width, height);
         }
 
@@ -1094,18 +1138,12 @@
                 this.uniforms.uRadialBlur.value = 0;
             }
 
-            // Temporarily disable renderer's built-in tone mapping during HDR scene pass so post-FX does full ACES + Bloom
-            const prevToneMapping = this.renderer.toneMapping;
-            this.renderer.toneMapping = this.THREE.NoToneMapping;
-
             this.renderer.setRenderTarget(this.rt);
             this.renderer.clear();
             this.renderer.render(scene, camera);
 
             this.renderer.setRenderTarget(null);
             this.renderer.render(this.postScene, this.postCamera);
-
-            this.renderer.toneMapping = prevToneMapping;
         }
 
         dispose() {

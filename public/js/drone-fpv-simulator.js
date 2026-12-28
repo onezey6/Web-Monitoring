@@ -158,26 +158,26 @@
             exposureBoost: 0,
         },
         hd: {
-            maxDpr: 1.25,
+            maxDpr: 1.0,
             shadows: true,
             shadowMapSize: 1024,
             shadowFrustum: 64,
-            shadowRadius: 2.6,
+            shadowRadius: 2.0,
             fogScale: 1.0,
-            cloudCount: 12,
-            particleCount: 110,
+            cloudCount: 10,
+            particleCount: 60,
             anisotropy: 4,
             exposureBoost: 0.02,
         },
         ultra: {
-            maxDpr: 1.5,
+            maxDpr: 1.25,
             shadows: true,
-            shadowMapSize: 2048,
+            shadowMapSize: 1536,
             shadowFrustum: 74,
-            shadowRadius: 3.6,
+            shadowRadius: 3.0,
             fogScale: 0.85,
-            cloudCount: 18,
-            particleCount: 220,
+            cloudCount: 16,
+            particleCount: 140,
             anisotropy: 8,
             exposureBoost: 0.04,
         },
@@ -1858,7 +1858,7 @@
             this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
             this.renderer.toneMappingExposure = 1.08;
             this.renderer.shadowMap.enabled = preset.shadows !== false;
-            this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            this.renderer.shadowMap.type = this.quality === 'ultra' ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
             this.containerEl.innerHTML = '';
             this.containerEl.appendChild(this.renderer.domElement);
 
@@ -2640,12 +2640,7 @@
                 const trunkInst = new THREE.InstancedMesh(trunkGeo, trunkMat, trees.length);
                 const crown1Inst = new THREE.InstancedMesh(crown1Geo, foliageMat, trees.length);
                 const crown2Inst = new THREE.InstancedMesh(crown2Geo, foliageTopMat, trees.length);
-                trunkInst.castShadow = true;
-                trunkInst.receiveShadow = true;
                 crown1Inst.castShadow = true;
-                crown1Inst.receiveShadow = true;
-                crown2Inst.castShadow = true;
-                crown2Inst.receiveShadow = true;
 
                 for (let i = 0; i < trees.length; i++) {
                     const t = trees[i];
@@ -2684,10 +2679,7 @@
                 const seg1Inst = new THREE.InstancedMesh(seg1Geo, trunkMat, palms.length);
                 const seg2Inst = new THREE.InstancedMesh(seg2Geo, trunkMat, palms.length);
                 const frondInst = new THREE.InstancedMesh(frondGeo, frondMat, palms.length * 6);
-                seg1Inst.castShadow = true;
-                seg2Inst.castShadow = true;
                 frondInst.castShadow = true;
-                frondInst.receiveShadow = true;
 
                 const parentObj = new THREE.Object3D();
                 const childObj = new THREE.Object3D();
@@ -5672,6 +5664,7 @@
             if (this.renderer) {
                 this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, preset.maxDpr));
                 this.renderer.shadowMap.enabled = preset.shadows !== false;
+                this.renderer.shadowMap.type = this.quality === 'ultra' ? this.THREE.PCFSoftShadowMap : this.THREE.PCFShadowMap;
                 this.renderer.shadowMap.needsUpdate = true;
             }
             if (this.textures && this.renderer) {
@@ -7246,7 +7239,13 @@
             this.syncDroneTransform(dt);
             this.updateAtmosphereAndEffects(dt);
             if (this.planarWater) {
-                this.planarWater.renderReflection(this.renderer, this.scene, this.camera, this.simClockSec);
+                this.planarWater.renderReflection(
+                    this.renderer,
+                    this.scene,
+                    this.camera,
+                    this.simClockSec,
+                    [this.volumetricLights ? this.volumetricLights.group : null, this.airParticles]
+                );
             }
             if (this.postFx && this.postFx.isActive()) {
                 // Compute real screen-space camera motion blur vector from angular turn rate & airspeed
