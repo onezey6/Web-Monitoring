@@ -3,7 +3,7 @@
 @section('title', 'Live Drone Command Portal // Tactical HUD')
 
 @section('content')
-<script defer src="{{ asset('js/drone-ai-vision.js') }}?v=3"></script>
+<script defer src="{{ asset('js/drone-ai-vision.js') }}?v=4"></script>
 <div x-data="dronePortal({
         baseUrl: '{{ url('/') }}',
         initialTheme: '{{ $preference->active_theme }}',
@@ -891,7 +891,7 @@
                                 ? 'border-emerald-400 bg-emerald-500/20 text-emerald-300'
                                 : 'border-violet-500/60 bg-violet-500/15 hover:bg-violet-500/25 text-violet-200'">
                         <span class="w-2 h-2 rounded-full" :class="focusAiEnabled ? 'bg-emerald-400 animate-pulse' : 'bg-violet-400'"></span>
-                        <span x-text="focusAiStats.loading ? 'MEMUAT MODEL AI...' : (focusAiEnabled ? 'AI ANALISA: ON' : 'AKTIFKAN AI ANALISA')"></span>
+                        <span x-text="focusAiStats.loading ? (focusAiStats.loadingText || 'MEMUAT MODEL AI...') : (focusAiEnabled ? 'AI ANALISA: ON' : 'AKTIFKAN AI ANALISA')"></span>
                     </button>
 
                     <div x-show="focusAiEnabled" x-cloak class="inline-flex rounded-lg border border-slate-700 bg-black/50 p-0.5 text-[10px]">
@@ -906,6 +906,21 @@
                             Thermal (IR/MSX)
                         </button>
                     </div>
+
+                    <select x-show="focusAiEnabled && focusAiConfig.mode === 'object'" x-cloak
+                            x-model="focusAiConfig.engine" @change="applyFocusAiConfig()"
+                            title="YOLOv8n ONNX (640px WebGPU/WASM) jauh lebih akurat mendeteksi manusia dari drone; MobileNetV2 lebih ringan untuk HP/laptop spek rendah"
+                            class="rounded-lg border border-amber-500/60 bg-black/75 px-2 py-1 text-[10px] text-amber-300 font-bold">
+                        <option value="yolo">Model: YOLOv8n ONNX (Pro 640px)</option>
+                        <option value="coco">Model: MobileNetV2 (Ringan)</option>
+                    </select>
+
+                    <label x-show="focusAiEnabled && focusAiConfig.mode === 'object' && focusAiConfig.engine === 'yolo'" x-cloak
+                           title="Muat file model .onnx kustom dari komputer (mis. YOLOv8 VisDrone best.onnx — diproses 100% di browser)"
+                           class="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-violet-500/50 bg-violet-500/15 hover:bg-violet-500/25 text-violet-200 text-[10px] font-bold cursor-pointer">
+                        <span>+ .ONNX</span>
+                        <input type="file" accept=".onnx" class="hidden" @change="handleCustomOnnxUpload($event)">
+                    </label>
 
                     <select x-show="focusAiEnabled && focusAiConfig.mode === 'object'" x-cloak
                             x-model="focusAiConfig.scanMode" @change="applyFocusAiConfig()"
@@ -929,11 +944,11 @@
                         <span>Sensitivitas:</span>
                         <select x-model.number="focusAiConfig.minScore" @change="applyFocusAiConfig()"
                                 class="rounded border border-slate-700 bg-black/70 px-1.5 py-0.5 text-cyan-300">
-                            <option value="0.20">Udara Jauh (20%)</option>
-                            <option value="0.28">Tinggi / Drone (28%)</option>
-                            <option value="0.40">Standar (40%)</option>
-                            <option value="0.55">Ketat (55%)</option>
-                            <option value="0.70">Sangat Ketat (70%)</option>
+                            <option value="0.18">Udara Sangat Jauh (18%)</option>
+                            <option value="0.25">Tinggi / Drone (25%)</option>
+                            <option value="0.35">Standar (35%)</option>
+                            <option value="0.50">Ketat (50%)</option>
+                            <option value="0.68">Sangat Ketat (68%)</option>
                         </select>
                     </label>
 
@@ -1012,6 +1027,9 @@
                         <span class="px-2 py-0.5 rounded bg-orange-500/15 border border-orange-500/50 text-orange-300 font-bold"
                               x-text="'HOTSPOT: ' + focusAiStats.hotspots + ' TITIK · AREA ' + focusAiStats.hotspotAreaPct + '%'"></span>
                     </template>
+                    <span x-show="focusAiStats.backend && focusAiConfig.mode === 'object'" x-cloak
+                          class="px-1.5 py-0.5 rounded border border-amber-500/40 bg-amber-500/10 text-[9px] text-amber-300 font-bold uppercase"
+                          x-text="(focusAiStats.modelLabel || 'AI') + ' · ' + (focusAiStats.backend || '')"></span>
                     <span x-show="focusAiStats.inferenceMs > 0" class="text-[10px] text-slate-400" x-text="focusAiStats.inferenceMs + 'ms'"></span>
                     <button x-show="isAdmin && focusAiStats.summaryText" type="button"
                             @click.prevent="stageFocusEvidence()"
@@ -1921,7 +1939,7 @@ function dronePlayerCard(drone) {
                 this.$refs.aiCanvasEl,
                 (stats) => { this.aiStats = stats; }
             );
-            this.aiRunner.setConfig({ mode: this.aiMode, scanMode: 'aerial_2x2', filter: 'all', minScore: 0.28, aerialFilter: true, crowdThreshold: 15, soundEnabled: true });
+            this.aiRunner.setConfig({ mode: this.aiMode, engine: 'yolo', scanMode: 'standard', filter: 'all', minScore: 0.25, aerialFilter: true, crowdThreshold: 15, soundEnabled: true });
             await this.aiRunner.start();
         },
 
@@ -2139,8 +2157,8 @@ function dronePortal(config) {
         focusMode: 'webrtc',
         focusAiEnabled: false,
         focusAiRunner: null,
-        focusAiConfig: { mode: 'object', scanMode: 'aerial_2x2', filter: 'all', minScore: 0.28, aerialFilter: true, crowdThreshold: 15, soundEnabled: true },
-        focusAiStats: { loading: false, ready: false, totalObjects: 0, totalObjectsPeak: 0, people: 0, peoplePeak: 0, peopleAvg: 0, vehicles: 0, vehiclesPeak: 0, cars: 0, motorcycles: 0, heavyVehicles: 0, others: 0, hotspots: 0, hotspotsPeak: 0, hotspotAreaPct: 0, crowdAlert: false, crowdAlertsCount: 0, lockedTarget: null, durationSeconds: 0, inferenceMs: 0, summaryText: '' },
+        focusAiConfig: { mode: 'object', engine: 'yolo', scanMode: 'aerial_2x2', filter: 'all', minScore: 0.25, aerialFilter: true, crowdThreshold: 15, soundEnabled: true },
+        focusAiStats: { loading: false, loadingText: '', ready: false, engine: 'yolo', backend: '', modelLabel: '', totalObjects: 0, totalObjectsPeak: 0, people: 0, peoplePeak: 0, peopleAvg: 0, vehicles: 0, vehiclesPeak: 0, cars: 0, motorcycles: 0, heavyVehicles: 0, others: 0, hotspots: 0, hotspotsPeak: 0, hotspotAreaPct: 0, crowdAlert: false, crowdAlertsCount: 0, lockedTarget: null, durationSeconds: 0, inferenceMs: 0, summaryText: '' },
         stagedSnapshots: [],
         droneReports: [],
         reportsLoading: false,
@@ -3028,6 +3046,29 @@ function dronePortal(config) {
         applyFocusAiConfig() {
             if (this.focusAiRunner) {
                 this.focusAiRunner.setConfig(this.focusAiConfig);
+            }
+        },
+
+        async handleCustomOnnxUpload(event) {
+            const file = event?.target?.files?.[0];
+            if (event?.target) event.target.value = '';
+            if (!file) return;
+            if (!file.name.toLowerCase().endsWith('.onnx')) {
+                this.showToast('Pilih file model berformat .onnx (mis. YOLOv8 VisDrone best.onnx).', 'error');
+                return;
+            }
+            try {
+                if (this.focusAiRunner) {
+                    const info = await this.focusAiRunner.loadCustomYoloFile(file);
+                    this.focusAiConfig.engine = 'yolo';
+                    this.showToast(`Model ONNX aktif: ${info.modelLabel} (${info.backend.toUpperCase()})`);
+                } else if (window.DroneAiVision?.loadCustomYoloFile) {
+                    const info = await window.DroneAiVision.loadCustomYoloFile(file);
+                    this.focusAiConfig.engine = 'yolo';
+                    this.showToast(`Model ONNX dimuat: ${info.modelLabel} (${info.backend.toUpperCase()})`);
+                }
+            } catch (err) {
+                this.showToast(err?.message || 'Gagal memuat file model .onnx kustom.', 'error');
             }
         },
 

@@ -1,9 +1,12 @@
 /**
- * MonitorBos Aerial AI Vision Engine (Tahap 2.5 — Aerial SAHI Edition, 100% Client-Side, 0% Server Load)
+ * MonitorBos Aerial AI Vision Engine (Tahap 3 — Dual Engine: YOLOv8 ONNX WebGPU/WASM + MobileNetV2 SAHI)
+ * 100% Client-Side (0% Server Load)
  * Supports:
- *  - Full SSD MobileNetV2 backbone (with automatic Lite fallback)
+ *  - Engine 1 (Pro / Drone): YOLOv8n ONNX (640x640 native input via onnxruntime-web WebGPU -> SIMD WASM)
+ *    + Browser Cache API persistence (instant reload after first 12 MB download)
+ *    + Custom Local .ONNX Loader (supports Ultralytics YOLOv8/v11 COCO 80-class & VisDrone 10-class models!)
+ *  - Engine 2 (Ringan): TensorFlow.js COCO-SSD Full MobileNetV2 (auto-fallback Lite)
  *  - SAHI (Slicing Aided Hyper Inference) Tiled Zoom Scan (2x2 & 3x2 + Full-Frame Fusion + NMS)
- *    for dramatically higher small-human recall from drone altitude (15m–80m)
  *  - Single-instant frame snapshot per sweep (eliminates panning ghost boxes)
  *  - Aerial False-Positive Guard (suppresses crouching-human -> "BURUNG" & wide signboard mislabels)
  *  - Visual Target Lock & Multi-Frame Tracking + Digital Auto-Zoom PiP
@@ -12,10 +15,34 @@
 (function (window) {
     'use strict';
 
+    const ORT_VERSION = '1.20.1';
+    const ORT_CDN_BASE = `https://cdn.jsdelivr.net/npm/onnxruntime-web@${ORT_VERSION}/dist/`;
+    const ORT_SCRIPT_URL = `${ORT_CDN_BASE}ort.all.min.js`;
+    const YOLO_V8N_MODEL_URL = 'https://cdn.jsdelivr.net/gh/Hyuto/yolov8-onnxruntime-web@master/public/model/yolov8n.onnx';
+    const YOLO_CACHE_NAME = 'monitorbos-yolo-onnx-v1';
+
+    const COCO_CLASSES = [
+        'person', 'bicycle', 'car', 'motorcycle', 'airplane', 'bus', 'train', 'truck', 'boat', 'traffic light',
+        'fire hydrant', 'stop sign', 'parking meter', 'bench', 'bird', 'cat', 'dog', 'horse', 'sheep', 'cow',
+        'elephant', 'bear', 'zebra', 'giraffe', 'backpack', 'umbrella', 'handbag', 'tie', 'suitcase', 'frisbee',
+        'skis', 'snowboard', 'sports ball', 'kite', 'baseball bat', 'baseball glove', 'skateboard', 'surfboard',
+        'tennis racket', 'bottle', 'wine glass', 'cup', 'fork', 'knife', 'spoon', 'bowl', 'banana', 'apple',
+        'sandwich', 'orange', 'broccoli', 'carrot', 'hot dog', 'pizza', 'donut', 'cake', 'chair', 'couch',
+        'potted plant', 'bed', 'dining table', 'toilet', 'tv', 'laptop', 'mouse', 'remote', 'keyboard',
+        'cell phone', 'microwave', 'oven', 'toaster', 'sink', 'refrigerator', 'book', 'clock', 'vase',
+        'scissors', 'teddy bear', 'hair drier', 'toothbrush',
+    ];
+
+    // Standard VisDrone 10 classes mapped into MonitorBos tactical categories
+    // Original VisDrone order: pedestrian, people, bicycle, car, van, truck, tricycle, awning-tricycle, bus, motor
+    const VISDRONE_CLASSES = [
+        'person', 'person', 'bicycle', 'car', 'car', 'truck', 'motorcycle', 'motorcycle', 'bus', 'motorcycle',
+    ];
+
     const VEHICLE_CLASSES = new Set(['car', 'motorcycle', 'bus', 'truck', 'bicycle', 'boat', 'airplane', 'train']);
     const HEAVY_VEHICLE_CLASSES = new Set(['bus', 'truck']);
     const BAG_CLASSES = new Set(['backpack', 'handbag', 'suitcase']);
-    // Classes frequently hallucinated by COCO-SSD when viewing crouching/sitting people or grass/equipment from drone altitude
+    // Classes frequently hallucinated from drone top-down angles on grass/helipads
     const AERIAL_NOISE_CLASSES = new Set([
         'bird', 'cat', 'dog', 'sheep', 'cow', 'horse', 'bear', 'elephant', 'zebra', 'giraffe',
         'fire hydrant', 'parking meter', 'potted plant', 'bench', 'chair', 'couch', 'bed', 'dining table',
@@ -68,7 +95,10 @@
         });
     }
 
-    const ModelLoader = {
+    /**
+     * Engine 2: TensorFlow.js COCO-SSD (Full MobileNetV2 with automatic Lite fallback)
+     */
+    const CocoModelLoader = {
         model: null,
         modelBase: 'mobilenet_v2',
         promise: null,
@@ -90,7 +120,6 @@
                     }
                 } catch (_) {}
 
-                // Prefer full MobileNetV2 for much stronger aerial small-person recall; fallback to lite if unavailable
                 try {
                     this.model = await window.cocoSsd.load({ base: 'mobilenet_v2' });
                     this.modelBase = 'mobilenet_v2';
@@ -107,6 +136,327 @@
                 this.promise = null;
                 throw err;
             }
+        },
+    };
+
+    /**
+     * Engine 1 (Pro / Drone): YOLOv8 ONNX Runtime Web (WebGPU -> SIMD WASM)
+     * Supports built-in YOLOv8n (640x640) AND user-supplied custom .onnx (e.g., VisDrone best.onnx)
+     */
+    const YoloOnnxEngine = {
+        session: null,
+        promise: null,
+        backend: 'wasm',
+        inputName: 'images',
+        outputName: 'output0',
+        inputSize: 640,
+        modelLabel: 'YOLOv8n (640px)',
+        customModelName: '',
+        prepCanvas: null,
+        prepBuffer: null,
+
+        async ensureOrtLoaded() {
+            if (!window.ort) {
+                await loadScript(ORT_SCRIPT_URL);
+            }
+            if (!window.ort) {
+                throw new Error('ONNX Runtime Web gagal dimuat.');
+            }
+            window.ort.env.wasm.wasmPaths = ORT_CDN_BASE;
+            window.ort.env.wasm.simd = true;
+            // Avoid SharedArrayBuffer errors on origins without COOP/COEP headers
+            window.ort.env.wasm.numThreads = window.crossOriginIsolated
+                ? Math.min(4, navigator.hardwareConcurrency || 2)
+                : 1;
+            if (window.ort.env.logLevel !== undefined) {
+                window.ort.env.logLevel = 'error';
+            }
+        },
+
+        async fetchModelWithCache(url, onProgress) {
+            // 1. Check Cache API first for instant reload
+            if ('caches' in window) {
+                try {
+                    const cache = await window.caches.open(YOLO_CACHE_NAME);
+                    const cached = await cache.match(url);
+                    if (cached) {
+                        if (onProgress) onProgress(95, 'Memuat cache YOLOv8...');
+                        return new Uint8Array(await cached.arrayBuffer());
+                    }
+                } catch (_) {}
+            }
+
+            // 2. Stream download with live percentage progress
+            if (onProgress) onProgress(5, 'Mengunduh YOLOv8n (12 MB)...');
+            const res = await fetch(url, { mode: 'cors' });
+            if (!res.ok) {
+                throw new Error(`Gagal mengunduh model YOLOv8 (HTTP ${res.status}).`);
+            }
+
+            const totalBytes = Number(res.headers.get('content-length') || 12830000);
+            let bytes;
+            if (res.body && res.body.getReader) {
+                const reader = res.body.getReader();
+                const chunks = [];
+                let loaded = 0;
+                while (true) {
+                    const { done, value } = await reader.read();
+                    if (done) break;
+                    chunks.push(value);
+                    loaded += value.byteLength;
+                    if (onProgress && totalBytes > 0) {
+                        const pct = Math.min(92, Math.max(5, Math.round((loaded / totalBytes) * 90)));
+                        onProgress(pct, `Mengunduh YOLOv8n ${pct}%...`);
+                    }
+                }
+                bytes = new Uint8Array(loaded);
+                let offset = 0;
+                for (const c of chunks) {
+                    bytes.set(c, offset);
+                    offset += c.byteLength;
+                }
+            } else {
+                bytes = new Uint8Array(await res.arrayBuffer());
+            }
+
+            // 3. Persist to Cache API for future instant starts
+            if ('caches' in window) {
+                try {
+                    const cache = await window.caches.open(YOLO_CACHE_NAME);
+                    await cache.put(
+                        url,
+                        new Response(bytes.buffer.slice(0), {
+                            headers: { 'Content-Type': 'application/octet-stream' },
+                        })
+                    );
+                } catch (_) {}
+            }
+
+            return bytes;
+        },
+
+        async createSessionFromBytes(bytes, label, onProgress) {
+            await this.ensureOrtLoaded();
+            if (onProgress) onProgress(96, `Inisialisasi ${label}...`);
+
+            let sess = null;
+            let chosenBackend = 'wasm';
+
+            // Try WebGPU first if available on modern Chrome/Edge GPUs
+            if (typeof navigator !== 'undefined' && navigator.gpu) {
+                try {
+                    const adapter = await navigator.gpu.requestAdapter();
+                    if (adapter) {
+                        sess = await window.ort.InferenceSession.create(bytes, {
+                            executionProviders: ['webgpu'],
+                            graphOptimizationLevel: 'all',
+                        });
+                        chosenBackend = 'webgpu';
+                    }
+                } catch (_) {
+                    sess = null;
+                }
+            }
+
+            // Fallback to SIMD WASM (universal compatibility across all devices)
+            if (!sess) {
+                sess = await window.ort.InferenceSession.create(bytes, {
+                    executionProviders: ['wasm'],
+                    graphOptimizationLevel: 'all',
+                });
+                chosenBackend = 'wasm';
+            }
+
+            if (this.session && typeof this.session.release === 'function') {
+                try {
+                    await this.session.release();
+                } catch (_) {}
+            }
+
+            this.session = sess;
+            this.backend = chosenBackend;
+            this.inputName = (sess.inputNames && sess.inputNames[0]) || 'images';
+            this.outputName = (sess.outputNames && sess.outputNames[0]) || 'output0';
+            this.inputSize = 640;
+            this.modelLabel = label;
+
+            // Allocate reusable 640x640 letterbox canvas + NCHW float32 buffer once (zero GC churn)
+            if (!this.prepCanvas) {
+                this.prepCanvas = document.createElement('canvas');
+            }
+            this.prepCanvas.width = this.inputSize;
+            this.prepCanvas.height = this.inputSize;
+            this.prepBuffer = new Float32Array(3 * this.inputSize * this.inputSize);
+
+            return sess;
+        },
+
+        async ensureLoaded(onProgress) {
+            if (this.session) return this.session;
+            if (this.promise) return this.promise;
+
+            this.promise = (async () => {
+                const bytes = await this.fetchModelWithCache(YOLO_V8N_MODEL_URL, onProgress);
+                return await this.createSessionFromBytes(bytes, 'YOLOv8n (640px)', onProgress);
+            })();
+
+            try {
+                return await this.promise;
+            } catch (err) {
+                this.promise = null;
+                throw err;
+            }
+        },
+
+        /**
+         * Load a custom local Ultralytics YOLOv8/v11 .onnx file (e.g., VisDrone best.onnx)
+         * directly in the browser without uploading anything to the server.
+         */
+        async loadCustomFile(file, onProgress) {
+            if (!file) throw new Error('File model ONNX tidak valid.');
+            const bytes = new Uint8Array(await file.arrayBuffer());
+            const shortName = file.name.replace(/\.onnx$/i, '').slice(0, 24);
+            this.promise = null;
+            this.customModelName = shortName;
+            await this.createSessionFromBytes(bytes, `Custom: ${shortName}`, onProgress);
+            return {
+                modelLabel: this.modelLabel,
+                backend: this.backend,
+            };
+        },
+
+        /**
+         * Run YOLOv8 inference on a canvas or video element and return raw detections in source pixels.
+         */
+        async detectSource(sourceEl, srcW, srcH, scoreFloor) {
+            if (!this.session || !this.prepCanvas || !this.prepBuffer) return [];
+
+            const size = this.inputSize;
+            const pctx = this.prepCanvas.getContext('2d', { willReadFrequently: true, alpha: false });
+            if (!pctx) return [];
+
+            // Letterbox preserve aspect ratio with standard YOLO gray padding (114, 114, 114)
+            const r = Math.min(size / Math.max(1, srcW), size / Math.max(1, srcH));
+            const newW = Math.max(1, Math.round(srcW * r));
+            const newH = Math.max(1, Math.round(srcH * r));
+            const padX = Math.floor((size - newW) / 2);
+            const padY = Math.floor((size - newH) / 2);
+
+            pctx.fillStyle = '#727272';
+            pctx.fillRect(0, 0, size, size);
+            pctx.drawImage(sourceEl, 0, 0, srcW, srcH, padX, padY, newW, newH);
+
+            const rgba = pctx.getImageData(0, 0, size, size).data;
+            const buf = this.prepBuffer;
+            const area = size * size;
+            const inv255 = 1 / 255;
+
+            for (let i = 0, p = 0; i < area; i++, p += 4) {
+                buf[i] = rgba[p] * inv255;
+                buf[area + i] = rgba[p + 1] * inv255;
+                buf[area * 2 + i] = rgba[p + 2] * inv255;
+            }
+
+            const inputTensor = new window.ort.Tensor('float32', buf, [1, 3, size, size]);
+            const results = await this.session.run({ [this.inputName]: inputTensor });
+            const output = results[this.outputName] || results[Object.keys(results)[0]];
+            if (!output || !output.data || !output.dims) return [];
+
+            return this.decodeOutput(output, srcW, srcH, r, padX, padY, scoreFloor);
+        },
+
+        decodeOutput(output, srcW, srcH, r, padX, padY, scoreFloor) {
+            const data = output.data;
+            const dims = output.dims;
+            if (dims.length !== 3) return [];
+
+            // Detect layout: Ultralytics standard is [1, 4+C, 8400], some exports are [1, 8400, 4+C]
+            const d1 = dims[1];
+            const d2 = dims[2];
+            const channelFirst = d1 < d2;
+            const numFeatures = channelFirst ? d1 : d2;
+            const numAnchors = channelFirst ? d2 : d1;
+            const numClasses = numFeatures - 4;
+            if (numClasses <= 0 || numAnchors <= 0) return [];
+
+            // Auto-select class dictionary based on model output head size
+            let classList = COCO_CLASSES;
+            if (numClasses === 10) {
+                classList = VISDRONE_CLASSES;
+            } else if (numClasses === 1) {
+                classList = ['person'];
+            }
+
+            const size = this.inputSize;
+            const detections = [];
+
+            for (let a = 0; a < numAnchors; a++) {
+                let bestClass = -1;
+                let bestScore = scoreFloor;
+
+                if (channelFirst) {
+                    for (let c = 0; c < numClasses; c++) {
+                        const sc = data[(4 + c) * numAnchors + a];
+                        if (sc > bestScore) {
+                            bestScore = sc;
+                            bestClass = c;
+                        }
+                    }
+                } else {
+                    const rowOff = a * numFeatures;
+                    for (let c = 0; c < numClasses; c++) {
+                        const sc = data[rowOff + 4 + c];
+                        if (sc > bestScore) {
+                            bestScore = sc;
+                            bestClass = c;
+                        }
+                    }
+                }
+
+                if (bestClass < 0) continue;
+
+                let cx, cy, bw, bh;
+                if (channelFirst) {
+                    cx = data[a];
+                    cy = data[numAnchors + a];
+                    bw = data[2 * numAnchors + a];
+                    bh = data[3 * numAnchors + a];
+                } else {
+                    const rowOff = a * numFeatures;
+                    cx = data[rowOff];
+                    cy = data[rowOff + 1];
+                    bw = data[rowOff + 2];
+                    bh = data[rowOff + 3];
+                }
+
+                // Support models that export normalized [0..1] coordinates
+                if (cx <= 1.5 && cy <= 1.5 && bw <= 1.5 && bh <= 1.5) {
+                    cx *= size;
+                    cy *= size;
+                    bw *= size;
+                    bh *= size;
+                }
+
+                const x1 = Math.max(0, ((cx - bw / 2) - padX) / r);
+                const y1 = Math.max(0, ((cy - bh / 2) - padY) / r);
+                const x2 = Math.min(srcW, ((cx + bw / 2) - padX) / r);
+                const y2 = Math.min(srcH, ((cy + bh / 2) - padY) / r);
+                const vw = x2 - x1;
+                const vh = y2 - y1;
+
+                if (vw < 4 || vh < 4) continue;
+
+                detections.push({
+                    cls: classList[bestClass] || `obj_${bestClass}`,
+                    score: Math.min(0.99, bestScore),
+                    vx: x1,
+                    vy: y1,
+                    vw,
+                    vh,
+                });
+            }
+
+            return detections;
         },
     };
 
@@ -179,9 +529,6 @@
         return union > 0 ? inter / union : 0;
     }
 
-    /**
-     * Build overlapping SAHI tile rectangles over a frame (fw x fh).
-     */
     function buildSahiTiles(fw, fh, cols, rows, overlap) {
         const tiles = [];
         const stepX = fw / (cols - overlap * (cols - 1));
@@ -203,14 +550,10 @@
         return tiles;
     }
 
-    /**
-     * Class-aware Non-Maximum Suppression + Containment merge for SAHI tiled detections.
-     */
     function mergeSahiDetections(rawBoxes) {
         if (rawBoxes.length <= 1) return rawBoxes;
 
         const sorted = [...rawBoxes].sort((a, b) => {
-            // Slight priority for sharper zoomed-tile detections when scores are nearly tied
             const scoreA = a.score + (a.fromTile ? 0.025 : 0);
             const scoreB = b.score + (b.fromTile ? 0.025 : 0);
             return scoreB - scoreA;
@@ -228,12 +571,11 @@
                 if (!sameClass && !sameVehicleGroup) continue;
 
                 const { iou, ioMin } = computeBoxOverlap(cand, ref);
-                if (iou >= 0.40 || ioMin >= 0.68) {
+                if (iou >= 0.42 || ioMin >= 0.68) {
                     duplicate = true;
                     break;
                 }
 
-                // Close center proximity check for duplicate people split across adjacent tile edges
                 if (cand.cls === 'person' && ref.cls === 'person') {
                     const cxA = cand.vx + cand.vw / 2;
                     const cyA = cand.vy + cand.vh / 2;
@@ -277,13 +619,9 @@
         ctx.strokeStyle = color;
         ctx.lineWidth = compact ? 1.8 : 2.2;
         ctx.beginPath();
-        // Top-left
         ctx.moveTo(x, y + corner); ctx.lineTo(x, y); ctx.lineTo(x + corner, y);
-        // Top-right
         ctx.moveTo(x + w - corner, y); ctx.lineTo(x + w, y); ctx.lineTo(x + w, y + corner);
-        // Bottom-right
         ctx.moveTo(x + w, y + h - corner); ctx.lineTo(x + w, y + h); ctx.lineTo(x + w - corner, y + h);
-        // Bottom-left
         ctx.moveTo(x + corner, y + h); ctx.lineTo(x, y + h); ctx.lineTo(x, y + h - corner);
         ctx.stroke();
 
@@ -320,7 +658,6 @@
 
         ctx.save();
 
-        // 1. Motion trail polyline
         if (Array.isArray(trail) && trail.length >= 2) {
             ctx.beginPath();
             for (let i = 0; i < trail.length; i++) {
@@ -343,7 +680,6 @@
             }
         }
 
-        // 2. Subtle tactical outer fill & dashed border when searching
         ctx.fillStyle = isSearching ? 'rgba(245, 158, 11, 0.10)' : 'rgba(244, 63, 94, 0.14)';
         ctx.fillRect(rx, ry, rw, rh);
 
@@ -353,7 +689,6 @@
         ctx.strokeRect(rx, ry, rw, rh);
         ctx.setLineDash([]);
 
-        // 3. Heavy double-thickness corner lock brackets
         ctx.strokeStyle = color;
         ctx.lineWidth = 3.2;
         ctx.beginPath();
@@ -363,7 +698,6 @@
         ctx.moveTo(rx + corner, ry + rh); ctx.lineTo(rx, ry + rh); ctx.lineTo(rx, ry + rh - corner);
         ctx.stroke();
 
-        // 4. Center tactical crosshair
         const gap = 7;
         const arm = 16;
         ctx.strokeStyle = color;
@@ -379,7 +713,6 @@
         ctx.arc(cx, cy, 4, 0, Math.PI * 2);
         ctx.stroke();
 
-        // 5. Top lock telemetry header pill
         const durSec = Math.max(0, Math.floor((Date.now() - target.lockedAt) / 1000));
         const pct = Math.round((score || 0) * 100);
         const headerText = isSearching
@@ -400,7 +733,6 @@
         ctx.fillStyle = '#FFFFFF';
         ctx.fillText(headerText, tagX + 7, tagY + 14);
 
-        // 6. Bottom coordinate strip
         const coordText = `POS ${Math.round(cx)},${Math.round(cy)} · ${Math.round(w)}x${Math.round(h)}`;
         ctx.font = '10px monospace';
         const cwText = ctx.measureText(coordText).width;
@@ -548,10 +880,11 @@
             this.targetSeq = 0;
             this.config = {
                 mode: 'object',          // 'object' | 'thermal'
+                engine: 'yolo',          // 'yolo' (YOLOv8n ONNX 640px) | 'coco' (MobileNetV2)
                 scanMode: 'aerial_2x2',  // 'standard' | 'aerial_2x2' | 'aerial_3x2'
                 filter: 'all',           // 'all' | 'person' | 'vehicle'
-                minScore: 0.28,
-                aerialFilter: true,      // suppresses crouching-human -> bird/furniture hallucinations
+                minScore: 0.25,
+                aerialFilter: true,
                 crowdThreshold: 15,
                 soundEnabled: true,
                 thermalSensitivity: 'medium',
@@ -559,9 +892,12 @@
             this.lastStats = {
                 ready: false,
                 loading: false,
+                loadingText: '',
                 mode: 'object',
+                engine: 'yolo',
+                backend: '',
+                modelLabel: '',
                 scanMode: 'aerial_2x2',
-                modelBase: 'mobilenet_v2',
                 totalObjects: 0,
                 totalObjectsPeak: 0,
                 people: 0,
@@ -602,7 +938,102 @@
         }
 
         setConfig(partial) {
+            const prevEngine = this.config.engine;
             this.config = { ...this.config, ...partial };
+            if (this.running && this.config.mode === 'object' && partial.engine && partial.engine !== prevEngine) {
+                this.ensureActiveEngineLoaded().catch(() => {});
+            }
+        }
+
+        async ensureActiveEngineLoaded() {
+            const engine = this.config.engine || 'yolo';
+            if (engine === 'yolo') {
+                if (YoloOnnxEngine.session) {
+                    this.emit({
+                        loading: false,
+                        loadingText: '',
+                        ready: true,
+                        backend: YoloOnnxEngine.backend,
+                        modelLabel: YoloOnnxEngine.modelLabel,
+                        error: '',
+                    });
+                    return 'yolo';
+                }
+                this.emit({ loading: true, loadingText: 'MEMUAT YOLOv8 ONNX...', ready: false });
+                try {
+                    await YoloOnnxEngine.ensureLoaded((pct, text) => {
+                        if (this.running) {
+                            this.emit({ loading: true, loadingText: text.toUpperCase() });
+                        }
+                    });
+                    this.emit({
+                        loading: false,
+                        loadingText: '',
+                        ready: true,
+                        backend: YoloOnnxEngine.backend,
+                        modelLabel: YoloOnnxEngine.modelLabel,
+                        error: '',
+                    });
+                    return 'yolo';
+                } catch (err) {
+                    // Graceful automatic fallback to MobileNetV2 so operator is never left blind
+                    this.config.engine = 'coco';
+                    this.emit({ loading: true, loadingText: 'FALLBACK MOBILENETV2...' });
+                    await CocoModelLoader.ensureLoaded();
+                    this.emit({
+                        loading: false,
+                        loadingText: '',
+                        ready: true,
+                        engine: 'coco',
+                        backend: 'tfjs',
+                        modelLabel: CocoModelLoader.modelBase,
+                        error: '',
+                    });
+                    return 'coco';
+                }
+            }
+
+            if (CocoModelLoader.model) {
+                this.emit({
+                    loading: false,
+                    loadingText: '',
+                    ready: true,
+                    backend: 'tfjs',
+                    modelLabel: CocoModelLoader.modelBase,
+                    error: '',
+                });
+                return 'coco';
+            }
+
+            this.emit({ loading: true, loadingText: 'MEMUAT MOBILENETV2...', ready: false });
+            await CocoModelLoader.ensureLoaded();
+            this.emit({
+                loading: false,
+                loadingText: '',
+                ready: true,
+                backend: 'tfjs',
+                modelLabel: CocoModelLoader.modelBase,
+                error: '',
+            });
+            return 'coco';
+        }
+
+        async loadCustomYoloFile(file) {
+            this.emit({ loading: true, loadingText: 'MEMUAT FILE .ONNX...' });
+            const info = await YoloOnnxEngine.loadCustomFile(file, (pct, text) => {
+                this.emit({ loading: true, loadingText: text.toUpperCase() });
+            });
+            this.config.engine = 'yolo';
+            this.emit({
+                loading: false,
+                loadingText: '',
+                ready: true,
+                engine: 'yolo',
+                backend: info.backend,
+                modelLabel: info.modelLabel,
+                error: '',
+            });
+            return info;
         }
 
         async start() {
@@ -613,17 +1044,22 @@
             }
 
             if (this.config.mode === 'object') {
-                this.emit({ loading: true, ready: false });
                 try {
-                    await ModelLoader.ensureLoaded();
+                    await this.ensureActiveEngineLoaded();
                 } catch (err) {
                     this.running = false;
-                    this.emit({ loading: false, ready: false, error: 'Gagal memuat model AI deteksi objek.' });
+                    this.emit({
+                        loading: false,
+                        loadingText: '',
+                        ready: false,
+                        error: 'Gagal memuat model AI deteksi objek.',
+                    });
                     return;
                 }
+            } else {
+                this.emit({ loading: false, loadingText: '', ready: true, error: '' });
             }
 
-            this.emit({ loading: false, ready: true, modelBase: ModelLoader.modelBase, error: '' });
             this.scheduleNext(80);
         }
 
@@ -637,6 +1073,7 @@
             this.clearZoomCanvas();
             this.emit({
                 loading: false,
+                loadingText: '',
                 ready: false,
                 totalObjects: 0,
                 people: 0,
@@ -918,8 +1355,8 @@
                 ...this.lastStats,
                 ...patch,
                 mode: this.config.mode,
+                engine: this.config.engine || 'yolo',
                 scanMode: this.config.scanMode || 'aerial_2x2',
-                modelBase: ModelLoader.modelBase,
             };
             this.onUpdate(this.lastStats);
         }
@@ -930,31 +1367,28 @@
             this.timer = setTimeout(() => this.tick(), ms);
         }
 
-        /**
-         * Run either standard full-frame detection or SAHI overlapping tiled zoom inference
-         * over a single frozen snapshot of the current video frame.
-         */
-        async runObjectDetection(model, vw, vh) {
-            const scanMode = this.config.scanMode || 'aerial_2x2';
-            const minScore = Number(this.config.minScore || 0.28);
-            const isAerial = scanMode === 'aerial_2x2' || scanMode === 'aerial_3x2';
-            // Give `person` slightly deeper recall floor in aerial tiles while keeping other classes at minScore
-            const queryFloor = isAerial ? Math.max(0.16, minScore - 0.05) : minScore;
-
-            if (!isAerial) {
-                const preds = await model.detect(this.videoEl, 40, minScore);
-                return preds.map((p) => ({
-                    cls: p.class,
-                    score: p.score,
-                    vx: p.bbox[0],
-                    vy: p.bbox[1],
-                    vw: p.bbox[2],
-                    vh: p.bbox[3],
-                    fromTile: false,
-                }));
+        async detectCanvasWithEngine(engine, canvasEl, srcW, srcH, queryFloor) {
+            if (engine === 'yolo') {
+                return await YoloOnnxEngine.detectSource(canvasEl, srcW, srcH, queryFloor);
             }
+            const preds = await CocoModelLoader.model.detect(canvasEl, 35, queryFloor);
+            return preds.map((p) => ({
+                cls: p.class,
+                score: p.score,
+                vx: p.bbox[0],
+                vy: p.bbox[1],
+                vw: p.bbox[2],
+                vh: p.bbox[3],
+            }));
+        }
 
-            // Capture 1 consistent snapshot so panning never creates double-ghost boxes across tiles
+        async runObjectDetection(engine, vw, vh) {
+            const scanMode = this.config.scanMode || 'aerial_2x2';
+            const minScore = Number(this.config.minScore || 0.25);
+            const isAerial = scanMode === 'aerial_2x2' || scanMode === 'aerial_3x2';
+            const queryFloor = isAerial ? Math.max(0.15, minScore - 0.05) : minScore;
+
+            // Capture 1 consistent frame snapshot so panning never creates double boxes across tiles
             const snapW = Math.min(vw, 1280);
             const snapH = Math.round(snapW * (vh / Math.max(1, vw)));
             if (this.frameCanvas.width !== snapW || this.frameCanvas.height !== snapH) {
@@ -969,77 +1403,74 @@
             const scaleToVideoY = vh / snapH;
             const rawBoxes = [];
 
-            // Pass 1: Full-frame sweep (catches large/close objects that span multiple tiles)
-            const fullPreds = await model.detect(this.frameCanvas, 35, queryFloor);
+            // Pass 1: Full-frame sweep (for YOLO this is already 640x640!)
+            const fullPreds = await this.detectCanvasWithEngine(engine, this.frameCanvas, snapW, snapH, queryFloor);
             fullPreds.forEach((p) => {
                 rawBoxes.push({
-                    cls: p.class,
+                    cls: p.cls,
                     score: p.score,
-                    vx: p.bbox[0] * scaleToVideoX,
-                    vy: p.bbox[1] * scaleToVideoY,
-                    vw: p.bbox[2] * scaleToVideoX,
-                    vh: p.bbox[3] * scaleToVideoY,
+                    vx: p.vx * scaleToVideoX,
+                    vy: p.vy * scaleToVideoY,
+                    vw: p.vw * scaleToVideoX,
+                    vh: p.vh * scaleToVideoY,
                     fromTile: false,
                 });
             });
 
-            // Pass 2: Zoomed overlapping SAHI tiles (makes small humans 2.6x–4.5x larger in pixel area)
-            const cols = scanMode === 'aerial_3x2' ? 3 : 2;
-            const rows = 2;
-            const overlap = scanMode === 'aerial_3x2' ? 0.22 : 0.24;
-            const tiles = buildSahiTiles(snapW, snapH, cols, rows, overlap);
+            // Pass 2: Zoomed overlapping SAHI tiles when aerial scan mode is active
+            if (isAerial) {
+                const cols = scanMode === 'aerial_3x2' ? 3 : 2;
+                const rows = 2;
+                const overlap = scanMode === 'aerial_3x2' ? 0.22 : 0.24;
+                const tiles = buildSahiTiles(snapW, snapH, cols, rows, overlap);
 
-            const tileW = 480;
-            const tileH = 360;
-            if (this.tileCanvas.width !== tileW || this.tileCanvas.height !== tileH) {
-                this.tileCanvas.width = tileW;
-                this.tileCanvas.height = tileH;
-            }
-            const tctx = this.tileCanvas.getContext('2d', { alpha: false });
-            if (tctx) {
-                for (let i = 0; i < tiles.length; i++) {
-                    if (!this.running) return [];
-                    const tile = tiles[i];
-                    tctx.drawImage(this.frameCanvas, tile.sx, tile.sy, tile.sw, tile.sh, 0, 0, tileW, tileH);
+                const tileW = engine === 'yolo' ? 640 : 480;
+                const tileH = engine === 'yolo' ? 480 : 360;
+                if (this.tileCanvas.width !== tileW || this.tileCanvas.height !== tileH) {
+                    this.tileCanvas.width = tileW;
+                    this.tileCanvas.height = tileH;
+                }
+                const tctx = this.tileCanvas.getContext('2d', { alpha: false });
+                if (tctx) {
+                    for (let i = 0; i < tiles.length; i++) {
+                        if (!this.running) return [];
+                        const tile = tiles[i];
+                        tctx.drawImage(this.frameCanvas, tile.sx, tile.sy, tile.sw, tile.sh, 0, 0, tileW, tileH);
 
-                    const tilePreds = await model.detect(this.tileCanvas, 30, queryFloor);
-                    const txScale = (tile.sw / tileW) * scaleToVideoX;
-                    const tyScale = (tile.sh / tileH) * scaleToVideoY;
-                    const baseVx = tile.sx * scaleToVideoX;
-                    const baseVy = tile.sy * scaleToVideoY;
+                        const tilePreds = await this.detectCanvasWithEngine(engine, this.tileCanvas, tileW, tileH, queryFloor);
+                        const txScale = (tile.sw / tileW) * scaleToVideoX;
+                        const tyScale = (tile.sh / tileH) * scaleToVideoY;
+                        const baseVx = tile.sx * scaleToVideoX;
+                        const baseVy = tile.sy * scaleToVideoY;
 
-                    tilePreds.forEach((p) => {
-                        rawBoxes.push({
-                            cls: p.class,
-                            score: p.score,
-                            vx: baseVx + p.bbox[0] * txScale,
-                            vy: baseVy + p.bbox[1] * tyScale,
-                            vw: p.bbox[2] * txScale,
-                            vh: p.bbox[3] * tyScale,
-                            fromTile: true,
+                        tilePreds.forEach((p) => {
+                            rawBoxes.push({
+                                cls: p.cls,
+                                score: p.score,
+                                vx: baseVx + p.vx * txScale,
+                                vy: baseVy + p.vy * tyScale,
+                                vw: p.vw * txScale,
+                                vh: p.vh * tyScale,
+                                fromTile: true,
+                            });
                         });
-                    });
 
-                    // Yield briefly every 2 tiles to keep UI & WebRTC video playback completely silky
-                    if (i % 2 === 1) {
+                        // Yield to main thread between tiles so WebRTC video & UI stay fluid
                         await new Promise((r) => setTimeout(r, 0));
                     }
                 }
             }
 
-            // Apply aerial anti-noise & threshold guard before NMS
+            // Apply aerial anti-noise & score threshold guard before NMS
             const filtered = rawBoxes.filter((b) => {
                 const isPerson = b.cls === 'person';
-                // Non-person objects must pass the user's strict minScore
                 if (!isPerson && b.score < minScore) {
                     return false;
                 }
                 if (this.config.aerialFilter) {
-                    // Suppress low/medium-confidence hallucinations (e.g., crouching human misread as "BURUNG")
                     if (AERIAL_NOISE_CLASSES.has(b.cls) && b.score < 0.78) {
                         return false;
                     }
-                    // Reject wide signboard/banner shapes falsely tagged as low-confidence "ORANG"
                     if (isPerson && b.vh > 0 && (b.vw / b.vh) > 2.4 && b.score < 0.56) {
                         return false;
                     }
@@ -1121,10 +1552,10 @@
                         summaryText,
                     });
                 } else {
-                    const model = await ModelLoader.ensureLoaded();
+                    const activeEngine = await this.ensureActiveEngineLoaded();
                     if (!this.running) return;
 
-                    const predictions = await this.runObjectDetection(model, vw, vh);
+                    const predictions = await this.runObjectDetection(activeEngine, vw, vh);
                     if (!this.running) return;
 
                     let people = 0;
@@ -1206,10 +1637,13 @@
                     const durationSeconds = this.sessionStartedAt ? Math.max(1, Math.floor((Date.now() - this.sessionStartedAt) / 1000)) : 0;
                     const peopleAvg = Number((this.peopleSum / Math.max(1, this.samples)).toFixed(1));
                     const locked = this.serializeLockedTarget();
+                    const engineTag = activeEngine === 'yolo'
+                        ? (YoloOnnxEngine.customModelName ? 'YOLO-CUSTOM' : 'YOLOv8')
+                        : 'MNv2';
                     const modeTag = this.config.scanMode === 'aerial_3x2'
                         ? 'SAHI 3x2'
-                        : (this.config.scanMode === 'aerial_2x2' ? 'SAHI 2x2' : 'STD');
-                    const summaryText = `AI ${modeTag} (${totalObjects}): ${people} ORANG · ${vehicles} KENDARAAN${others > 0 ? ' · ' + others + ' LAIN' : ''}${locked ? ' · LOCK ' + locked.id + ' (' + locked.label + ')' : ''}`;
+                        : (this.config.scanMode === 'aerial_2x2' ? 'SAHI 2x2' : '640px');
+                    const summaryText = `AI ${engineTag} ${modeTag} (${totalObjects}): ${people} ORANG · ${vehicles} KENDARAAN${others > 0 ? ' · ' + others + ' LAIN' : ''}${locked ? ' · LOCK ' + locked.id + ' (' + locked.label + ')' : ''}`;
                     this.emit({
                         totalObjects,
                         totalObjectsPeak: this.totalObjectsPeak,
@@ -1237,9 +1671,10 @@
                 // Ignore transient frame decode issues
             } finally {
                 this.busy = false;
+                const isYoloWasm = (this.config.engine || 'yolo') === 'yolo' && YoloOnnxEngine.backend !== 'webgpu';
                 const nextDelay = this.config.mode === 'thermal'
                     ? 110
-                    : (this.config.scanMode === 'standard' ? 160 : 200);
+                    : (this.config.scanMode === 'standard' ? (isYoloWasm ? 120 : 80) : (isYoloWasm ? 220 : 140));
                 this.scheduleNext(nextDelay);
             }
         }
@@ -1247,6 +1682,8 @@
 
     window.DroneAiVision = {
         DroneAiRunner,
-        ensureModel: () => ModelLoader.ensureLoaded(),
+        ensureModel: () => CocoModelLoader.ensureLoaded(),
+        ensureYoloModel: (onProgress) => YoloOnnxEngine.ensureLoaded(onProgress),
+        loadCustomYoloFile: (file, onProgress) => YoloOnnxEngine.loadCustomFile(file, onProgress),
     };
 })(window);
