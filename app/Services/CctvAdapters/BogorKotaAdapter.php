@@ -23,8 +23,9 @@ class BogorKotaAdapter extends AbstractPortalAdapter
     {
         try {
             $response = $this->httpClient()
-                ->connectTimeout(8)
-                ->timeout(20)
+                ->connectTimeout(12)
+                ->timeout(45)
+                ->retry(2, 1500, throw: false)
                 ->get(self::ENDPOINT);
 
             if (! $response->successful()) {

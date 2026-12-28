@@ -7,14 +7,14 @@ use Illuminate\Console\Command;
 
 class SyncCctvSourcesCommand extends Command
 {
-    protected $signature = 'cctv:sync-sources {--portal= : Filter portal tertentu (rtrw.site, jakcctv, matanya.batam, cctvnusantara, trafik.live)}';
+    protected $signature = 'cctv:sync-sources {--portal= : Filter portal tertentu (mis. bogor.kota, surakarta.dishub, magelang.kota, us.wsdot, hk.td, nz.nzta, uk.tfl, sg.lta)}';
 
-    protected $description = 'Sinkronisasi feed CCTV Publik dari 5 portal sumber dengan deduplikasi 3 lapis.';
+    protected $description = 'Sinkronisasi feed CCTV Publik Indonesia & Dunia dari seluruh portal resmi dengan deduplikasi 3 lapis.';
 
     public function handle(CctvSourceSyncService $syncService): int
     {
         $portal = $this->option('portal');
-        $this->info('Memulai sinkronisasi sumber CCTV' . ($portal ? " ({$portal})" : ' (semua portal)') . '...');
+        $this->info('Memulai sinkronisasi sumber CCTV'.($portal ? " ({$portal})" : ' (semua portal)').'...');
 
         $summary = $syncService->syncAll($portal ?: null);
 
