@@ -42,27 +42,27 @@
 
     {{-- TOP TACTICAL HEADER (PORTAL DRONE TERPISAH) --}}
     <header x-show="!tvWallMode" class="sticky top-0 z-30 hud-glass border-b border-slate-300/80 dark:border-amber-500/30">
-        <div class="w-full px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
-            <div class="flex items-center gap-3 min-w-0">
-                <div class="w-9 h-9 rounded-lg bg-amber-500/15 border border-amber-500/50 flex items-center justify-center shrink-0">
-                    <svg class="w-5 h-5 text-amber-600 dark:text-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+        <div class="w-full px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-3">
+            <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-amber-500/15 border border-amber-500/50 flex items-center justify-center shrink-0">
+                    <svg class="w-4 h-4 sm:w-5 sm:h-5 text-amber-600 dark:text-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
                     </svg>
                 </div>
                 <div class="min-w-0">
-                    <div class="flex items-center gap-2">
+                    <div class="flex items-center gap-1.5 sm:gap-2">
                         <h1 class="font-bold text-sm sm:text-base tracking-tight text-slate-900 dark:text-white truncate">Live Drone Portal</h1>
-                        <span class="hidden sm:inline-flex items-center gap-1 font-mono text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/40">
+                        <span class="hidden sm:inline-flex items-center gap-1 font-mono text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/40 shrink-0">
                             <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
                             AERIAL OPS
                         </span>
                     </div>
-                    <p class="font-mono text-[11px] text-slate-500 dark:text-slate-400" x-text="liveClock"></p>
+                    <p class="font-mono text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400 truncate" x-text="liveClock"></p>
                 </div>
 
-                {{-- 2-Portal Switcher: Live CCTV & Live Drone --}}
+                {{-- 2-Portal Switcher (Desktop/Tablet): Live CCTV & Live Drone --}}
                 <nav aria-label="Pilih Portal Monitoring"
-                     class="inline-flex items-center rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-100/90 dark:bg-slate-900/90 p-0.5 ml-1 sm:ml-2 shrink-0">
+                     class="hidden md:inline-flex items-center rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-100/90 dark:bg-slate-900/90 p-0.5 ml-2 shrink-0">
                     <a href="{{ route('cctv') }}"
                        class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-mono font-semibold text-slate-700 dark:text-slate-200 hover:bg-cyan-500/15 hover:text-cyan-600 dark:hover:text-cyan-300 transition-colors">
                         <svg class="w-3.5 h-3.5 text-cyan-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -78,7 +78,8 @@
                 </nav>
             </div>
 
-            <div class="flex items-center gap-2 shrink-0">
+            {{-- Desktop Actions --}}
+            <div class="hidden md:flex items-center gap-2 shrink-0">
                 <a href="{{ route('drone.simulator') }}"
                    title="Simulator Latihan Drone Mavic 2 Enterprise & FPV 3D (Mendukung Remote USB / Gamepad & Keyboard)"
                    class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-cyan-500/60 bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-700 dark:text-cyan-300 font-mono text-xs font-bold transition-all">
@@ -86,7 +87,7 @@
                         <path stroke-linecap="round" stroke-linejoin="round" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
                         <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                     </svg>
-                    <span class="hidden sm:inline">Simulator FPV</span>
+                    <span class="hidden lg:inline">Simulator FPV</span>
                 </a>
 
                 <button type="button"
@@ -96,16 +97,17 @@
                     <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M4 6a2 2 0 012-2h12a2 2 0 012 2v8a2 2 0 01-2 2H6a2 2 0 01-2-2V6zm4 14h8m-4-4v4" />
                     </svg>
-                    <span class="hidden md:inline">TV Wall</span>
+                    <span class="hidden lg:inline">TV Wall</span>
                 </button>
 
                 <button type="button"
                         @click.prevent="guideModalOpen = true"
-                        class="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-amber-500/50 bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-300 font-mono text-xs font-semibold transition-all cursor-pointer">
+                        class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-amber-500/50 bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-300 font-mono text-xs font-semibold transition-all cursor-pointer">
                     <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                     </svg>
-                    <span>Panduan DJI Pilot</span>
+                    <span class="hidden xl:inline">Panduan DJI Pilot</span>
+                    <span class="xl:hidden">Panduan</span>
                 </button>
 
                 <button x-show="isAdmin" type="button"
@@ -114,8 +116,8 @@
                     <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
                     </svg>
-                    <span class="hidden sm:inline">Tambah Unit Drone</span>
-                    <span class="sm:hidden">Tambah</span>
+                    <span class="hidden lg:inline">Tambah Unit Drone</span>
+                    <span class="lg:hidden">Tambah</span>
                 </button>
 
                 <button type="button"
@@ -141,75 +143,153 @@
                     </button>
                 </form>
             </div>
+
+            {{-- Mobile Compact Actions --}}
+            <div class="flex md:hidden items-center gap-1.5 shrink-0">
+                <button x-show="isAdmin" type="button"
+                        @click.prevent="openCreateModal()"
+                        class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-amber-600 dark:bg-amber-500 text-white dark:text-slate-950 font-semibold text-xs cursor-pointer">
+                    <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+                    </svg>
+                    <span>Tambah</span>
+                </button>
+                <button type="button"
+                        @click.prevent="mobileMenuOpen = !mobileMenuOpen"
+                        aria-label="Menu Portal Drone"
+                        class="p-2 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 cursor-pointer">
+                    <svg x-show="!mobileMenuOpen" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+                    </svg>
+                    <svg x-show="mobileMenuOpen" x-cloak class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+        </div>
+
+        {{-- Mobile Quick Portal Switcher Bar --}}
+        <div class="md:hidden px-3 pb-2.5 flex items-center gap-1.5">
+            <nav aria-label="Pilih Portal Mobile"
+                 class="grid grid-cols-2 flex-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-100/90 dark:bg-slate-900/90 p-0.5 text-[11px] font-mono font-semibold">
+                <a href="{{ route('cctv') }}"
+                   class="flex items-center justify-center gap-1.5 py-1.5 rounded-md text-slate-700 dark:text-slate-300">
+                    <svg class="w-3.5 h-3.5 text-cyan-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                    </svg>
+                    <span>Live CCTV</span>
+                </a>
+                <a href="{{ route('drone.index') }}"
+                   class="flex items-center justify-center gap-1.5 py-1.5 rounded-md bg-amber-600 dark:bg-amber-500 text-white dark:text-slate-950 shadow-sm">
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-300 dark:bg-slate-950 animate-pulse"></span>
+                    <span>Live Drone</span>
+                </a>
+            </nav>
+            <a href="{{ route('drone.simulator') }}"
+               class="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-cyan-500/60 bg-cyan-500/15 text-cyan-700 dark:text-cyan-300 font-mono text-[11px] font-bold">
+                <span>FPV ↗</span>
+            </a>
+        </div>
+
+        {{-- Mobile Overflow Drawer --}}
+        <div x-show="mobileMenuOpen" x-cloak @click.outside="mobileMenuOpen = false"
+             class="md:hidden border-t border-slate-200 dark:border-slate-800 px-3 py-3 space-y-2 hud-glass">
+            <div class="grid grid-cols-2 gap-2 font-mono text-xs">
+                <a href="{{ route('drone.simulator') }}"
+                   class="px-3 py-2 rounded-lg border border-cyan-500/50 bg-cyan-500/15 text-cyan-700 dark:text-cyan-300 text-center font-bold">
+                    Simulator FPV
+                </a>
+                <button type="button" @click.prevent="enterTvWall(); mobileMenuOpen = false"
+                        class="px-3 py-2 rounded-lg border border-emerald-500/50 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-bold cursor-pointer">
+                    Mode TV Wall
+                </button>
+                <button type="button" @click.prevent="guideModalOpen = true; mobileMenuOpen = false"
+                        class="col-span-2 px-3 py-2 rounded-lg border border-amber-500/50 bg-amber-500/10 text-amber-700 dark:text-amber-300 font-semibold cursor-pointer">
+                    Panduan DJI Pilot / RTMP
+                </button>
+            </div>
+            <div class="flex items-center justify-between gap-2 pt-1.5 border-t border-slate-200/70 dark:border-slate-800/80">
+                <button type="button" @click.prevent="toggleTheme()"
+                        class="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-mono text-slate-700 dark:text-slate-200 cursor-pointer">
+                    Tema: <span x-text="theme === 'dark' ? 'DARK' : 'LIGHT'"></span>
+                </button>
+                <form method="POST" action="{{ route('logout') }}">
+                    @csrf
+                    <button type="submit"
+                            class="px-3 py-2 rounded-lg border border-rose-500/40 text-rose-600 dark:text-rose-400 text-xs font-mono cursor-pointer">
+                        Keluar / Logout
+                    </button>
+                </form>
+            </div>
         </div>
     </header>
 
     {{-- MAIN WORKSPACE --}}
-    <main class="flex-1 w-full mx-auto space-y-4"
-          :class="tvWallMode ? 'p-3 overflow-y-auto' : 'max-w-[1600px] px-4 sm:px-6 py-5'">
+    <main class="flex-1 w-full mx-auto space-y-3 sm:space-y-4"
+          :class="tvWallMode ? 'p-2.5 sm:p-3 overflow-y-auto' : 'max-w-[1600px] px-3 sm:px-6 py-3.5 sm:py-5'">
 
         {{-- KPI & RTMP GATEWAY BAR --}}
-        <section x-show="!tvWallMode" class="grid grid-cols-2 lg:grid-cols-5 gap-3">
-            <div class="hud-card hud-bracket rounded-xl border border-slate-200 dark:border-slate-800 p-3.5">
-                <div class="text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-slate-400">Total Unit Drone</div>
-                <div class="text-2xl font-bold font-mono text-slate-900 dark:text-white mt-0.5" x-text="kpi.total"></div>
+        <section x-show="!tvWallMode" class="grid grid-cols-2 lg:grid-cols-5 gap-2 sm:gap-3">
+            <div class="hud-card hud-bracket rounded-xl border border-slate-200 dark:border-slate-800 p-2.5 sm:p-3.5">
+                <div class="text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-slate-400 truncate">Total Unit Drone</div>
+                <div class="text-xl sm:text-2xl font-bold font-mono text-slate-900 dark:text-white mt-0.5" x-text="kpi.total"></div>
             </div>
-            <div class="hud-card hud-bracket rounded-xl border border-emerald-500/30 p-3.5">
-                <div class="text-[10px] font-mono uppercase tracking-wider text-emerald-600 dark:text-emerald-400">Sedang Mengudara (Live)</div>
-                <div class="text-2xl font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-0.5 flex items-center gap-2">
+            <div class="hud-card hud-bracket rounded-xl border border-emerald-500/30 p-2.5 sm:p-3.5">
+                <div class="text-[10px] font-mono uppercase tracking-wider text-emerald-600 dark:text-emerald-400 truncate">Mengudara (Live)</div>
+                <div class="text-xl sm:text-2xl font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-0.5 flex items-center gap-2">
                     <span x-text="kpi.live"></span>
                     <span x-show="kpi.live > 0" class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping"></span>
                 </div>
             </div>
-            <div class="hud-card hud-bracket rounded-xl border border-amber-500/30 p-3.5">
-                <div class="text-[10px] font-mono uppercase tracking-wider text-amber-600 dark:text-amber-400">Standby Siaga</div>
-                <div class="text-2xl font-bold font-mono text-amber-600 dark:text-amber-300 mt-0.5" x-text="kpi.standby"></div>
+            <div class="hud-card hud-bracket rounded-xl border border-amber-500/30 p-2.5 sm:p-3.5">
+                <div class="text-[10px] font-mono uppercase tracking-wider text-amber-600 dark:text-amber-400 truncate">Standby Siaga</div>
+                <div class="text-xl sm:text-2xl font-bold font-mono text-amber-600 dark:text-amber-300 mt-0.5" x-text="kpi.standby"></div>
             </div>
-            <div class="hud-card hud-bracket rounded-xl border border-rose-500/30 p-3.5">
-                <div class="text-[10px] font-mono uppercase tracking-wider text-rose-600 dark:text-rose-400">Offline</div>
-                <div class="text-2xl font-bold font-mono text-rose-600 dark:text-rose-400 mt-0.5" x-text="kpi.offline"></div>
+            <div class="hud-card hud-bracket rounded-xl border border-rose-500/30 p-2.5 sm:p-3.5">
+                <div class="text-[10px] font-mono uppercase tracking-wider text-rose-600 dark:text-rose-400 truncate">Offline</div>
+                <div class="text-xl sm:text-2xl font-bold font-mono text-rose-600 dark:text-rose-400 mt-0.5" x-text="kpi.offline"></div>
             </div>
-            <div class="col-span-2 lg:col-span-1 hud-card hud-bracket rounded-xl border border-cyan-500/30 p-3.5 flex flex-col justify-between">
+            <div class="col-span-2 lg:col-span-1 hud-card hud-bracket rounded-xl border border-cyan-500/30 p-2.5 sm:p-3.5 flex flex-col justify-between">
                 <div class="text-[10px] font-mono uppercase tracking-wider text-cyan-700 dark:text-cyan-300">Server Ingest RTMP</div>
-                <div class="font-mono text-xs font-bold text-slate-900 dark:text-white truncate mt-1"
+                <div class="font-mono text-[11px] sm:text-xs font-bold text-slate-900 dark:text-white truncate mt-1"
                      x-text="'rtmp://' + droneConfig.rtmp_host + ':' + droneConfig.rtmp_port + '/' + droneConfig.rtmp_app"></div>
             </div>
         </section>
 
         {{-- FILTER, MODE SWITCHER & SEARCH BAR --}}
-        <section x-show="!tvWallMode" class="hud-glass rounded-xl border border-slate-200 dark:border-slate-800 p-3 flex flex-wrap items-center justify-between gap-3">
-            <div class="flex flex-wrap items-center gap-2">
-                <div class="inline-flex rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-900 p-0.5 text-xs font-mono">
+        <section x-show="!tvWallMode" class="hud-glass rounded-xl border border-slate-200 dark:border-slate-800 p-2.5 sm:p-3 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 sm:gap-3">
+            <div class="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 min-w-0">
+                <div class="w-full sm:w-auto flex items-center overflow-x-auto no-scrollbar whitespace-nowrap rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-900 p-0.5 text-[11px] sm:text-xs font-mono">
                     <button type="button" @click.prevent="switchTab('wall')"
-                            class="px-3 py-1.5 rounded-md font-semibold transition-colors cursor-pointer"
+                            class="shrink-0 px-2.5 sm:px-3 py-1.5 rounded-md font-semibold transition-colors cursor-pointer"
                             :class="activeTab === 'wall' ? 'bg-amber-600 text-white' : 'text-slate-600 dark:text-slate-300 hover:text-amber-400'">
                         Live Drone Wall
                     </button>
                     <button type="button" @click.prevent="switchTab('map')"
-                            class="px-3 py-1.5 rounded-md font-semibold transition-colors cursor-pointer"
+                            class="shrink-0 px-2.5 sm:px-3 py-1.5 rounded-md font-semibold transition-colors cursor-pointer"
                             :class="activeTab === 'map' ? 'bg-amber-600 text-white' : 'text-slate-600 dark:text-slate-300 hover:text-amber-400'">
-                        Peta Operasi Drone
+                        Peta Operasi
                     </button>
                     <button type="button" @click.prevent="switchTab('logs')"
-                            class="px-3 py-1.5 rounded-md font-semibold transition-colors cursor-pointer"
+                            class="shrink-0 px-2.5 sm:px-3 py-1.5 rounded-md font-semibold transition-colors cursor-pointer"
                             :class="activeTab === 'logs' ? 'bg-amber-600 text-white' : 'text-slate-600 dark:text-slate-300 hover:text-amber-400'">
-                        Log Operasi &amp; Temuan
+                        Log &amp; Temuan
                     </button>
                     <button type="button" @click.prevent="switchTab('reports')"
-                            class="px-3 py-1.5 rounded-md font-semibold transition-colors cursor-pointer"
+                            class="shrink-0 px-2.5 sm:px-3 py-1.5 rounded-md font-semibold transition-colors cursor-pointer"
                             :class="activeTab === 'reports' ? 'bg-amber-600 text-white' : 'text-slate-600 dark:text-slate-300 hover:text-amber-400'">
                         Laporan Situasi
                     </button>
                     <a href="{{ route('drone.simulator') }}"
-                       class="px-3 py-1.5 rounded-md font-semibold transition-colors text-cyan-600 dark:text-cyan-300 hover:bg-cyan-500/15 inline-flex items-center gap-1">
-                        <span>Simulator Drone / FPV ↗</span>
+                       class="shrink-0 px-2.5 sm:px-3 py-1.5 rounded-md font-semibold transition-colors text-cyan-600 dark:text-cyan-300 hover:bg-cyan-500/15 inline-flex items-center gap-1">
+                        <span>Simulator FPV ↗</span>
                     </a>
                 </div>
 
-                <div class="inline-flex items-center gap-1 text-xs font-mono">
+                <div class="grid grid-cols-4 sm:inline-flex items-center gap-1 text-[11px] sm:text-xs font-mono">
                     <template x-for="st in ['ALL', 'Live', 'Standby', 'Offline']" :key="st">
                         <button type="button" @click.prevent="statusFilter = st; fetchDrones()"
-                                class="px-2.5 py-1.5 rounded-lg border transition-colors cursor-pointer"
+                                class="px-2 sm:px-2.5 py-1.5 rounded-lg border text-center transition-colors cursor-pointer"
                                 :class="statusFilter === st
                                     ? 'border-amber-500 bg-amber-500/15 text-amber-700 dark:text-amber-300 font-bold'
                                     : 'border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:border-amber-500/50'"
@@ -218,15 +298,15 @@
                 </div>
             </div>
 
-            <div class="flex flex-wrap items-center gap-2 flex-1 sm:flex-initial justify-end">
+            <div class="flex items-center gap-2 w-full lg:w-auto lg:justify-end">
                 <input type="search"
                        x-model="search"
                        @input.debounce.300ms="fetchDrones()"
                        placeholder="Cari unit, model, pilot, misi..."
-                       class="w-full sm:w-64 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950/80 px-3 py-1.5 text-xs font-mono text-slate-900 dark:text-white placeholder-slate-400 focus:border-amber-500 focus:outline-none">
+                       class="flex-1 min-w-0 lg:w-64 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950/80 px-3 py-1.5 text-xs font-mono text-slate-900 dark:text-white placeholder-slate-400 focus:border-amber-500 focus:outline-none">
 
                 <button type="button" @click.prevent="fetchDrones()"
-                        class="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-mono text-slate-700 dark:text-slate-200 hover:border-amber-500 cursor-pointer">
+                        class="shrink-0 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-mono text-slate-700 dark:text-slate-200 hover:border-amber-500 cursor-pointer">
                     Refresh
                 </button>
             </div>
@@ -234,7 +314,7 @@
 
         {{-- TOAST NOTIFICATION --}}
         <div x-show="toast.show" x-cloak x-transition
-             class="fixed bottom-5 right-5 z-50 max-w-md rounded-xl border px-4 py-3 shadow-2xl font-mono text-xs flex items-center gap-2.5"
+             class="fixed bottom-3 left-3 right-3 sm:bottom-5 sm:left-auto sm:right-5 z-50 sm:max-w-md rounded-xl border px-3.5 py-2.5 sm:px-4 sm:py-3 shadow-2xl font-mono text-xs flex items-center gap-2.5"
              :class="toast.type === 'error'
                  ? 'bg-rose-950/95 border-rose-500/60 text-rose-200'
                  : 'bg-slate-900/95 border-emerald-500/60 text-emerald-200'">
@@ -344,27 +424,27 @@
 
                             {{-- Standby / Waiting RTMP Signal Overlay --}}
                             <div x-show="useVideoElement() && streamState !== 'live'"
-                                 class="absolute inset-0 flex flex-col items-center justify-center p-4 text-center bg-slate-950/90 tv-static">
-                                <div class="rounded-xl bg-black/80 border border-amber-500/35 px-4 py-3 max-w-sm space-y-2 backdrop-blur-md">
-                                    <div class="inline-flex items-center gap-1.5 font-mono text-[10px] font-bold tracking-wider"
+                                 class="absolute inset-0 flex flex-col items-center justify-center p-2.5 sm:p-4 text-center bg-slate-950/90 tv-static">
+                                <div class="rounded-xl bg-black/80 border border-amber-500/35 px-3 py-2 sm:px-4 sm:py-3 max-w-sm space-y-1.5 sm:space-y-2 backdrop-blur-md">
+                                    <div class="inline-flex items-center gap-1.5 font-mono text-[9px] sm:text-[10px] font-bold tracking-wider"
                                          :class="streamState === 'connecting' ? 'text-cyan-300' : 'text-amber-300'">
-                                        <span class="w-2 h-2 rounded-full"
+                                        <span class="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full shrink-0"
                                               :class="streamState === 'connecting' ? 'bg-cyan-400 animate-ping' : 'bg-amber-400'"></span>
-                                        <span x-text="streamState === 'connecting' ? 'MENGHUBUNGKAN STREAM DRONE...' : 'STANDBY // MENUNGGU SINYAL PILOT'"></span>
+                                        <span x-text="streamState === 'connecting' ? 'MENGHUBUNGKAN STREAM DRONE...' : 'STANDBY // MENUNGGU SINYAL'"></span>
                                     </div>
-                                    <p class="text-[11px] text-slate-300" x-show="drone.stream_mode === 'RTMP_INGEST'">
+                                    <p class="hidden sm:block text-[11px] text-slate-300" x-show="drone.stream_mode === 'RTMP_INGEST'">
                                         Tempel link RTMP di aplikasi <strong>DJI Pilot / DJI Fly</strong> lalu tekan <strong>Start Live</strong>, kemudian klik <strong>Reconnect</strong>.
                                     </p>
-                                    <p class="text-[11px] text-slate-300" x-show="drone.stream_mode === 'HLS'">
+                                    <p class="text-[10px] sm:text-[11px] text-slate-300" x-show="drone.stream_mode === 'HLS'">
                                         Menunggu stream HLS aktif dari URL tujuan.
                                     </p>
-                                    <div class="flex items-center justify-center gap-2 pt-1">
+                                    <div class="flex items-center justify-center gap-2 pt-0.5 sm:pt-1">
                                         <button type="button" @click.prevent="reconnect()"
-                                                class="px-3 py-1 rounded-md bg-amber-500 hover:bg-amber-400 text-slate-950 font-mono text-[11px] font-bold cursor-pointer">
+                                                class="px-2.5 sm:px-3 py-1 rounded-md bg-amber-500 hover:bg-amber-400 text-slate-950 font-mono text-[10px] sm:text-[11px] font-bold cursor-pointer">
                                             Reconnect
                                         </button>
                                         <button type="button" @click.prevent="probeDrone(drone)"
-                                                class="px-3 py-1 rounded-md border border-cyan-500/50 bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-200 font-mono text-[11px] cursor-pointer">
+                                                class="px-2.5 sm:px-3 py-1 rounded-md border border-cyan-500/50 bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-200 font-mono text-[10px] sm:text-[11px] cursor-pointer">
                                             Cek Sinyal
                                         </button>
                                     </div>
@@ -373,16 +453,16 @@
 
                             {{-- Top-Left Live Telemetry HUD Overlay --}}
                             <div x-show="useVideoElement() && streamState === 'live'" x-cloak
-                                 class="absolute top-2 left-2 z-10 flex flex-wrap items-center gap-1 font-mono text-[10px] pointer-events-none">
+                                 class="absolute top-1.5 left-1.5 sm:top-2 sm:left-2 z-10 flex flex-wrap items-center gap-1 font-mono text-[9px] sm:text-[10px] pointer-events-none">
                                 <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-black/75 border border-rose-500/50 text-rose-200 font-bold backdrop-blur">
                                     <span class="w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse"></span>
                                     <span x-text="'LIVE ' + liveDuration"></span>
                                 </span>
                                 <span x-show="telemetry.resolution"
-                                      class="px-1.5 py-0.5 rounded bg-black/75 border border-white/15 text-slate-200 backdrop-blur"
+                                      class="hidden sm:inline px-1.5 py-0.5 rounded bg-black/75 border border-white/15 text-slate-200 backdrop-blur"
                                       x-text="telemetry.resolution"></span>
                                 <span x-show="telemetry.fps > 0"
-                                      class="px-1.5 py-0.5 rounded bg-black/75 border border-white/15 text-cyan-300 backdrop-blur"
+                                      class="hidden sm:inline px-1.5 py-0.5 rounded bg-black/75 border border-white/15 text-cyan-300 backdrop-blur"
                                       x-text="telemetry.fps + ' FPS'"></span>
                                 <span x-show="telemetry.rttMs !== null"
                                       class="px-1.5 py-0.5 rounded bg-black/75 border border-white/15 backdrop-blur"
@@ -391,41 +471,43 @@
                             </div>
 
                             {{-- Top-Right Playback Controls Overlay --}}
-                            <div class="absolute top-2 right-2 flex items-center gap-1.5 z-10">
+                            <div class="absolute top-1.5 right-1.5 sm:top-2 sm:right-2 flex items-center gap-1 sm:gap-1.5 z-10">
                                 <button type="button"
                                         x-show="useVideoElement() && streamState === 'live'" x-cloak
                                         @click.prevent="toggleAi()"
                                         title="Aktifkan/Matikan Analisa AI Deteksi Orang, Kendaraan & Thermal"
-                                        class="px-2 py-1 rounded bg-black/80 border text-[10px] font-mono font-bold backdrop-blur cursor-pointer transition-colors"
+                                        class="px-1.5 py-0.5 sm:px-2 sm:py-1 rounded bg-black/80 border text-[9px] sm:text-[10px] font-mono font-bold backdrop-blur cursor-pointer transition-colors"
                                         :class="aiEnabled
                                             ? (aiMode === 'thermal' ? 'border-orange-400 text-orange-300 bg-orange-500/20' : 'border-emerald-400 text-emerald-300 bg-emerald-500/20')
                                             : 'border-violet-400/50 text-violet-200 hover:border-violet-300'"
-                                        x-text="aiStats.loading ? 'AI...' : (aiEnabled ? (aiMode === 'thermal' ? 'AI THERMAL' : 'AI ON') : 'AI')"></button>
+                                        x-text="aiStats.loading ? 'AI...' : (aiEnabled ? (aiMode === 'thermal' ? 'IR' : 'AI ON') : 'AI')"></button>
                                 <button type="button"
                                         x-show="useVideoElement() && streamState === 'live'" x-cloak
                                         @click.prevent="captureCardSnapshot()"
                                         title="Ambil Foto Bukti + Kotak AI & Watermark WIB"
-                                        class="px-2 py-1 rounded bg-black/75 border border-amber-400/50 hover:border-amber-300 text-amber-200 text-[10px] font-mono font-bold backdrop-blur cursor-pointer">
+                                        class="px-1.5 py-0.5 sm:px-2 sm:py-1 rounded bg-black/75 border border-amber-400/50 hover:border-amber-300 text-amber-200 text-[9px] sm:text-[10px] font-mono font-bold backdrop-blur cursor-pointer">
                                     FOTO
                                 </button>
                                 <template x-if="drone.stream_mode === 'RTMP_INGEST'">
                                     <button type="button"
                                             @click.prevent="toggleLowLatency()"
                                             :title="preferWebRtc ? 'Pindah ke HLS Proxy (Cadangan)' : 'Pindah ke WebRTC Realtime (<1 detik)'"
-                                            class="px-2 py-1 rounded bg-black/75 border text-[10px] font-mono font-bold backdrop-blur cursor-pointer"
-                                            :class="preferWebRtc ? 'border-emerald-400 text-emerald-300' : 'border-cyan-400/50 text-cyan-200'"
-                                            x-text="preferWebRtc ? 'WEBRTC <1s' : 'HLS PROXY'"></button>
+                                            class="px-1.5 py-0.5 sm:px-2 sm:py-1 rounded bg-black/75 border text-[9px] sm:text-[10px] font-mono font-bold backdrop-blur cursor-pointer"
+                                            :class="preferWebRtc ? 'border-emerald-400 text-emerald-300' : 'border-cyan-400/50 text-cyan-200'">
+                                        <span class="hidden sm:inline" x-text="preferWebRtc ? 'WEBRTC <1s' : 'HLS PROXY'"></span>
+                                        <span class="sm:hidden" x-text="preferWebRtc ? 'RTC' : 'HLS'"></span>
+                                    </button>
                                 </template>
                                 <button type="button"
                                         @click.prevent="openFocus(drone)"
-                                        class="px-2 py-1 rounded bg-black/75 border border-white/20 hover:border-amber-400 text-white text-[10px] font-mono font-bold backdrop-blur cursor-pointer">
+                                        class="px-1.5 py-0.5 sm:px-2 sm:py-1 rounded bg-black/75 border border-white/20 hover:border-amber-400 text-white text-[9px] sm:text-[10px] font-mono font-bold backdrop-blur cursor-pointer">
                                     FOKUS
                                 </button>
                             </div>
 
                             {{-- Bottom-Left Live AI Detection Summary Strip --}}
                             <div x-show="useVideoElement() && aiEnabled && streamState === 'live'" x-cloak
-                                 class="absolute bottom-11 left-2 right-2 z-10 flex flex-wrap items-center justify-between gap-1.5 font-mono text-[10px]">
+                                 class="absolute bottom-10 sm:bottom-11 left-1.5 right-1.5 sm:left-2 sm:right-2 z-10 flex flex-wrap items-center justify-between gap-1 font-mono text-[9px] sm:text-[10px]">
                                 <div class="flex flex-wrap items-center gap-1">
                                     <button type="button" @click.prevent="switchAiMode()"
                                             class="px-1.5 py-0.5 rounded bg-black/80 border border-white/20 hover:border-amber-400 text-white font-bold backdrop-blur cursor-pointer"
@@ -501,14 +583,14 @@
                             </div>
 
                             {{-- Action Footer --}}
-                            <div class="pt-2 border-t border-slate-200 dark:border-slate-800/80 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono">
-                                <div class="flex items-center gap-1.5">
+                            <div class="pt-2 border-t border-slate-200 dark:border-slate-800/80 flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-2 text-[11px] font-mono">
+                                <div class="grid grid-cols-2 sm:flex sm:items-center gap-1.5">
                                     <button type="button" @click.prevent="reconnect()"
-                                            class="px-2 py-1 rounded border border-slate-300 dark:border-slate-700 hover:border-amber-500 text-slate-700 dark:text-slate-200 cursor-pointer">
+                                            class="px-2 py-1.5 sm:py-1 rounded border border-slate-300 dark:border-slate-700 hover:border-amber-500 text-slate-700 dark:text-slate-200 text-center cursor-pointer">
                                         Muat Ulang
                                     </button>
                                     <button type="button" @click.prevent="openPilotDetail(drone)"
-                                            class="px-2 py-1 rounded border border-cyan-500/40 bg-cyan-500/10 text-cyan-700 dark:text-cyan-300 hover:bg-cyan-500/20 cursor-pointer">
+                                            class="px-2 py-1.5 sm:py-1 rounded border border-cyan-500/40 bg-cyan-500/10 text-cyan-700 dark:text-cyan-300 hover:bg-cyan-500/20 text-center cursor-pointer">
                                         Detail RTMP
                                     </button>
                                 </div>
@@ -516,24 +598,24 @@
                                 <div x-show="isAdmin" class="flex flex-wrap items-center gap-1.5">
                                     <button type="button" @click.prevent="openShareModal(drone)"
                                             title="Buat Link Pantau Sementara (Kedaluwarsa Otomatis)"
-                                            class="px-2 py-1 rounded border border-indigo-500/40 bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-500/20 cursor-pointer">
+                                            class="flex-1 sm:flex-initial px-2 py-1.5 sm:py-1 rounded border border-indigo-500/40 bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-500/20 text-center cursor-pointer">
                                         Share
                                     </button>
                                     <button type="button" @click.prevent="openIncidentModal(drone)"
                                             title="Catat Temuan / Insiden Udara"
-                                            class="px-2 py-1 rounded border border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300 hover:bg-amber-500/20 cursor-pointer">
+                                            class="flex-1 sm:flex-initial px-2 py-1.5 sm:py-1 rounded border border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300 hover:bg-amber-500/20 text-center cursor-pointer">
                                         Temuan
                                     </button>
                                     <button type="button" @click.prevent="cycleStatus(drone)"
                                             title="Ubah Status Cepat (Live / Standby / Offline)"
-                                            class="px-2 py-1 rounded border border-emerald-500/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/15 cursor-pointer"
+                                            class="flex-1 sm:flex-initial px-2 py-1.5 sm:py-1 rounded border border-emerald-500/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/15 text-center whitespace-nowrap cursor-pointer"
                                             x-text="drone.status === 'Live' ? 'Set Standby' : 'Set Live'"></button>
                                     <button type="button" @click.prevent="openEditModal(drone)"
-                                            class="px-2 py-1 rounded border border-slate-300 dark:border-slate-700 hover:border-amber-500 text-slate-700 dark:text-slate-200 cursor-pointer">
+                                            class="flex-1 sm:flex-initial px-2 py-1.5 sm:py-1 rounded border border-slate-300 dark:border-slate-700 hover:border-amber-500 text-slate-700 dark:text-slate-200 text-center cursor-pointer">
                                         Edit
                                     </button>
                                     <button type="button" @click.prevent="deleteDrone(drone)"
-                                            class="px-2 py-1 rounded border border-rose-500/40 text-rose-600 dark:text-rose-400 hover:bg-rose-500/15 cursor-pointer">
+                                            class="flex-1 sm:flex-initial px-2 py-1.5 sm:py-1 rounded border border-rose-500/40 text-rose-600 dark:text-rose-400 hover:bg-rose-500/15 text-center cursor-pointer">
                                         Hapus
                                     </button>
                                 </div>
@@ -744,49 +826,55 @@
 
     {{-- MODAL FOKUS LAYAR BESAR + REKAM KLIP 15D --}}
     <div x-show="focusDrone" x-cloak
-         class="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-6">
-        <div class="w-full max-w-6xl hud-card hud-bracket rounded-2xl border border-amber-500/40 overflow-hidden flex flex-col max-h-[94vh]"
+         class="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-2 sm:p-6">
+        <div class="w-full max-w-6xl hud-card hud-bracket rounded-2xl border border-amber-500/40 overflow-y-auto flex flex-col max-h-[95vh]"
              @click.outside="closeFocus()">
-            <div class="px-4 py-3 border-b border-slate-800 flex flex-wrap items-center justify-between gap-3">
-                <div class="min-w-0">
-                    <div class="flex items-center gap-2">
-                        <span class="px-2 py-0.5 rounded bg-amber-500/20 border border-amber-500/50 text-amber-300 font-mono text-xs font-bold"
-                              x-text="focusDrone?.drone_code"></span>
-                        <h3 class="font-bold text-white truncate" x-text="focusDrone?.name"></h3>
+            <div class="px-3 py-2.5 sm:px-4 sm:py-3 border-b border-slate-800 flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-2 sm:gap-3">
+                <div class="min-w-0 flex items-start justify-between gap-2">
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-2">
+                            <span class="px-1.5 sm:px-2 py-0.5 rounded bg-amber-500/20 border border-amber-500/50 text-amber-300 font-mono text-[11px] sm:text-xs font-bold shrink-0"
+                                  x-text="focusDrone?.drone_code"></span>
+                            <h3 class="text-sm sm:text-base font-bold text-white truncate" x-text="focusDrone?.name"></h3>
+                        </div>
+                        <p class="text-[11px] sm:text-xs font-mono text-slate-400 truncate mt-0.5"
+                           x-text="(focusDrone?.drone_model || '') + (focusDrone?.pilot_name ? ' · Pilot: ' + focusDrone.pilot_name : '') + (focusDrone?.sector_mission ? ' · ' + focusDrone.sector_mission : '')"></p>
                     </div>
-                    <p class="text-xs font-mono text-slate-400 truncate mt-0.5"
-                       x-text="(focusDrone?.drone_model || '') + (focusDrone?.pilot_name ? ' · Pilot: ' + focusDrone.pilot_name : '') + (focusDrone?.sector_mission ? ' · ' + focusDrone.sector_mission : '')"></p>
+                    <button type="button" @click.prevent="closeFocus()"
+                            class="sm:hidden shrink-0 px-2.5 py-1 rounded-lg border border-slate-700 text-slate-200 font-mono text-xs cursor-pointer">
+                        ✕
+                    </button>
                 </div>
 
-                <div class="flex flex-wrap items-center gap-2">
+                <div class="flex items-center overflow-x-auto no-scrollbar whitespace-nowrap sm:flex-wrap gap-1.5 sm:gap-2">
                     <span x-show="focusDrone && focusDrone.stream_mode === 'RTMP_INGEST'"
-                          class="px-2 py-1 rounded-md border font-mono text-[10px] font-bold"
+                          class="shrink-0 px-2 py-1 rounded-md border font-mono text-[10px] font-bold"
                           :class="focusMode === 'webrtc' ? 'border-emerald-500/60 bg-emerald-500/15 text-emerald-300' : 'border-cyan-500/60 bg-cyan-500/15 text-cyan-200'"
-                          x-text="focusMode === 'webrtc' ? '● WEBRTC REALTIME <1s' : '● HLS PROXY'"></span>
+                          x-text="focusMode === 'webrtc' ? '● WEBRTC <1s' : '● HLS PROXY'"></span>
                     <button type="button"
                             x-show="focusDrone && (focusDrone.stream_mode === 'RTMP_INGEST' || focusDrone.stream_mode === 'HLS')"
                             @click.prevent="captureFocusSnapshot()"
-                            class="px-3 py-1.5 rounded-lg border border-amber-500/60 bg-amber-500/15 hover:bg-amber-500/30 text-amber-200 font-mono text-xs font-bold cursor-pointer">
-                        Snapshot Foto
+                            class="shrink-0 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-lg border border-amber-500/60 bg-amber-500/15 hover:bg-amber-500/30 text-amber-200 font-mono text-[11px] sm:text-xs font-bold cursor-pointer">
+                        Snapshot
                     </button>
                     <button type="button"
                             x-show="focusDrone && (focusDrone.stream_mode === 'RTMP_INGEST' || focusDrone.stream_mode === 'HLS')"
                             @click.prevent="recordFocusClip()"
                             :disabled="recordingClip"
-                            class="px-3 py-1.5 rounded-lg border border-rose-500/60 bg-rose-500/15 hover:bg-rose-500/30 text-rose-200 font-mono text-xs font-bold cursor-pointer disabled:opacity-60"
-                            x-text="recordingClip ? ('● MEREKAM ' + clipCountdown + 's') : '● Rekam Klip 15d'"></button>
+                            class="shrink-0 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-lg border border-rose-500/60 bg-rose-500/15 hover:bg-rose-500/30 text-rose-200 font-mono text-[11px] sm:text-xs font-bold cursor-pointer disabled:opacity-60"
+                            x-text="recordingClip ? ('● REC ' + clipCountdown + 's') : '● Rekam 15d'"></button>
                     <button x-show="isAdmin && focusDrone" type="button"
                             @click.prevent="openReportModal(focusDrone, true)"
-                            class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-mono text-xs font-bold cursor-pointer">
-                        Buat Laporan Situasi
+                            class="shrink-0 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-mono text-[11px] sm:text-xs font-bold cursor-pointer">
+                        Buat Laporan
                     </button>
                     <button x-show="isAdmin && focusDrone" type="button"
                             @click.prevent="openIncidentModal(focusDrone)"
-                            class="px-3 py-1.5 rounded-lg border border-cyan-500/50 bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-200 font-mono text-xs font-bold cursor-pointer">
+                            class="shrink-0 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-lg border border-cyan-500/50 bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-200 font-mono text-[11px] sm:text-xs font-bold cursor-pointer">
                         + Temuan
                     </button>
                     <button type="button" @click.prevent="closeFocus()"
-                            class="px-3 py-1.5 rounded-lg border border-slate-700 hover:border-amber-400 text-slate-200 font-mono text-xs cursor-pointer">
+                            class="hidden sm:inline-flex shrink-0 px-3 py-1.5 rounded-lg border border-slate-700 hover:border-amber-400 text-slate-200 font-mono text-xs cursor-pointer">
                         Tutup (Esc)
                     </button>
                 </div>
@@ -794,7 +882,7 @@
 
             {{-- AI VISION & THERMAL ANALYTICS CONTROL BAR (FOCUS MODAL) --}}
             <div x-show="focusDrone && (focusDrone.stream_mode === 'RTMP_INGEST' || focusDrone.stream_mode === 'HLS')"
-                 class="px-4 py-2 border-b border-slate-800 bg-slate-950/90 flex flex-wrap items-center justify-between gap-2 font-mono text-[11px]">
+                 class="px-3 py-2 sm:px-4 border-b border-slate-800 bg-slate-950/90 flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] sm:text-[11px]">
                 <div class="flex flex-wrap items-center gap-2">
                     <button type="button"
                             @click.prevent="toggleFocusAi()"
@@ -960,7 +1048,7 @@
 
                 {{-- Digital Auto-Zoom Target PiP Window --}}
                 <div x-show="focusAiEnabled && focusAiStats.lockedTarget" x-cloak
-                     class="absolute bottom-14 right-3 z-20 w-60 rounded-xl border-2 overflow-hidden bg-black/90 shadow-2xl backdrop-blur"
+                     class="absolute bottom-12 right-2 sm:bottom-14 sm:right-3 z-20 w-36 sm:w-60 rounded-xl border-2 overflow-hidden bg-black/90 shadow-2xl backdrop-blur"
                      :class="focusAiStats.lockedTarget?.status === 'SEARCHING' ? 'border-amber-400' : 'border-rose-500'">
                     <div class="px-2.5 py-1 flex items-center justify-between text-[10px] font-mono font-bold text-white"
                          :class="focusAiStats.lockedTarget?.status === 'SEARCHING' ? 'bg-amber-700/90' : 'bg-rose-700/90'">
@@ -2012,6 +2100,7 @@ function dronePortal(config) {
         droneConfig: config.droneConfig || {},
         liveClock: '',
         activeTab: 'wall',
+        mobileMenuOpen: false,
         search: '',
         statusFilter: 'ALL',
         loading: true,

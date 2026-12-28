@@ -183,8 +183,8 @@
 
     {{-- TOP TACTICAL TELEMETRY HEADER --}}
     <header x-show="!commandMode" class="sticky top-0 z-30 hud-glass border-b border-slate-300/80 dark:border-cyan-500/25">
-        <div class="w-full px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
-            <div class="flex items-center gap-3 min-w-0">
+        <div class="w-full px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-3">
+            <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
                 <button type="button"
                         @click.prevent="toggleRail()"
                         title="Lipat / Buka Command Rail"
@@ -193,24 +193,24 @@
                         <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h10M4 18h16" />
                     </svg>
                 </button>
-                <div class="w-9 h-9 rounded-lg bg-cyan-500/10 border border-cyan-500/40 flex items-center justify-center shrink-0">
-                    <svg class="w-5 h-5 text-cyan-600 dark:text-hudcyan" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-cyan-500/10 border border-cyan-500/40 flex items-center justify-center shrink-0">
+                    <svg class="w-4 h-4 sm:w-5 sm:h-5 text-cyan-600 dark:text-hudcyan" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
                     </svg>
                 </div>
                 <div class="min-w-0">
-                    <div class="flex items-center gap-2">
+                    <div class="flex items-center gap-1.5 sm:gap-2">
                         <h1 class="font-bold text-sm sm:text-base tracking-tight text-slate-900 dark:text-white truncate">CCTV Command Center</h1>
-                        <span class="hidden sm:inline-flex items-center gap-1 font-mono text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-700 dark:text-hudemerald border border-emerald-500/30">
+                        <span class="hidden sm:inline-flex items-center gap-1 font-mono text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-700 dark:text-hudemerald border border-emerald-500/30 shrink-0">
                             <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
                             LIVE
                         </span>
                         <span x-show="patrolEnabled" x-cloak
-                              class="hidden sm:inline-flex items-center gap-1 font-mono text-[10px] px-2 py-0.5 rounded bg-amber-500/15 text-amber-500 border border-amber-500/30">
+                              class="hidden sm:inline-flex items-center gap-1 font-mono text-[10px] px-2 py-0.5 rounded bg-amber-500/15 text-amber-500 border border-amber-500/30 shrink-0">
                             PATROL <span x-text="patrolCountdown + 's'"></span>
                         </span>
                     </div>
-                    <p class="font-mono text-[11px] text-slate-500 dark:text-slate-400" x-text="liveClock"></p>
+                    <p class="font-mono text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400 truncate" x-text="liveClock"></p>
                 </div>
 
                 {{-- 2-Portal Switcher: Live CCTV & Live Drone (Terpisah) --}}
@@ -407,90 +407,123 @@
             </div>
 
             {{-- Mobile Actions + Overflow Drawer --}}
-            <div class="flex md:hidden items-center gap-2">
+            <div class="flex md:hidden items-center gap-1.5 shrink-0">
                 <button x-show="isAdmin" type="button"
                         @click.prevent="openCreateModal()"
-                        class="inline-flex items-center gap-1 px-2.5 py-2 rounded-lg bg-cyan-600 text-white text-xs font-semibold">
-                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        title="Tambah CCTV"
+                        class="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-cyan-600 text-white text-xs font-semibold cursor-pointer">
+                    <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
                     </svg>
                     <span>Tambah</span>
                 </button>
                 <button type="button"
                         @click.prevent="switchMode('selector')"
-                        class="inline-flex items-center gap-1 px-2.5 py-2 rounded-lg border border-emerald-500/50 bg-emerald-500/15 text-emerald-500 text-xs font-mono font-semibold">
+                        class="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border border-emerald-500/50 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 text-xs font-mono font-semibold cursor-pointer">
                     <span>Pilih</span>
                     <span x-show="selectedCameras.length > 0" x-text="'(' + selectedCameras.length + ')'"></span>
                 </button>
                 <button type="button"
                         @click.prevent="mobileDrawerOpen = !mobileDrawerOpen"
                         aria-label="Menu Lainnya"
-                        class="p-2 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200">
-                    <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                        class="p-2 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 cursor-pointer">
+                    <svg x-show="!mobileDrawerOpen" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+                    </svg>
+                    <svg x-show="mobileDrawerOpen" x-cloak class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
                     </svg>
                 </button>
             </div>
         </div>
 
-        {{-- Mobile Overflow Drawer --}}
-        <div x-show="mobileDrawerOpen" x-cloak @click.outside="mobileDrawerOpen = false"
-             class="md:hidden border-t border-slate-200 dark:border-slate-800 px-4 py-3 space-y-2 hud-glass">
-            <div class="grid grid-cols-2 gap-2">
+        {{-- Mobile Quick 2-Portal Switcher Bar --}}
+        <div class="sm:hidden px-3 pb-2.5">
+            <nav aria-label="Pilih Portal Mobile"
+                 class="grid grid-cols-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-100/90 dark:bg-slate-900/90 p-0.5 text-[11px] font-mono font-semibold">
                 <a href="{{ route('cctv') }}"
-                   class="px-2.5 py-2 rounded-lg bg-cyan-600 text-white text-center text-xs font-mono font-bold">
-                    Live CCTV (Aktif)
+                   class="flex items-center justify-center gap-1.5 py-1.5 rounded-md bg-cyan-600 dark:bg-cyan-500 text-white dark:text-slate-950 shadow-sm">
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-300 dark:bg-slate-950"></span>
+                    <span>Live CCTV</span>
                 </a>
                 <a href="{{ route('drone.index') }}"
-                   class="px-2.5 py-2 rounded-lg border border-amber-500/60 bg-amber-500/15 text-amber-600 dark:text-amber-300 text-center text-xs font-mono font-bold">
-                    Portal Live Drone
+                   class="flex items-center justify-center gap-1.5 py-1.5 rounded-md text-slate-700 dark:text-slate-200">
+                    <svg class="w-3.5 h-3.5 text-amber-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
+                    </svg>
+                    <span>Live Drone</span>
+                    @if(($droneLiveCount ?? 0) > 0)
+                        <span class="px-1.5 rounded bg-emerald-500/20 border border-emerald-500/40 text-emerald-500 dark:text-emerald-300 text-[9px] font-bold">
+                            {{ (int) $droneLiveCount }} LIVE
+                        </span>
+                    @endif
                 </a>
-            </div>
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            </nav>
+        </div>
+
+        {{-- Mobile Overflow Drawer --}}
+        <div x-show="mobileDrawerOpen" x-cloak @click.outside="mobileDrawerOpen = false"
+             class="md:hidden border-t border-slate-200 dark:border-slate-800 px-3 py-3 space-y-2 hud-glass max-h-[75vh] overflow-y-auto">
+            <div class="grid grid-cols-2 gap-2">
                 <button type="button" @click.prevent="switchMode('director'); mobileDrawerOpen = false"
-                        class="px-2.5 py-2 rounded-lg border border-amber-500/50 text-amber-400 text-xs font-mono font-semibold">Director Deck</button>
+                        class="px-2.5 py-2 rounded-lg border border-amber-500/50 text-amber-600 dark:text-amber-400 text-xs font-mono font-semibold">Director Deck</button>
                 <button type="button" @click.prevent="switchMode('grid'); mobileDrawerOpen = false"
                         class="px-2.5 py-2 rounded-lg border border-cyan-500/40 text-xs font-mono">Grid Wall</button>
                 <button type="button" @click.prevent="switchMode('map'); mobileDrawerOpen = false"
                         class="px-2.5 py-2 rounded-lg border border-cyan-500/40 text-xs font-mono">Peta Radar</button>
                 <button type="button" @click.prevent="switchMode('selector'); mobileDrawerOpen = false"
-                        class="px-2.5 py-2 rounded-lg border border-emerald-500/50 text-emerald-400 text-xs font-mono font-semibold">
+                        class="px-2.5 py-2 rounded-lg border border-emerald-500/50 text-emerald-600 dark:text-emerald-400 text-xs font-mono font-semibold">
                     Pilih CCTV <span x-show="selectedCameras.length > 0" x-text="'(' + selectedCameras.length + ')'"></span>
                 </button>
             </div>
-            <button type="button" @click.prevent="enterCommandMode(); mobileDrawerOpen = false"
-                    class="w-full text-left px-3 py-2 rounded-lg bg-emerald-600/20 border border-emerald-500/50 text-emerald-400 text-xs font-mono font-semibold">
-                Mode Command Center (Fullscreen)
-            </button>
-            <button type="button" @click.prevent="enterKioskMode(); mobileDrawerOpen = false"
-                    class="w-full text-left px-3 py-2 rounded-lg bg-cyan-600/20 border border-cyan-500/50 text-cyan-300 text-xs font-mono font-semibold">
-                Mode TV Wall 24 Jam (Running Text)
-            </button>
-            <button x-show="isAdmin" type="button" @click.prevent="openUsersModal(); mobileDrawerOpen = false"
-                    class="w-full text-left px-3 py-2 rounded-lg border border-indigo-500/40 text-indigo-400 text-xs font-mono">
-                Kelola Akun (Admin & Viewer)
-            </button>
-            <button x-show="isAdmin" type="button" @click.prevent="syncSources(); mobileDrawerOpen = false" :disabled="syncing"
-                    class="w-full text-left px-3 py-2 rounded-lg border border-cyan-500/40 text-cyan-700 dark:text-hudcyan text-xs font-mono">
-                Sinkronkan Sumber CCTV
-            </button>
-            <button type="button" @click.prevent="runHealthCheck(); mobileDrawerOpen = false"
-                    class="w-full text-left px-3 py-2 rounded-lg border border-emerald-500/40 text-emerald-500 text-xs font-mono font-semibold">
-                Cari CCTV Nyala (Skrining &amp; Urutkan)
-            </button>
-            <button x-show="isAdmin" type="button" @click.prevent="runRepairOffline(false); mobileDrawerOpen = false" :disabled="repairingOffline"
-                    class="w-full text-left px-3 py-2 rounded-lg border border-amber-500/50 bg-amber-500/10 text-amber-400 text-xs font-mono font-semibold disabled:opacity-50">
-                <span x-text="repairingOffline ? 'Memperbaiki CCTV Offline...' : ('Perbaiki CCTV Offline (' + (kpi.offline || 0) + ')')"></span>
-            </button>
-            <button x-show="isAdmin" type="button" @click.prevent="bulkModalOpen = true; mobileDrawerOpen = false"
-                    class="w-full text-left px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-xs">
-                Import Cepat JSON / Bulk URL
-            </button>
-            <button type="button" @click.prevent="dedupModalOpen = true; mobileDrawerOpen = false"
-                    class="w-full text-left px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-mono">
-                Log Deduplikasi & Status Portal
-            </button>
-            <div class="flex items-center justify-between pt-1">
+            <div class="grid grid-cols-1 gap-1.5">
+                <button type="button" @click.prevent="enterCommandMode(); mobileDrawerOpen = false"
+                        class="w-full text-left px-3 py-2 rounded-lg bg-emerald-600/20 border border-emerald-500/50 text-emerald-600 dark:text-emerald-400 text-xs font-mono font-semibold">
+                    Mode Command Center (Fullscreen)
+                </button>
+                <button type="button" @click.prevent="enterKioskMode(); mobileDrawerOpen = false"
+                        class="w-full text-left px-3 py-2 rounded-lg bg-cyan-600/20 border border-cyan-500/50 text-cyan-700 dark:text-cyan-300 text-xs font-mono font-semibold">
+                    Mode TV Wall 24 Jam (Running Text)
+                </button>
+                <button type="button" @click.prevent="mobileDrawerOpen = false; window.dispatchEvent(new CustomEvent('toggle-hybrid-drone'))"
+                        class="w-full text-left px-3 py-2 rounded-lg border border-amber-500/50 bg-amber-500/10 text-amber-700 dark:text-amber-300 text-xs font-mono font-semibold">
+                    Hybrid TV Wall (Live Drone)
+                </button>
+                <button x-show="isAdmin" type="button" @click.prevent="openUsersModal(); mobileDrawerOpen = false"
+                        class="w-full text-left px-3 py-2 rounded-lg border border-indigo-500/40 text-indigo-600 dark:text-indigo-400 text-xs font-mono">
+                    Kelola Akun (Admin &amp; Viewer)
+                </button>
+                <button x-show="isAdmin" type="button" @click.prevent="mobileDrawerOpen = false; window.dispatchEvent(new CustomEvent('open-audit-modal'))"
+                        class="w-full text-left px-3 py-2 rounded-lg border border-emerald-500/40 text-emerald-600 dark:text-emerald-400 text-xs font-mono">
+                    Log Audit Login
+                </button>
+                <button x-show="isAdmin" type="button" @click.prevent="syncSources(); mobileDrawerOpen = false" :disabled="syncing"
+                        class="w-full text-left px-3 py-2 rounded-lg border border-cyan-500/40 text-cyan-700 dark:text-hudcyan text-xs font-mono">
+                    Sinkronkan Sumber CCTV
+                </button>
+                <button type="button" @click.prevent="runHealthCheck(); mobileDrawerOpen = false"
+                        class="w-full text-left px-3 py-2 rounded-lg border border-emerald-500/40 text-emerald-600 dark:text-emerald-500 text-xs font-mono font-semibold">
+                    Cari CCTV Nyala (Skrining &amp; Urutkan)
+                </button>
+                <button x-show="isAdmin" type="button" @click.prevent="runRepairOffline(false); mobileDrawerOpen = false" :disabled="repairingOffline"
+                        class="w-full text-left px-3 py-2 rounded-lg border border-amber-500/50 bg-amber-500/10 text-amber-600 dark:text-amber-400 text-xs font-mono font-semibold disabled:opacity-50">
+                    <span x-text="repairingOffline ? 'Memperbaiki CCTV Offline...' : ('Perbaiki CCTV Offline (' + (kpi.offline || 0) + ')')"></span>
+                </button>
+                <button x-show="isAdmin" type="button" @click.prevent="bulkModalOpen = true; mobileDrawerOpen = false"
+                        class="w-full text-left px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-xs">
+                    Import Cepat JSON / Bulk URL
+                </button>
+                <button type="button" @click.prevent="dedupModalOpen = true; mobileDrawerOpen = false"
+                        class="w-full text-left px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-mono">
+                    Log Deduplikasi &amp; Status Portal
+                </button>
+                <a href="{{ route('api.incidents.export') }}"
+                   @click="mobileDrawerOpen = false"
+                   class="block w-full text-left px-3 py-2 rounded-lg border border-amber-500/40 text-amber-700 dark:text-amber-300 text-xs font-mono">
+                    Export Laporan CSV
+                </a>
+            </div>
+            <div class="flex items-center justify-between pt-2 border-t border-slate-200/70 dark:border-slate-800/80">
                 <button type="button" @click.prevent="toggleTheme()"
                         class="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-mono">
                     Tema: <span x-text="theme === 'dark' ? 'DARK' : 'LIGHT'"></span>
@@ -498,7 +531,7 @@
                 <form method="POST" action="{{ route('logout') }}">
                     @csrf
                     <button type="submit" class="px-3 py-2 rounded-lg border border-rose-500/40 text-rose-500 text-xs font-mono">
-                        Logout Admin
+                        Keluar / Logout
                     </button>
                 </form>
             </div>
@@ -715,8 +748,8 @@
 
             {{-- COMPACT 1-ROW TELEMETRY KPI STRIP --}}
             <section x-show="!commandMode && viewMode !== 'director'"
-                     class="hud-glass border border-slate-300/80 dark:border-cyan-500/25 rounded-xl px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
-                <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+                     class="hud-glass border border-slate-300/80 dark:border-cyan-500/25 rounded-xl px-3 sm:px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px] sm:text-xs font-mono">
+                <div class="flex flex-wrap items-center gap-x-3 sm:gap-x-4 gap-y-1">
                     <div class="flex items-center gap-1.5">
                         <span class="text-slate-500 dark:text-slate-400">KAMERA:</span>
                         <span class="font-bold text-slate-900 dark:text-white" x-text="kpi.total_unique"></span>
@@ -749,14 +782,14 @@
 
             {{-- FILTER BAR & QUICK SECTORS (Compact & Anti-Duplikasi) --}}
             <section x-show="!commandMode" class="relative z-30 hud-glass border border-slate-300/80 dark:border-cyan-500/25 rounded-xl p-2.5 sm:p-3 space-y-2">
-                <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-2.5">
-                    <div class="flex flex-wrap items-center gap-2">
+                <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-2">
+                    <div class="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 min-w-0">
                         {{-- Core Category Tabs (tanpa duplikasi sektor cepat) --}}
-                        <div class="inline-flex flex-wrap rounded-lg bg-slate-200/80 dark:bg-slate-900/90 p-0.5 gap-0.5">
+                        <div class="w-full sm:w-auto flex items-center overflow-x-auto no-scrollbar whitespace-nowrap rounded-lg bg-slate-200/80 dark:bg-slate-900/90 p-0.5 gap-0.5">
                             <template x-for="tab in ['Semua', 'Publik', 'Kantor', 'Favorit', 'Pilihan']" :key="tab">
                                 <button type="button"
                                         @click.prevent="setCategory(tab)"
-                                        class="px-2.5 py-1.5 rounded-md text-xs font-semibold transition-all cursor-pointer"
+                                        class="shrink-0 px-2.5 py-1.5 rounded-md text-[11px] sm:text-xs font-semibold transition-all cursor-pointer"
                                         :class="filters.category === tab
                                             ? (tab === 'Pilihan' ? 'bg-emerald-600 text-white dark:bg-emerald-500 dark:text-slate-950 shadow' : 'bg-cyan-600 text-white dark:bg-cyan-500 dark:text-slate-950 shadow')
                                             : (tab === 'Pilihan' ? 'text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/15' : 'text-slate-600 dark:text-slate-300 hover:text-cyan-500')">
@@ -768,24 +801,24 @@
                         </div>
 
                         {{-- Mobile/Tablet View Mode Switcher (pada Desktop sudah ada di Sidebar Kiri) --}}
-                        <div class="inline-flex lg:hidden flex-wrap rounded-lg border border-cyan-500/40 overflow-hidden">
+                        <div class="grid grid-cols-4 w-full sm:w-auto sm:inline-flex lg:hidden rounded-lg border border-cyan-500/40 overflow-hidden">
                             <button type="button" @click.prevent="switchMode('director')"
-                                    class="px-2.5 py-1.5 text-xs font-mono transition-colors"
+                                    class="px-2 sm:px-2.5 py-1.5 text-[11px] sm:text-xs font-mono text-center transition-colors"
                                     :class="viewMode === 'director' ? 'bg-cyan-500 text-slate-950 font-bold' : 'text-slate-600 dark:text-slate-300 hover:bg-cyan-500/10'">
                                 DIRECTOR
                             </button>
                             <button type="button" @click.prevent="switchMode('grid')"
-                                    class="px-2.5 py-1.5 text-xs font-mono transition-colors border-l border-cyan-500/25"
+                                    class="px-2 sm:px-2.5 py-1.5 text-[11px] sm:text-xs font-mono text-center transition-colors border-l border-cyan-500/25"
                                     :class="viewMode === 'grid' ? 'bg-cyan-600 text-white dark:bg-cyan-500 dark:text-slate-950 font-bold' : 'text-slate-500 dark:text-slate-300'">
                                 GRID
                             </button>
                             <button type="button" @click.prevent="switchMode('map')"
-                                    class="px-2.5 py-1.5 text-xs font-mono transition-colors border-l border-cyan-500/25"
+                                    class="px-2 sm:px-2.5 py-1.5 text-[11px] sm:text-xs font-mono text-center transition-colors border-l border-cyan-500/25"
                                     :class="viewMode === 'map' ? 'bg-cyan-600 text-white dark:bg-cyan-500 dark:text-slate-950 font-bold' : 'text-slate-500 dark:text-slate-300'">
                                 PETA
                             </button>
                             <button type="button" @click.prevent="switchMode('selector')"
-                                    class="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-mono transition-colors border-l border-cyan-500/25"
+                                    class="inline-flex items-center justify-center gap-1 px-2 sm:px-2.5 py-1.5 text-[11px] sm:text-xs font-mono transition-colors border-l border-cyan-500/25"
                                     :class="viewMode === 'selector' ? 'bg-emerald-600 text-white dark:bg-emerald-500 dark:text-slate-950 font-bold' : 'text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/10'">
                                 <span>PILIH</span>
                                 <span x-show="selectedCameras.length > 0" x-cloak
@@ -798,7 +831,7 @@
 
                     {{-- Search + Dropdowns + Grid Switcher --}}
                     <div x-show="filterExpanded" x-collapse class="flex flex-wrap items-center gap-1.5 flex-1 xl:justify-end">
-                        <div class="relative flex-1 min-w-[180px] max-w-xs">
+                        <div class="relative w-full sm:flex-1 sm:min-w-[180px] sm:max-w-xs">
                             <input type="text"
                                    x-ref="searchInput"
                                    x-model="filters.q"
@@ -852,13 +885,13 @@
                         @endphp
 
                         @foreach($searchableSelects as $sel)
-                            <div class="relative"
+                            <div class="relative flex-1 min-w-[calc(50%-0.25rem)] sm:flex-initial sm:min-w-0"
                                  x-data="searchableFilter(@js($sel['options']), @js($sel['defaultLabel']), {{ $sel['getter'] }}, {{ $sel['setter'] }})"
                                  @click.outside="close()"
                                  @keydown.escape.window="close()">
                                 <button type="button"
                                         @click.prevent="toggle()"
-                                        class="inline-flex items-center justify-between gap-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white/80 dark:bg-slate-900/80 px-2.5 py-1.5 text-xs font-mono text-slate-700 dark:text-slate-200 hover:border-cyan-500 focus:border-cyan-500 focus:outline-none max-w-[190px]">
+                                        class="w-full sm:w-auto inline-flex items-center justify-between gap-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white/80 dark:bg-slate-900/80 px-2.5 py-1.5 text-xs font-mono text-slate-700 dark:text-slate-200 hover:border-cyan-500 focus:border-cyan-500 focus:outline-none sm:max-w-[190px]">
                                     <span class="truncate" x-text="currentLabel()"></span>
                                     <svg class="w-3.5 h-3.5 text-slate-400 shrink-0 transition-transform" :class="open ? 'rotate-180 text-cyan-400' : ''" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                                         <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
@@ -867,7 +900,7 @@
 
                                 <div x-show="open" x-cloak
                                      x-transition
-                                     class="absolute left-0 top-full mt-1.5 {{ $sel['width'] }} rounded-xl border border-slate-300 dark:border-cyan-500/40 bg-white dark:bg-slate-950 shadow-2xl p-2 z-50 space-y-1.5">
+                                     class="absolute left-0 top-full mt-1.5 w-[min(86vw,16rem)] sm:{{ $sel['width'] }} rounded-xl border border-slate-300 dark:border-cyan-500/40 bg-white dark:bg-slate-950 shadow-2xl p-2 z-50 space-y-1.5">
                                     <input type="text"
                                            x-ref="comboInput"
                                            x-model="query"
@@ -903,12 +936,12 @@
                             <option value="Offline">Hanya Offline</option>
                         </select>
 
-                        <div x-show="viewMode === 'grid'" class="inline-flex rounded-lg border border-slate-300 dark:border-slate-700 overflow-hidden">
+                        <div x-show="viewMode === 'grid'" class="inline-flex max-w-full overflow-x-auto no-scrollbar rounded-lg border border-slate-300 dark:border-slate-700">
                             <template x-for="g in ['1x1', '2x2', '3x3', '4x4', '5x5', '1+5']" :key="g">
                                 <button type="button"
                                         @click.prevent="setGrid(g)"
                                         :title="g === '1+5' ? 'Layout L-Shape: 1 Kamera Utama Besar + 5 Samping' : ('Grid ' + g)"
-                                        class="px-2 py-1.5 text-[11px] font-mono transition-colors"
+                                        class="shrink-0 px-2 py-1.5 text-[11px] font-mono transition-colors"
                                         :class="gridMode === g
                                             ? 'bg-cyan-600 text-white dark:bg-cyan-500 dark:text-slate-950 font-bold'
                                             : 'text-slate-600 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-slate-800'"
@@ -938,7 +971,7 @@
                 </div>
 
                 {{-- Quick-Jump Tactical Sector Pills --}}
-                <div class="pt-1.5 border-t border-slate-200/70 dark:border-slate-800/80 flex items-center gap-1.5 overflow-x-auto pb-0.5">
+                <div class="pt-1.5 border-t border-slate-200/70 dark:border-slate-800/80 flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
                     <span class="font-mono text-[10px] uppercase tracking-wider text-slate-400 shrink-0 mr-1">SEKTOR:</span>
                     <template x-for="sec in ['ALL', 'Sekitar Monas', 'Sekitar DPR MPR', 'Sekitar Bundaran HI', 'Kota Bandung', 'DKI Jakarta', 'Kota Depok', 'Kota Malang', 'Batam', 'Surabaya', 'Bali']" :key="sec">
                         <button type="button"
@@ -965,11 +998,11 @@
                                     class="px-1.5 py-0.5 text-rose-400 hover:bg-rose-500/20 border-l border-emerald-500/30">✕</button>
                         </div>
                     </template>
-                    <div x-show="selectedCameras.length > 0" class="inline-flex items-center gap-1 ml-auto">
+                    <div x-show="selectedCameras.length > 0" class="flex items-center gap-1.5 w-full sm:w-auto sm:ml-auto">
                         <input type="text" x-model="presetNameInput" maxlength="40" placeholder="Nama board (mis: Jalur VIP)"
-                               class="rounded-lg border border-slate-300 dark:border-slate-700 bg-white/80 dark:bg-slate-900/80 px-2 py-0.5 text-[11px] w-40 focus:border-emerald-500 focus:outline-none">
+                               class="flex-1 sm:flex-initial rounded-lg border border-slate-300 dark:border-slate-700 bg-white/80 dark:bg-slate-900/80 px-2 py-1 sm:py-0.5 text-[11px] sm:w-40 focus:border-emerald-500 focus:outline-none">
                         <button type="button" @click.prevent="saveSelectedBoardPreset()" :disabled="presetSaving"
-                                class="px-2.5 py-0.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-semibold disabled:opacity-50">
+                                class="shrink-0 px-2.5 py-1 sm:py-0.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-semibold disabled:opacity-50">
                             + Simpan Board (<span x-text="selectedCameras.length"></span>)
                         </button>
                     </div>
@@ -984,7 +1017,7 @@
                     <div id="director-stage"
                          class="lg:col-span-9 rounded-2xl border border-amber-500/45 bg-slate-950 text-slate-100 shadow-2xl overflow-hidden flex flex-col">
                         {{-- Program Monitor Top Bar --}}
-                        <div class="px-4 py-2.5 bg-[#0C0E14] border-b border-amber-500/25 flex flex-wrap items-center justify-between gap-2">
+                        <div class="px-3 py-2 sm:px-4 sm:py-2.5 bg-[#0C0E14] border-b border-amber-500/25 flex flex-wrap items-center justify-between gap-2">
                             <div class="flex items-center gap-2.5 min-w-0">
                                 <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded bg-rose-600 text-white font-mono text-[11px] font-bold tracking-wider shrink-0">
                                     <span class="w-1.5 h-1.5 rounded-full bg-white animate-pulse"></span>
@@ -4947,29 +4980,29 @@ function cameraPlayer(cam, slotIndex = 0) {
 <div x-data="hybridDroneDock({ baseUrl: '{{ url('/') }}' })"
      x-init="init()"
      @toggle-hybrid-drone.window="toggleDock()"
-     class="fixed bottom-4 right-4 z-50 flex flex-col items-end gap-2">
+     class="fixed bottom-3 left-3 right-3 sm:left-auto sm:bottom-4 sm:right-4 z-50 flex flex-col items-end gap-2 pointer-events-none">
 
     {{-- Floating Trigger Pill when Live Drone is ON AIR and Dock is minimized --}}
     <button type="button"
             x-show="!dockOpen && liveDrones.length > 0" x-cloak
             @click.prevent="openDock()"
-            class="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-slate-950/95 border border-emerald-400/70 text-emerald-300 font-mono text-xs font-bold shadow-[0_0_24px_rgba(16,185,129,0.35)] hover:bg-emerald-500/20 transition-all cursor-pointer">
+            class="pointer-events-auto inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-slate-950/95 border border-emerald-400/70 text-emerald-300 font-mono text-xs font-bold shadow-[0_0_24px_rgba(16,185,129,0.35)] hover:bg-emerald-500/20 transition-all cursor-pointer">
         <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
         <span x-text="'HYBRID DRONE · ' + liveDrones.length + ' ON AIR'"></span>
     </button>
 
     {{-- Expandable Hybrid Live Drone Panel --}}
     <div x-show="dockOpen" x-cloak x-transition
-         class="rounded-2xl hud-glass border border-amber-500/50 bg-[#05080F]/95 shadow-2xl overflow-hidden flex flex-col transition-all"
-         :class="expanded ? 'w-[92vw] sm:w-[760px]' : 'w-[92vw] sm:w-[420px]'">
-        <div class="px-3.5 py-2 border-b border-amber-500/30 bg-black/50 flex items-center justify-between gap-2 font-mono text-xs">
+         class="pointer-events-auto rounded-2xl hud-glass border border-amber-500/50 bg-[#05080F]/95 shadow-2xl overflow-hidden flex flex-col transition-all w-full"
+         :class="expanded ? 'sm:w-[760px]' : 'sm:w-[420px]'">
+        <div class="px-3 py-2 sm:px-3.5 border-b border-amber-500/30 bg-black/50 flex items-center justify-between gap-2 font-mono text-xs">
             <div class="flex items-center gap-2 min-w-0">
                 <span class="w-2 h-2 rounded-full shrink-0" :class="liveDrones.length > 0 ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'"></span>
                 <span class="font-bold text-amber-300 truncate" x-text="'HYBRID DRONE WALL (' + liveDrones.length + ' ON AIR)'"></span>
             </div>
             <div class="flex items-center gap-1.5 shrink-0">
                 <button type="button" @click.prevent="expanded = !expanded"
-                        class="px-2 py-0.5 rounded border border-slate-700 text-[10px] text-slate-300 hover:border-amber-400 cursor-pointer"
+                        class="hidden sm:inline-flex px-2 py-0.5 rounded border border-slate-700 text-[10px] text-slate-300 hover:border-amber-400 cursor-pointer"
                         x-text="expanded ? 'Kecil' : 'Besar'"></button>
                 <a href="{{ route('drone.index') }}"
                    class="px-2 py-0.5 rounded border border-cyan-500/40 text-[10px] text-cyan-300 hover:bg-cyan-500/15">Portal</a>
@@ -4985,7 +5018,7 @@ function cameraPlayer(cam, slotIndex = 0) {
             </div>
 
             <div x-show="liveDrones.length > 0" class="grid gap-2"
-                 :class="liveDrones.length >= 2 && expanded ? 'grid-cols-2' : 'grid-cols-1'">
+                 :class="liveDrones.length >= 2 && expanded ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1'">
                 <template x-for="drone in liveDrones.slice(0, 2)" :key="drone.id">
                     <div class="relative aspect-video rounded-xl overflow-hidden border border-emerald-500/40 bg-black"
                          x-data="hybridDroneTile(drone)"

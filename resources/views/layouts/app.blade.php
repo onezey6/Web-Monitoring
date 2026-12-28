@@ -167,6 +167,16 @@
             background-size: 6px 6px, 10px 10px;
             animation: tvStatic 0.35s steps(4) infinite;
         }
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        html, body {
+            overflow-x: clip;
+        }
     </style>
 
 </head>

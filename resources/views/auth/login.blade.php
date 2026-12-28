@@ -89,9 +89,17 @@
             justify-content: center;
         }
     }
+
+    html.dark input:-webkit-autofill,
+    html.dark input:-webkit-autofill:hover,
+    html.dark input:-webkit-autofill:focus {
+        -webkit-text-fill-color: #ffffff;
+        -webkit-box-shadow: 0 0 0px 1000px rgba(4, 18, 10, 0.92) inset;
+        transition: background-color 5000s ease-in-out 0s;
+    }
 </style>
 
-<div class="min-h-screen flex flex-col items-center justify-center px-4 py-8 relative overflow-hidden bg-slate-100 dark:bg-[#040705]"
+<div class="min-h-screen flex flex-col items-center justify-center px-3 sm:px-4 pt-16 pb-6 sm:py-8 relative overflow-hidden bg-slate-100 dark:bg-[#040705]"
      @mousemove.window="handleMouseMove($event)"
      x-data="{
          showPassword: false,
@@ -498,10 +506,10 @@
     </div>
 
     {{-- Top-right Theme Toggle --}}
-    <div class="fixed top-4 right-4 z-20 flex items-center gap-2">
+    <div class="fixed top-3 right-3 sm:top-4 sm:right-4 z-20 flex items-center gap-2">
         <button type="button"
                 @click="toggleTheme()"
-                class="hud-glass border border-slate-300 dark:border-cyan-500/30 rounded-lg px-3 py-2 text-xs font-mono flex items-center gap-2 hover:border-cyan-500 transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 cursor-pointer">
+                class="hud-glass border border-slate-300 dark:border-cyan-500/30 rounded-lg px-2.5 py-1.5 sm:px-3 sm:py-2 text-[11px] sm:text-xs font-mono flex items-center gap-1.5 sm:gap-2 hover:border-cyan-500 transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 cursor-pointer">
             <template x-if="theme === 'dark'">
                 <svg class="w-4 h-4 text-cyan-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
@@ -521,7 +529,7 @@
          :class="[loginGranted ? 'opacity-0 scale-95 blur-sm pointer-events-none' : 'opacity-100 scale-100', loginDenied ? 'login-denied-shake' : '']">
 
         {{-- Left Column: Interactive Dual Sentinel Cyber Eyes --}}
-        <div class="lg:col-span-6 p-6 sm:p-8 flex flex-col items-center justify-center relative overflow-hidden border-b lg:border-b-0 lg:border-r border-slate-200/70 dark:border-cyan-500/25 bg-white/25 dark:bg-[#020C07]/15">
+        <div class="lg:col-span-6 px-4 py-4 sm:p-8 flex flex-col items-center justify-center relative overflow-hidden border-b lg:border-b-0 lg:border-r border-slate-200/70 dark:border-cyan-500/25 bg-white/25 dark:bg-[#020C07]/15">
             <div class="absolute -top-16 -left-16 w-56 h-56 rounded-full bg-cyan-500/15 blur-3xl pointer-events-none"></div>
             <div class="absolute -bottom-16 -right-16 w-56 h-56 rounded-full bg-emerald-500/15 blur-3xl pointer-events-none"></div>
 
@@ -529,7 +537,7 @@
             <div class="relative z-10 w-full flex flex-col items-center justify-center">
                 <svg x-ref="dualSvg"
                      viewBox="0 0 280 150"
-                     class="w-full max-w-[340px] h-48 select-none"
+                     class="w-full max-w-[240px] sm:max-w-[340px] h-28 sm:h-44 lg:h-48 select-none"
                      :class="eyeClass">
                     <defs>
                         <clipPath id="dualClipLeft"><path d="M16,75 Q78,24 134,75 Q78,126 16,75 Z" /></clipPath>
@@ -588,9 +596,9 @@
         </div>
 
         {{-- Right Column: Login Form (Crystal Glass Transparan) --}}
-        <div class="lg:col-span-6 p-6 sm:p-8 flex flex-col justify-center bg-white/45 dark:bg-[#04100A]/25">
+        <div class="lg:col-span-6 p-5 sm:p-8 flex flex-col justify-center bg-white/45 dark:bg-[#04100A]/25">
             {{-- OPSI B: Dual-Badge Logo (CCTV ↔ Drone) + MONITORBOS COMMAND CENTER --}}
-            <div class="flex items-center gap-3.5 mb-6">
+            <div class="flex items-center gap-3 sm:gap-3.5 mb-4 sm:mb-6">
                 <div class="h-12 px-2.5 rounded-xl bg-white/75 dark:bg-[#040F09]/80 border border-emerald-500/45 shadow-[0_0_20px_rgba(34,197,94,0.18)] flex items-center gap-1.5 shrink-0 backdrop-blur-sm">
                     {{-- Left: CCTV Camera --}}
                     <svg class="w-6 h-6 shrink-0" viewBox="0 0 28 28" fill="none" aria-hidden="true">
@@ -685,12 +693,12 @@
                     </div>
                 </div>
 
-                <div class="flex items-center justify-between text-xs">
+                <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
                     <label class="inline-flex items-center gap-2 text-slate-600 dark:text-slate-400 cursor-pointer">
                         <input type="checkbox" name="remember" value="1" class="rounded border-slate-300 dark:border-slate-700 text-cyan-500 focus:ring-cyan-500">
                         <span>Pertahankan sesi</span>
                     </label>
-                    <span class="font-mono text-[11px] text-slate-500 dark:text-slate-400">RATE LIMIT: 5/MIN</span>
+                    <span class="font-mono text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400">RATE LIMIT: 5/MIN</span>
                 </div>
 
                 <button type="submit"
