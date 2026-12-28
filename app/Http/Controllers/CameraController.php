@@ -24,6 +24,20 @@ class CameraController extends Controller
 {
     private const FOREIGN_REGIONS = [
         'Amerika Serikat (Washington)',
+        'Amerika Serikat (Iowa)',
+        'Amerika Serikat (Florida)',
+        'Amerika Serikat (Georgia)',
+        'Amerika Serikat (Pennsylvania)',
+        'Amerika Serikat (Nevada)',
+        'Amerika Serikat (Arizona)',
+        'Amerika Serikat (Idaho)',
+        'Amerika Serikat (Connecticut)',
+        'Amerika Serikat (Louisiana)',
+        'Amerika Serikat (Alaska)',
+        'Amerika Serikat (New York)',
+        'Kanada',
+        'Spanyol',
+        'Islandia',
         'Hong Kong',
         'Selandia Baru',
         'Inggris (London)',
@@ -31,6 +45,12 @@ class CameraController extends Controller
         'Norwegia',
         'Malaysia (Kuala Lumpur)',
         'Singapura',
+        'Jepang',
+        'Korea Selatan',
+        'Taiwan',
+        'Australia',
+        'Arab Saudi',
+        'Italia',
     ];
 
     public function __construct(
@@ -676,12 +696,27 @@ class CameraController extends Controller
                 $sub->whereNotIn('region', self::FOREIGN_REGIONS)->orWhereNull('region');
             });
         } elseif ($country === 'Amerika Serikat') {
-            $query->where('region', 'Amerika Serikat (Washington)');
+            $query->where('region', 'like', 'Amerika Serikat%');
         } elseif ($country === 'Inggris') {
             $query->where('region', 'Inggris (London)');
         } elseif ($country === 'Malaysia') {
             $query->where('region', 'Malaysia (Kuala Lumpur)');
-        } elseif (in_array($country, ['Hong Kong', 'Selandia Baru', 'Finlandia', 'Norwegia', 'Singapura'], true)) {
+        } elseif (in_array($country, [
+            'Kanada',
+            'Spanyol',
+            'Islandia',
+            'Hong Kong',
+            'Selandia Baru',
+            'Finlandia',
+            'Norwegia',
+            'Singapura',
+            'Jepang',
+            'Korea Selatan',
+            'Taiwan',
+            'Australia',
+            'Arab Saudi',
+            'Italia',
+        ], true)) {
             $query->where('region', $country);
         }
 

@@ -93,6 +93,36 @@ return [
                 'base_url' => 'https://data.wsdot.wa.gov/',
                 'region' => 'Amerika Serikat (Washington)',
             ],
+            'us.iowa' => [
+                'name' => 'USA Iowa DOT (HLS Live)',
+                'base_url' => 'https://www.iowadot.gov/',
+                'region' => 'Amerika Serikat (Iowa)',
+            ],
+            'us.511' => [
+                'name' => 'USA 511 Multi-State (9 Negara Bagian)',
+                'base_url' => 'https://fl511.com/',
+                'region' => 'Amerika Serikat',
+            ],
+            'ca.511' => [
+                'name' => 'Kanada 511 (7 Provinsi)',
+                'base_url' => 'https://511on.ca/',
+                'region' => 'Kanada',
+            ],
+            'es.dgt' => [
+                'name' => 'Spanyol DGT (Dirección General de Tráfico)',
+                'base_url' => 'https://nap.dgt.es/',
+                'region' => 'Spanyol',
+            ],
+            'is.vegagerdin' => [
+                'name' => 'Islandia Vegagerðin Road Cams',
+                'base_url' => 'https://www.vegagerdin.is/',
+                'region' => 'Islandia',
+            ],
+            'fi.digitraffic' => [
+                'name' => 'Finlandia Fintraffic Digitraffic',
+                'base_url' => 'https://tie.digitraffic.fi/',
+                'region' => 'Finlandia',
+            ],
             'hk.td' => [
                 'name' => 'Hong Kong Transport Dept',
                 'base_url' => 'https://data.gov.hk/',
@@ -112,6 +142,11 @@ return [
                 'name' => 'Singapore LTA Traffic (data.gov.sg)',
                 'base_url' => 'https://data.gov.sg/',
                 'region' => 'Singapura',
+            ],
+            'global.worldcams' => [
+                'name' => 'World Iconic City Live Webcams',
+                'base_url' => 'https://www.youtube.com/',
+                'region' => 'Global',
             ],
         ],
     ],

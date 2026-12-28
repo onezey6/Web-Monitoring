@@ -6,11 +6,18 @@ use App\Services\CctvAdapters\BogorKotaAdapter;
 use App\Services\CctvAdapters\CctvAdapterInterface;
 use App\Services\CctvAdapters\CctvNusantaraAdapter;
 use App\Services\CctvAdapters\GenericAdapter;
+use App\Services\CctvAdapters\GlobalCanada511Adapter;
+use App\Services\CctvAdapters\GlobalFinlandDigitrafficAdapter;
 use App\Services\CctvAdapters\GlobalHongKongAdapter;
+use App\Services\CctvAdapters\GlobalIcelandAdapter;
 use App\Services\CctvAdapters\GlobalNewZealandAdapter;
 use App\Services\CctvAdapters\GlobalSingaporeLtaAdapter;
+use App\Services\CctvAdapters\GlobalSpainDgtAdapter;
 use App\Services\CctvAdapters\GlobalUkTflAdapter;
+use App\Services\CctvAdapters\GlobalUs511Adapter;
+use App\Services\CctvAdapters\GlobalUsIowaAdapter;
 use App\Services\CctvAdapters\GlobalUsWsdotAdapter;
+use App\Services\CctvAdapters\GlobalWorldWebcamsAdapter;
 use App\Services\CctvAdapters\JakCctvAdapter;
 use App\Services\CctvAdapters\MagelangKotaAdapter;
 use App\Services\CctvAdapters\MalangKotaAdapter;
@@ -20,6 +27,7 @@ use App\Services\CctvAdapters\RtrwSiteAdapter;
 use App\Services\CctvAdapters\SurakartaKotaAdapter;
 use App\Services\CctvAdapters\TrafikLiveAdapter;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
@@ -44,10 +52,17 @@ class CctvSourceSyncService
         SurakartaKotaAdapter $surakartaKotaAdapter,
         MagelangKotaAdapter $magelangKotaAdapter,
         GlobalUsWsdotAdapter $globalUsWsdotAdapter,
+        GlobalUsIowaAdapter $globalUsIowaAdapter,
+        GlobalUs511Adapter $globalUs511Adapter,
+        GlobalCanada511Adapter $globalCanada511Adapter,
+        GlobalSpainDgtAdapter $globalSpainDgtAdapter,
+        GlobalIcelandAdapter $globalIcelandAdapter,
+        GlobalFinlandDigitrafficAdapter $globalFinlandDigitrafficAdapter,
         GlobalHongKongAdapter $globalHongKongAdapter,
         GlobalNewZealandAdapter $globalNewZealandAdapter,
         GlobalUkTflAdapter $globalUkTflAdapter,
-        GlobalSingaporeLtaAdapter $globalSingaporeLtaAdapter
+        GlobalSingaporeLtaAdapter $globalSingaporeLtaAdapter,
+        GlobalWorldWebcamsAdapter $globalWorldWebcamsAdapter
     ) {
         $this->adapters = [
             $rtrwSiteAdapter,
@@ -61,10 +76,17 @@ class CctvSourceSyncService
             $surakartaKotaAdapter,
             $magelangKotaAdapter,
             $globalUsWsdotAdapter,
+            $globalUsIowaAdapter,
+            $globalUs511Adapter,
+            $globalCanada511Adapter,
+            $globalSpainDgtAdapter,
+            $globalIcelandAdapter,
+            $globalFinlandDigitrafficAdapter,
             $globalHongKongAdapter,
             $globalNewZealandAdapter,
             $globalUkTflAdapter,
             $globalSingaporeLtaAdapter,
+            $globalWorldWebcamsAdapter,
         ];
     }
 
@@ -93,27 +115,33 @@ class CctvSourceSyncService
             $portalCreated = 0;
             $portalMerged = 0;
 
-            foreach ($items as $item) {
-                try {
-                    $res = $this->deduplicationService->storeOrMerge($item);
-                    if ($res['action'] === 'created') {
-                        $created++;
-                        $portalCreated++;
-                    } else {
-                        $merged++;
-                        $portalMerged++;
-                        $dedupLogs[] = [
-                            'camera_code' => $res['camera']->camera_code,
-                            'camera_name' => $res['camera']->name,
-                            'merged_portal' => $item['source_portal'] ?? $adapter->portalKey(),
-                            'reason' => $res['reason'] ?? 'Duplikat',
-                            'timestamp' => now()->format('H:i:s'),
-                        ];
+            foreach (array_chunk($items, 250) as $chunk) {
+                DB::transaction(function () use ($chunk, $adapter, &$created, &$merged, &$skipped, &$portalCreated, &$portalMerged, &$dedupLogs): void {
+                    foreach ($chunk as $item) {
+                        try {
+                            $res = $this->deduplicationService->storeOrMerge($item);
+                            if ($res['action'] === 'created') {
+                                $created++;
+                                $portalCreated++;
+                            } else {
+                                $merged++;
+                                $portalMerged++;
+                                if (count($dedupLogs) < 50) {
+                                    $dedupLogs[] = [
+                                        'camera_code' => $res['camera']->camera_code,
+                                        'camera_name' => $res['camera']->name,
+                                        'merged_portal' => $item['source_portal'] ?? $adapter->portalKey(),
+                                        'reason' => $res['reason'] ?? 'Duplikat',
+                                        'timestamp' => now()->format('H:i:s'),
+                                    ];
+                                }
+                            }
+                        } catch (Throwable $e) {
+                            $skipped++;
+                            Log::warning("[CCTV Sync:{$adapter->portalKey()}] Skipped item: {$e->getMessage()}");
+                        }
                     }
-                } catch (Throwable $e) {
-                    $skipped++;
-                    Log::warning("[CCTV Sync:{$adapter->portalKey()}] Skipped item: {$e->getMessage()}");
-                }
+                });
             }
 
             $portalResults[] = [

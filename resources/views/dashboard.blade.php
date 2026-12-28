@@ -863,14 +863,23 @@
                                     'width' => 'w-48',
                                     'options' => [
                                         ['value' => 'Indonesia', 'label' => 'Indonesia', 'group' => 'Nasional'],
-                                        ['value' => 'Amerika Serikat', 'label' => 'Amerika Serikat', 'group' => 'Dunia'],
-                                        ['value' => 'Hong Kong', 'label' => 'Hong Kong', 'group' => 'Dunia'],
-                                        ['value' => 'Inggris', 'label' => 'Inggris', 'group' => 'Dunia'],
-                                        ['value' => 'Selandia Baru', 'label' => 'Selandia Baru', 'group' => 'Dunia'],
-                                        ['value' => 'Finlandia', 'label' => 'Finlandia', 'group' => 'Dunia'],
-                                        ['value' => 'Norwegia', 'label' => 'Norwegia', 'group' => 'Dunia'],
-                                        ['value' => 'Malaysia', 'label' => 'Malaysia', 'group' => 'Dunia'],
-                                        ['value' => 'Singapura', 'label' => 'Singapura', 'group' => 'Dunia'],
+                                        ['value' => 'Amerika Serikat', 'label' => 'Amerika Serikat', 'group' => 'Amerika'],
+                                        ['value' => 'Kanada', 'label' => 'Kanada', 'group' => 'Amerika'],
+                                        ['value' => 'Spanyol', 'label' => 'Spanyol', 'group' => 'Eropa'],
+                                        ['value' => 'Inggris', 'label' => 'Inggris', 'group' => 'Eropa'],
+                                        ['value' => 'Finlandia', 'label' => 'Finlandia', 'group' => 'Eropa'],
+                                        ['value' => 'Islandia', 'label' => 'Islandia', 'group' => 'Eropa'],
+                                        ['value' => 'Norwegia', 'label' => 'Norwegia', 'group' => 'Eropa'],
+                                        ['value' => 'Italia', 'label' => 'Italia', 'group' => 'Eropa'],
+                                        ['value' => 'Hong Kong', 'label' => 'Hong Kong', 'group' => 'Asia & Timur Tengah'],
+                                        ['value' => 'Jepang', 'label' => 'Jepang', 'group' => 'Asia & Timur Tengah'],
+                                        ['value' => 'Korea Selatan', 'label' => 'Korea Selatan', 'group' => 'Asia & Timur Tengah'],
+                                        ['value' => 'Taiwan', 'label' => 'Taiwan', 'group' => 'Asia & Timur Tengah'],
+                                        ['value' => 'Malaysia', 'label' => 'Malaysia', 'group' => 'Asia & Timur Tengah'],
+                                        ['value' => 'Singapura', 'label' => 'Singapura', 'group' => 'Asia & Timur Tengah'],
+                                        ['value' => 'Arab Saudi', 'label' => 'Arab Saudi', 'group' => 'Asia & Timur Tengah'],
+                                        ['value' => 'Australia', 'label' => 'Australia', 'group' => 'Oseania'],
+                                        ['value' => 'Selandia Baru', 'label' => 'Selandia Baru', 'group' => 'Oseania'],
                                     ],
                                 ],
                                 [
@@ -977,7 +986,7 @@
                 {{-- Quick-Jump Tactical Sector Pills --}}
                 <div class="pt-1.5 border-t border-slate-200/70 dark:border-slate-800/80 flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
                     <span class="font-mono text-[10px] uppercase tracking-wider text-slate-400 shrink-0 mr-1">SEKTOR:</span>
-                    <template x-for="sec in ['ALL', 'Sekitar Monas', 'Sekitar DPR MPR', 'Sekitar Bundaran HI', 'Kota Bogor', 'Kota Bandung', 'Kota Surakarta', 'Kota Magelang', 'DKI Jakarta', 'Kota Depok', 'Kota Malang', 'Batam', 'Surabaya', 'Bali', 'Amerika Serikat (Washington)', 'Hong Kong', 'Inggris (London)', 'Selandia Baru']" :key="sec">
+                    <template x-for="sec in ['ALL', 'Sekitar Monas', 'Sekitar DPR MPR', 'Sekitar Bundaran HI', 'Kota Bogor', 'Kota Bandung', 'Kota Surakarta', 'Kota Magelang', 'DKI Jakarta', 'Kota Depok', 'Kota Malang', 'Batam', 'Surabaya', 'Bali', 'Spanyol', 'Kanada', 'Islandia', 'Amerika Serikat (Iowa)', 'Amerika Serikat (Florida)', 'Hong Kong', 'Inggris (London)', 'Jepang', 'Arab Saudi', 'Selandia Baru']" :key="sec">
                         <button type="button"
                                 @click.prevent="quickSector(sec)"
                                 class="shrink-0 px-2.5 py-0.5 rounded-full font-mono text-[11px] border transition-all cursor-pointer"
