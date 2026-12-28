@@ -150,6 +150,7 @@
             shadows: false,
             shadowMapSize: 512,
             shadowFrustum: 64,
+            shadowRadius: 1.2,
             fogScale: 1.15,
             cloudCount: 6,
             particleCount: 0,
@@ -161,9 +162,10 @@
             shadows: true,
             shadowMapSize: 1024,
             shadowFrustum: 64,
+            shadowRadius: 2.6,
             fogScale: 1.0,
             cloudCount: 12,
-            particleCount: 42,
+            particleCount: 110,
             anisotropy: 4,
             exposureBoost: 0.02,
         },
@@ -172,9 +174,10 @@
             shadows: true,
             shadowMapSize: 2048,
             shadowFrustum: 74,
+            shadowRadius: 3.6,
             fogScale: 0.85,
             cloudCount: 18,
-            particleCount: 85,
+            particleCount: 220,
             anisotropy: 8,
             exposureBoost: 0.04,
         },
@@ -291,14 +294,17 @@
     function loadGfxPrefs() {
         try {
             const raw = window.localStorage.getItem(GFX_STORAGE_KEY);
-            if (!raw) return { quality: 'hd', timeOfDay: 'day' };
+            if (!raw) return { quality: 'hd', timeOfDay: 'day', colorGrade: 'cinematic', motionBlur: true };
             const parsed = JSON.parse(raw);
+            const validGrades = ['cinematic', 'tactical', 'natural', 'dramatic'];
             return {
                 quality: QUALITY_PRESETS[parsed.quality] ? parsed.quality : 'hd',
                 timeOfDay: ATMOSPHERE_THEMES[parsed.timeOfDay] ? parsed.timeOfDay : 'day',
+                colorGrade: validGrades.includes(parsed.colorGrade) ? parsed.colorGrade : 'cinematic',
+                motionBlur: parsed.motionBlur !== false,
             };
         } catch (_) {
-            return { quality: 'hd', timeOfDay: 'day' };
+            return { quality: 'hd', timeOfDay: 'day', colorGrade: 'cinematic', motionBlur: true };
         }
     }
 
@@ -1647,6 +1653,22 @@
             this.pmrem = null;
             this.envRT = null;
             this.textures = null;
+            this.pbrLib = null;
+            this.planarWater = null;
+            this.volumetricLights = null;
+            this.postFx = null;
+            this.sssUniforms = {
+                uSunDir: { value: new this.THREE.Vector3(0.58, 0.68, 0.44).normalize() },
+                uSunColor: { value: new this.THREE.Color(0xfff5e2) },
+                uSssIntensity: { value: 0.65 },
+            };
+            this._prevCamForward = new this.THREE.Vector3(0, 0, -1);
+            this._curCamForward = new this.THREE.Vector3(0, 0, -1);
+            this._camRight = new this.THREE.Vector3(1, 0, 0);
+            this._camUp = new this.THREE.Vector3(0, 1, 0);
+            this._smoothBlurX = 0;
+            this._smoothBlurY = 0;
+            this._smoothRadialBlur = 0;
             this.rafId = null;
             this.lastTime = 0;
             this.running = false;
@@ -1678,6 +1700,9 @@
             this.lighthouseBeams = [];
             this.waterTextures = [];
             this.waterStreams = [];
+            if (this.planarWater) {
+                this.planarWater.clear();
+            }
             this.fountains = [];
             this.windsockPivot = null;
             this.buildingMaterials = [];
@@ -1748,6 +1773,8 @@
             const gfxPrefs = loadGfxPrefs();
             this.quality = gfxPrefs.quality;
             this.timeOfDay = gfxPrefs.timeOfDay;
+            this.colorGrade = gfxPrefs.colorGrade || 'cinematic';
+            this.motionBlurEnabled = gfxPrefs.motionBlur !== false;
             this.arena = 'training'; // 'training' | 'city' | 'coastal' | 'mountain'
             this.flightMode = 'mavic_gps';
             this.mavicSpeedTier = 'normal';
@@ -1831,7 +1858,7 @@
             this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
             this.renderer.toneMappingExposure = 1.08;
             this.renderer.shadowMap.enabled = preset.shadows !== false;
-            this.renderer.shadowMap.type = THREE.PCFShadowMap;
+            this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
             this.containerEl.innerHTML = '';
             this.containerEl.appendChild(this.renderer.domElement);
 
@@ -1840,6 +1867,16 @@
 
             const maxAniso = Math.min(preset.anisotropy, this.renderer.capabilities.getMaxAnisotropy() || 4);
             this.textures = new ProceduralTextures(THREE, maxAniso);
+            const Fx = window.DroneSimCinematicFx || null;
+            if (Fx) {
+                this.pbrLib = new Fx.ProceduralPbrLibrary(THREE, maxAniso);
+                this.planarWater = new Fx.PlanarReflectionWater(THREE, this.pbrLib, this.quality);
+                this.volumetricLights = new Fx.VolumetricLightShafts(THREE);
+                this.scene.add(this.volumetricLights.group);
+                this.postFx = new Fx.CinematicPostProcessor(THREE, this.renderer, w, h, this.quality);
+                this.postFx.setColorGrade(this.colorGrade);
+                this.postFx.setMotionBlur(this.motionBlurEnabled);
+            }
 
             this.hemiLight = new THREE.HemisphereLight(0xe3f3ff, 0x42563d, 1.1);
             this.scene.add(this.hemiLight);
@@ -1847,10 +1884,11 @@
             this.sunLight = new THREE.DirectionalLight(0xfff8ea, 2.45);
             this.sunLight.castShadow = preset.shadows !== false;
             this.sunLight.shadow.mapSize.set(preset.shadowMapSize, preset.shadowMapSize);
+            this.sunLight.shadow.radius = preset.shadowRadius || 2.6;
             this.sunLight.shadow.camera.near = 10;
             this.sunLight.shadow.camera.far = 380;
-            this.sunLight.shadow.bias = -0.0008;
-            this.sunLight.shadow.normalBias = 0.06;
+            this.sunLight.shadow.bias = -0.0005;
+            this.sunLight.shadow.normalBias = 0.045;
             const d = preset.shadowFrustum;
             this.sunLight.shadow.camera.left = -d;
             this.sunLight.shadow.camera.right = d;
@@ -1862,6 +1900,9 @@
             this.buildSkyAndClouds();
             this.buildAirParticles();
             this.buildDroneModel();
+            if (Fx && this.pbrLib && this.droneGroup) {
+                Fx.enhanceGroupWithPbr(this.droneGroup, this.pbrLib, this.sssUniforms);
+            }
             this.buildRotorWashEffects();
             this.buildArena(this.arena);
             this.applyAtmosphere(this.timeOfDay);
@@ -1887,70 +1928,47 @@
                 uSunColor: { value: new THREE.Color(0xfff8ea) },
                 uSunGlow: { value: new THREE.Color(0xffe6b8) },
                 uStarStrength: { value: 0.0 },
+                uTime: { value: 0.0 },
+                uCloudDensity: { value: 0.72 },
             };
 
-            const skyMat = new THREE.ShaderMaterial({
-                uniforms: this.skyUniforms,
-                side: THREE.BackSide,
-                depthWrite: false,
-                vertexShader: `
-                    varying vec3 vWorldDir;
-                    void main() {
-                        vWorldDir = normalize(position);
-                        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-                    }
-                `,
-                fragmentShader: `
-                    uniform vec3 uTopColor;
-                    uniform vec3 uHorizonColor;
-                    uniform vec3 uBottomColor;
-                    uniform vec3 uSunDir;
-                    uniform vec3 uSunColor;
-                    uniform vec3 uSunGlow;
-                    uniform float uStarStrength;
-                    varying vec3 vWorldDir;
+            const Fx = window.DroneSimCinematicFx || null;
+            const skyMat = Fx
+                ? Fx.createHdriSkyMaterial(THREE, this.skyUniforms)
+                : new THREE.ShaderMaterial({
+                      uniforms: this.skyUniforms,
+                      side: THREE.BackSide,
+                      depthWrite: false,
+                      vertexShader: `
+                          varying vec3 vWorldDir;
+                          void main() {
+                              vWorldDir = normalize(position);
+                              gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+                          }
+                      `,
+                      fragmentShader: `
+                          uniform vec3 uTopColor;
+                          uniform vec3 uHorizonColor;
+                          uniform vec3 uBottomColor;
+                          uniform vec3 uSunDir;
+                          uniform vec3 uSunColor;
+                          uniform vec3 uSunGlow;
+                          varying vec3 vWorldDir;
+                          void main() {
+                              vec3 dir = normalize(vWorldDir);
+                              vec3 col = dir.y >= 0.0
+                                  ? mix(uHorizonColor, uTopColor, pow(clamp(dir.y, 0.0, 1.0), 0.52))
+                                  : mix(uHorizonColor, uBottomColor, pow(clamp(-dir.y, 0.0, 1.0), 0.65));
+                              float sunDot = max(dot(dir, normalize(uSunDir)), 0.0);
+                              col += uSunGlow * pow(sunDot, 10.0) * 0.36 + uSunColor * pow(sunDot, 96.0) * 0.65;
+                              gl_FragColor = vec4(col, 1.0);
+                          }
+                      `,
+                  });
 
-                    float hash(vec3 p) {
-                        p = fract(p * 0.3183099 + 0.1);
-                        p *= 17.0;
-                        return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
-                    }
-
-                    void main() {
-                        vec3 dir = normalize(vWorldDir);
-                        float h = dir.y;
-                        vec3 col;
-                        if (h >= 0.0) {
-                            float t = pow(clamp(h, 0.0, 1.0), 0.52);
-                            col = mix(uHorizonColor, uTopColor, t);
-                        } else {
-                            float t = pow(clamp(-h, 0.0, 1.0), 0.65);
-                            col = mix(uHorizonColor, uBottomColor, t);
-                        }
-
-                        float sunDot = max(dot(dir, normalize(uSunDir)), 0.0);
-                        float halo = pow(sunDot, 10.0) * 0.36;
-                        float innerHalo = pow(sunDot, 96.0) * 0.65;
-                        float disc = smoothstep(0.9985, 0.9996, sunDot) * 1.45;
-                        col += uSunGlow * halo + uSunColor * (innerHalo + disc);
-
-                        float horizonBand = exp(-abs(h) * 15.0) * 0.15;
-                        col += uSunGlow * horizonBand * (0.35 + 0.65 * pow(sunDot, 2.0));
-
-                        if (uStarStrength > 0.01 && h > 0.06) {
-                            vec3 grid = floor(dir * 210.0);
-                            float n = hash(grid);
-                            float star = smoothstep(0.9965, 0.9998, n) * smoothstep(0.06, 0.32, h);
-                            col += vec3(0.85, 0.92, 1.0) * star * uStarStrength * 1.1;
-                        }
-
-                        gl_FragColor = vec4(col, 1.0);
-                    }
-                `,
-            });
-
-            this.skyDome = new THREE.Mesh(new THREE.SphereGeometry(620, 32, 20), skyMat);
+            this.skyDome = new THREE.Mesh(new THREE.SphereGeometry(620, 32, 24), skyMat);
             this.skyDome.renderOrder = -10;
+            this.skyDome.userData.skipPbrEnhance = true;
             this.scene.add(this.skyDome);
 
             this.rebuildClouds();
@@ -2061,7 +2079,8 @@
                         vec3 d = normalize(vDir);
                         vec3 c = d.y >= 0.0 ? mix(uHor, uTop, pow(d.y, 0.55)) : mix(uHor, uBot, pow(-d.y, 0.65));
                         float s = pow(max(dot(d, normalize(uSunDir)), 0.0), 18.0);
-                        c += uSunCol * s * 0.95;
+                        float sCore = pow(max(dot(d, normalize(uSunDir)), 0.0), 160.0);
+                        c += uSunCol * (s * 1.35 + sCore * 3.2);
                         gl_FragColor = vec4(c, 1.0);
                     }
                 `,
@@ -2099,6 +2118,23 @@
                 this.skyUniforms.uSunColor.value.setHex(theme.sunColor);
                 this.skyUniforms.uSunGlow.value.setHex(theme.sunGlow);
                 this.skyUniforms.uStarStrength.value = theme.starStrength;
+                if (this.skyUniforms.uCloudDensity) {
+                    this.skyUniforms.uCloudDensity.value = key === 'night' ? 0.28 : theme.cloudOpacity;
+                }
+            }
+            if (this.sssUniforms) {
+                this.sssUniforms.uSunDir.value.set(...theme.sunDir).normalize();
+                this.sssUniforms.uSunColor.value.setHex(theme.sunColor);
+                this.sssUniforms.uSssIntensity.value = key === 'sunset' ? 0.85 : key === 'night' ? 0.14 : 0.62;
+            }
+            if (this.planarWater) {
+                this.planarWater.syncAtmosphere(theme.fogColor, theme.fogDensity * preset.fogScale);
+            }
+            if (this.volumetricLights) {
+                this.volumetricLights.updateAtmosphere(theme, key, this.quality);
+            }
+            if (this.postFx) {
+                this.postFx.setAtmosphere(key, theme.exposure + preset.exposureBoost);
             }
             if (this.hemiLight) {
                 this.hemiLight.color.setHex(theme.hemiSky);
@@ -2597,13 +2633,19 @@
                 const crown1Geo = new THREE.ConeGeometry(2.3, 4.4, 7);
                 const crown2Geo = new THREE.ConeGeometry(1.7, 3.6, 7);
 
-                const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c422c, roughness: 0.92 });
-                const foliageMat = new THREE.MeshStandardMaterial({ color: 0x2b5930, roughness: 0.86, flatShading: true });
-                const foliageTopMat = new THREE.MeshStandardMaterial({ color: 0x3b763f, roughness: 0.84, flatShading: true });
+                const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c422c, roughness: 0.92, userData: { pbrKind: 'wood' } });
+                const foliageMat = new THREE.MeshStandardMaterial({ color: 0x2b5930, roughness: 0.82, flatShading: true, userData: { isFoliage: true, pbrKind: 'grass' } });
+                const foliageTopMat = new THREE.MeshStandardMaterial({ color: 0x3b763f, roughness: 0.78, flatShading: true, userData: { isFoliage: true, pbrKind: 'grass' } });
 
                 const trunkInst = new THREE.InstancedMesh(trunkGeo, trunkMat, trees.length);
                 const crown1Inst = new THREE.InstancedMesh(crown1Geo, foliageMat, trees.length);
                 const crown2Inst = new THREE.InstancedMesh(crown2Geo, foliageTopMat, trees.length);
+                trunkInst.castShadow = true;
+                trunkInst.receiveShadow = true;
+                crown1Inst.castShadow = true;
+                crown1Inst.receiveShadow = true;
+                crown2Inst.castShadow = true;
+                crown2Inst.receiveShadow = true;
 
                 for (let i = 0; i < trees.length; i++) {
                     const t = trees[i];
@@ -2636,12 +2678,16 @@
                 const seg2Geo = new THREE.CylinderGeometry(0.18, 0.24, 3.6, 7);
                 const frondGeo = new THREE.BoxGeometry(0.72, 0.08, 3.3);
 
-                const trunkMat = new THREE.MeshStandardMaterial({ color: 0x826344, roughness: 0.9 });
-                const frondMat = new THREE.MeshStandardMaterial({ color: 0x3f7f38, roughness: 0.78 });
+                const trunkMat = new THREE.MeshStandardMaterial({ color: 0x826344, roughness: 0.9, userData: { pbrKind: 'wood' } });
+                const frondMat = new THREE.MeshStandardMaterial({ color: 0x3f7f38, roughness: 0.74, userData: { isFoliage: true, pbrKind: 'grass' } });
 
                 const seg1Inst = new THREE.InstancedMesh(seg1Geo, trunkMat, palms.length);
                 const seg2Inst = new THREE.InstancedMesh(seg2Geo, trunkMat, palms.length);
                 const frondInst = new THREE.InstancedMesh(frondGeo, frondMat, palms.length * 6);
+                seg1Inst.castShadow = true;
+                seg2Inst.castShadow = true;
+                frondInst.castShadow = true;
+                frondInst.receiveShadow = true;
 
                 const parentObj = new THREE.Object3D();
                 const childObj = new THREE.Object3D();
@@ -2794,6 +2840,24 @@
 
         addAnimatedWaterSurface(x, y, z, width, length, variant, rx, ry, speedX, speedY) {
             const THREE = this.THREE;
+            if (this.planarWater) {
+                const mesh = this.planarWater.createWaterMesh(
+                    x,
+                    y,
+                    z,
+                    width,
+                    length,
+                    variant,
+                    rx,
+                    ry,
+                    speedX || 0.06,
+                    speedY || 0.04,
+                    this.skyUniforms
+                );
+                this.worldGroup.add(mesh);
+                return mesh;
+            }
+
             const baseTex = this.textures.water(variant, rx, ry);
             const tex = baseTex.clone();
             tex.needsUpdate = true;
@@ -3181,6 +3245,9 @@
             this.lighthouseBeams = [];
             this.waterTextures = [];
             this.waterStreams = [];
+            if (this.planarWater) {
+                this.planarWater.clear();
+            }
             this.fountains = [];
             this.combatTargets = [];
             this.explosions = [];
@@ -3220,6 +3287,9 @@
             }
 
             this.commitInstancedFoliage();
+            if (window.DroneSimCinematicFx && this.pbrLib) {
+                window.DroneSimCinematicFx.enhanceGroupWithPbr(this.worldGroup, this.pbrLib, this.sssUniforms);
+            }
             this.scene.add(this.worldGroup);
             this.applyAtmosphere(this.timeOfDay);
         }
@@ -3590,6 +3660,9 @@
             roadEW.position.set(0, 0.08, -80);
             roadEW.receiveShadow = true;
             this.worldGroup.add(roadNS, roadEW);
+
+            // Reflective tactical drainage basin / rainwater pond for planar reflection in Combat Zone
+            this.addAnimatedWaterSurface(-42, 0.14, -46, 32, 24, 'lake', 4, 4, 0.03, 0.02);
 
             // Iconic Arched City Bridge spanning the river at (0, 0, -22)
             const bridgeDeck = new THREE.Mesh(
@@ -4803,6 +4876,9 @@
             roadEW.receiveShadow = true;
             this.worldGroup.add(roadNS, roadEW);
 
+            // Reflective tactical drainage basin / rainwater pond for planar reflection in Combat Zone
+            this.addAnimatedWaterSurface(-42, 0.14, -46, 32, 24, 'lake', 4, 4, 0.03, 0.02);
+
             // Blast craters & defensive concrete barricades along trenches
             const craterMat = new THREE.MeshStandardMaterial({
                 color: 0x292520,
@@ -5586,7 +5662,12 @@
             if (!QUALITY_PRESETS[qualityKey] || qualityKey === this.quality) return;
             this.quality = qualityKey;
             const preset = QUALITY_PRESETS[qualityKey];
-            saveGfxPrefs({ quality: this.quality, timeOfDay: this.timeOfDay });
+            saveGfxPrefs({
+                quality: this.quality,
+                timeOfDay: this.timeOfDay,
+                colorGrade: this.colorGrade,
+                motionBlur: this.motionBlurEnabled,
+            });
 
             if (this.renderer) {
                 this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, preset.maxDpr));
@@ -5596,10 +5677,22 @@
             if (this.textures && this.renderer) {
                 const maxAniso = Math.min(preset.anisotropy, this.renderer.capabilities.getMaxAnisotropy() || 4);
                 this.textures.setAnisotropy(maxAniso);
+                if (this.pbrLib) this.pbrLib.setAnisotropy(maxAniso);
+            }
+            if (this.planarWater) {
+                this.planarWater.setQuality(this.quality);
+            }
+            if (this.postFx && this.containerEl) {
+                this.postFx.setQuality(
+                    this.quality,
+                    Math.max(1, this.containerEl.clientWidth),
+                    Math.max(1, this.containerEl.clientHeight)
+                );
             }
             if (this.sunLight) {
                 this.sunLight.castShadow = preset.shadows !== false;
                 this.sunLight.shadow.mapSize.set(preset.shadowMapSize, preset.shadowMapSize);
+                this.sunLight.shadow.radius = preset.shadowRadius || 2.6;
                 const d = preset.shadowFrustum;
                 this.sunLight.shadow.camera.left = -d;
                 this.sunLight.shadow.camera.right = d;
@@ -5620,12 +5713,48 @@
         setTimeOfDay(tod) {
             if (!ATMOSPHERE_THEMES[tod]) return;
             this.timeOfDay = tod;
-            saveGfxPrefs({ quality: this.quality, timeOfDay: this.timeOfDay });
+            saveGfxPrefs({
+                quality: this.quality,
+                timeOfDay: this.timeOfDay,
+                colorGrade: this.colorGrade,
+                motionBlur: this.motionBlurEnabled,
+            });
             this.applyAtmosphere(tod);
             this.pushTelemetry(true);
         }
 
+        setColorGrade(grade) {
+            const valid = ['cinematic', 'tactical', 'natural', 'dramatic'];
+            if (!valid.includes(grade)) return;
+            this.colorGrade = grade;
+            saveGfxPrefs({
+                quality: this.quality,
+                timeOfDay: this.timeOfDay,
+                colorGrade: this.colorGrade,
+                motionBlur: this.motionBlurEnabled,
+            });
+            if (this.postFx) {
+                this.postFx.setColorGrade(grade);
+            }
+            this.pushTelemetry(true);
+        }
+
+        setMotionBlur(enabled) {
+            this.motionBlurEnabled = Boolean(enabled);
+            saveGfxPrefs({
+                quality: this.quality,
+                timeOfDay: this.timeOfDay,
+                colorGrade: this.colorGrade,
+                motionBlur: this.motionBlurEnabled,
+            });
+            if (this.postFx) {
+                this.postFx.setMotionBlur(this.motionBlurEnabled);
+            }
+            this.pushTelemetry(true);
+        }
+
         setRealCamOptics(on) {
+            this.setColorGrade(on ? 'cinematic' : 'natural');
             if (!this.renderer) return;
             const theme = ATMOSPHERE_THEMES[this.timeOfDay] || ATMOSPHERE_THEMES.day;
             const preset = QUALITY_PRESETS[this.quality] || QUALITY_PRESETS.hd;
@@ -5698,6 +5827,9 @@
             this.camera.aspect = w / h;
             this.camera.updateProjectionMatrix();
             this.renderer.setSize(w, h);
+            if (this.postFx) {
+                this.postFx.resize(w, h);
+            }
         }
 
         readInputs(dt) {
@@ -6186,6 +6318,12 @@
 
             if (this.skyDome && this.camera) {
                 this.skyDome.position.set(this.camera.position.x, 0, this.camera.position.z);
+            }
+            if (this.skyUniforms && this.skyUniforms.uTime) {
+                this.skyUniforms.uTime.value = t;
+            }
+            if (this.volumetricLights) {
+                this.volumetricLights.update(t, this.pos.x, this.pos.z);
             }
 
             // Texel-snapped directional shadow frustum following drone (updates only when moving >= 8m)
@@ -7063,6 +7201,8 @@
                 windLevel: this.windLevel,
                 quality: this.quality,
                 timeOfDay: this.timeOfDay,
+                colorGrade: this.colorGrade,
+                motionBlurEnabled: this.motionBlurEnabled,
                 altitude: Number(Math.max(0, this.pos.y - 0.45).toFixed(1)),
                 speedKmh: Math.round(this.vel.length() * 3.6),
                 heading: hdgDeg,
@@ -7105,7 +7245,41 @@
             this.stepPhysics(dt, now);
             this.syncDroneTransform(dt);
             this.updateAtmosphereAndEffects(dt);
-            this.renderer.render(this.scene, this.camera);
+            if (this.planarWater) {
+                this.planarWater.renderReflection(this.renderer, this.scene, this.camera, this.simClockSec);
+            }
+            if (this.postFx && this.postFx.isActive()) {
+                // Compute real screen-space camera motion blur vector from angular turn rate & airspeed
+                this._curCamForward.set(0, 0, -1).applyQuaternion(this.camera.quaternion).normalize();
+                this._camRight.set(1, 0, 0).applyQuaternion(this.camera.quaternion).normalize();
+                this._camUp.set(0, 1, 0).applyQuaternion(this.camera.quaternion).normalize();
+
+                const dFwdX = this._curCamForward.x - this._prevCamForward.x;
+                const dFwdY = this._curCamForward.y - this._prevCamForward.y;
+                const dFwdZ = this._curCamForward.z - this._prevCamForward.z;
+                const invDt = Math.min(60, 1 / Math.max(0.008, dt));
+                const turnX = (dFwdX * this._camRight.x + dFwdY * this._camRight.y + dFwdZ * this._camRight.z) * invDt;
+                const turnY = (dFwdX * this._camUp.x + dFwdY * this._camUp.y + dFwdZ * this._camUp.z) * invDt;
+                this._prevCamForward.copy(this._curCamForward);
+
+                const targetBlurX = clamp(-turnX * 0.011, -0.028, 0.028);
+                const targetBlurY = clamp(turnY * 0.011, -0.022, 0.022);
+                const speedMps = this.vel.length();
+                const targetRadial = clamp((speedMps - 8) * 0.0012, 0, 0.036);
+                const sm = dampFactor(14, dt);
+                this._smoothBlurX = lerp(this._smoothBlurX, targetBlurX, sm);
+                this._smoothBlurY = lerp(this._smoothBlurY, targetBlurY, sm);
+                this._smoothRadialBlur = lerp(this._smoothRadialBlur, targetRadial, sm);
+
+                this.postFx.render(this.scene, this.camera, {
+                    time: this.simClockSec,
+                    blurX: this._smoothBlurX,
+                    blurY: this._smoothBlurY,
+                    radialBlur: this._smoothRadialBlur,
+                });
+            } else {
+                this.renderer.render(this.scene, this.camera);
+            }
             this.drawOsdHud();
             this.sound.update(this.smoothSticks.throttle, this.vel.length(), this.airborne, {
                 flightMode: this.flightMode,
@@ -7135,6 +7309,10 @@
             this.sound.destroy();
             if (this.envRT) this.envRT.dispose();
             if (this.pmrem) this.pmrem.dispose();
+            if (this.pbrLib) this.pbrLib.dispose();
+            if (this.planarWater) this.planarWater.dispose();
+            if (this.volumetricLights) this.volumetricLights.dispose();
+            if (this.postFx) this.postFx.dispose();
             if (this.textures) this.textures.dispose();
             if (this.renderer) {
                 this.renderer.dispose();

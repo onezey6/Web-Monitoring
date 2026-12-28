@@ -595,7 +595,9 @@ class DroneMonitoringTest extends TestCase
                 ->get('/drone/simulator')
                 ->assertOk()
                 ->assertSee('Simulator Drone')
+                ->assertSee('drone-sim-cinematic-fx.js')
                 ->assertSee('drone-fpv-simulator.js')
+                ->assertSee('COLOUR GRADE')
                 ->assertSee('Mavic GPS')
                 ->assertSee('FPV Acro')
                 ->assertSee('DJI Mavic 2 Enterprise');

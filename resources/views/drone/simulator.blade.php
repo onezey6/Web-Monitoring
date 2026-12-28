@@ -18,7 +18,8 @@
 </style>
 <script defer src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js" integrity="sha384-qOkzR5Ke/XkQxuGVJ9hpFEpDlcoLtWwVYhnJf06cLIZa2vaIptSqaubivErzmD5O" crossorigin="anonymous"></script>
 <script defer src="{{ asset('js/drone-dji-serial.js') }}?v=4"></script>
-<script defer src="{{ asset('js/drone-fpv-simulator.js') }}?v=12"></script>
+<script defer src="{{ asset('js/drone-sim-cinematic-fx.js') }}?v=1"></script>
+<script defer src="{{ asset('js/drone-fpv-simulator.js') }}?v=13"></script>
 
 <div x-data="droneSimulatorPage()"
      x-init="init()"
@@ -334,6 +335,31 @@
                         <button type="button" @click.prevent="setQuality('ultra')"
                                 class="py-1 rounded border transition-colors cursor-pointer"
                                 :class="state.quality === 'ultra' ? 'border-cyan-400 bg-cyan-500/30 text-cyan-200 font-bold shadow-sm' : 'border-slate-700 bg-slate-900/80 text-slate-200 hover:bg-slate-800 hover:text-white'">Ultra</button>
+                    </div>
+                </div>
+
+                {{-- Colour Grade & GPU Motion Blur FX --}}
+                <div class="pt-1.5 space-y-1 border-t border-slate-700/80">
+                    <div class="flex items-center justify-between text-[9px] text-slate-300 font-semibold tracking-wide">
+                        <span>COLOUR GRADE</span>
+                        <button type="button" @click.prevent="toggleMotionBlur()"
+                                class="px-1.5 py-0.5 rounded border text-[9px] font-bold cursor-pointer transition-colors"
+                                :class="state.motionBlurEnabled ? 'border-cyan-400 bg-cyan-500/25 text-cyan-200' : 'border-slate-700 bg-slate-900 text-slate-400'"
+                                x-text="state.motionBlurEnabled ? 'M.BLUR: ON' : 'M.BLUR: OFF'"></button>
+                    </div>
+                    <div class="grid grid-cols-2 gap-1 text-[10px]">
+                        <button type="button" @click.prevent="setColorGrade('cinematic')"
+                                class="py-1 rounded border transition-colors cursor-pointer"
+                                :class="state.colorGrade === 'cinematic' ? 'border-amber-400 bg-amber-500/30 text-amber-200 font-bold shadow-sm' : 'border-slate-700 bg-slate-900/80 text-slate-200 hover:bg-slate-800 hover:text-white'">Sinematik</button>
+                        <button type="button" @click.prevent="setColorGrade('tactical')"
+                                class="py-1 rounded border transition-colors cursor-pointer"
+                                :class="state.colorGrade === 'tactical' ? 'border-emerald-400 bg-emerald-500/30 text-emerald-200 font-bold shadow-sm' : 'border-slate-700 bg-slate-900/80 text-slate-200 hover:bg-slate-800 hover:text-white'">Taktis FPV</button>
+                        <button type="button" @click.prevent="setColorGrade('natural')"
+                                class="py-1 rounded border transition-colors cursor-pointer"
+                                :class="state.colorGrade === 'natural' ? 'border-sky-400 bg-sky-500/30 text-sky-200 font-bold shadow-sm' : 'border-slate-700 bg-slate-900/80 text-slate-200 hover:bg-slate-800 hover:text-white'">Natural</button>
+                        <button type="button" @click.prevent="setColorGrade('dramatic')"
+                                class="py-1 rounded border transition-colors cursor-pointer"
+                                :class="state.colorGrade === 'dramatic' ? 'border-rose-400 bg-rose-500/30 text-rose-200 font-bold shadow-sm' : 'border-slate-700 bg-slate-900/80 text-slate-200 hover:bg-slate-800 hover:text-white'">Dramatis</button>
                     </div>
                 </div>
                 </div>
@@ -907,6 +933,8 @@ function droneSimulatorPage() {
             windLevel: 0,
             quality: 'hd',
             timeOfDay: 'day',
+            colorGrade: 'cinematic',
+            motionBlurEnabled: true,
             altitude: 0,
             speedKmh: 0,
             heading: 0,
@@ -927,7 +955,7 @@ function droneSimulatorPage() {
 
         init() {
             const boot = () => {
-                if (!window.THREE || !window.DroneFpvSimulator) {
+                if (!window.THREE || !window.DroneFpvSimulator || !window.DroneSimCinematicFx) {
                     setTimeout(boot, 80);
                     return;
                 }
@@ -1037,6 +1065,8 @@ function droneSimulatorPage() {
         setFpvUptilt(deg) { simEngine?.setFpvUptilt(deg); },
         setQuality(q) { simEngine?.setQuality(q); },
         setTimeOfDay(tod) { simEngine?.setTimeOfDay(tod); },
+        setColorGrade(grade) { simEngine?.setColorGrade(grade); },
+        toggleMotionBlur() { simEngine?.setMotionBlur(!this.state.motionBlurEnabled); },
         toggleRealCamOptics() { simEngine?.setRealCamOptics(this.realCamFilter); },
         resetDrone() { simEngine?.resetDrone(); },
 
