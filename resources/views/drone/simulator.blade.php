@@ -319,7 +319,7 @@
                 <div class="pt-1 space-y-1">
                     <div class="flex items-center justify-between text-[9px] text-slate-300 font-semibold tracking-wide">
                         <span>KUALITAS GRAFIK</span>
-                        <button type="button" @click.prevent="realCamFilter = !realCamFilter"
+                        <button type="button" @click.prevent="realCamFilter = !realCamFilter; toggleRealCamOptics()"
                                 class="px-1.5 py-0.5 rounded border text-[9px] font-bold cursor-pointer transition-colors"
                                 :class="realCamFilter ? 'border-amber-400 bg-amber-500/25 text-amber-200' : 'border-slate-700 bg-slate-900 text-slate-400'"
                                 x-text="realCamFilter ? 'OPTIK: REAL' : 'OPTIK: VIVID'"></button>
@@ -1037,6 +1037,7 @@ function droneSimulatorPage() {
         setFpvUptilt(deg) { simEngine?.setFpvUptilt(deg); },
         setQuality(q) { simEngine?.setQuality(q); },
         setTimeOfDay(tod) { simEngine?.setTimeOfDay(tod); },
+        toggleRealCamOptics() { simEngine?.setRealCamOptics(this.realCamFilter); },
         resetDrone() { simEngine?.resetDrone(); },
 
         toggleSound() {

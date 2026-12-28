@@ -5625,6 +5625,14 @@
             this.pushTelemetry(true);
         }
 
+        setRealCamOptics(on) {
+            if (!this.renderer) return;
+            const theme = ATMOSPHERE_THEMES[this.timeOfDay] || ATMOSPHERE_THEMES.day;
+            const preset = QUALITY_PRESETS[this.quality] || QUALITY_PRESETS.hd;
+            this.renderer.toneMapping = on ? this.THREE.ACESFilmicToneMapping : this.THREE.LinearToneMapping;
+            this.renderer.toneMappingExposure = (theme.exposure + preset.exposureBoost) * (on ? 0.98 : 1.06);
+        }
+
         setSoundEnabled(on) {
             this.sound.setEnabled(on);
         }
@@ -7080,12 +7088,15 @@
             const dt = Math.min(0.05, Math.max(0.001, (now - this.lastTime) / 1000));
             this.lastTime = now;
 
-            // Live FPS sampling every 400ms
+            // Live FPS sampling every 1000ms (calm readout, zero jitter)
             this._fpsFrames += 1;
             if (!this._fpsLastSample) {
                 this._fpsLastSample = now;
-            } else if (now - this._fpsLastSample >= 400) {
-                this.currentFps = Math.round((this._fpsFrames * 1000) / (now - this._fpsLastSample));
+            } else if (now - this._fpsLastSample >= 1000) {
+                const measured = Math.round((this._fpsFrames * 1000) / (now - this._fpsLastSample));
+                if (Math.abs(measured - this.currentFps) >= 2 || this.currentFps === 0) {
+                    this.currentFps = measured;
+                }
                 this._fpsFrames = 0;
                 this._fpsLastSample = now;
             }
