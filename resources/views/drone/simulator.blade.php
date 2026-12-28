@@ -12,7 +12,7 @@
      class="h-screen w-screen overflow-hidden flex flex-col bg-[#060D14] text-slate-100 select-none">
 
     {{-- TOP COCKPIT COMMAND BAR --}}
-    <header class="shrink-0 h-14 px-3 sm:px-4 hud-glass border-b border-cyan-500/30 flex items-center justify-between gap-2 z-30">
+    <header class="shrink-0 min-h-[3.5rem] px-2.5 sm:px-4 py-1.5 hud-glass border-b border-cyan-500/30 flex items-center justify-between gap-2 z-30 overflow-x-auto no-scrollbar">
         <div class="flex items-center gap-2 min-w-0">
             <a href="{{ route('drone.index') }}"
                class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-amber-500/50 bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 font-mono text-xs font-bold transition-colors shrink-0">
@@ -122,36 +122,43 @@
         </div>
 
         {{-- LEFT FLOATING TELEMETRY & FLIGHT TUNING PANEL --}}
-        <aside class="absolute top-3 left-3 z-20 w-52 space-y-2 font-mono text-[11px]">
-            <div class="rounded-xl bg-[#060d14]/82 border border-cyan-500/35 p-3 space-y-2 shadow-lg">
-                <div class="flex items-center justify-between text-[10px] text-cyan-300 font-bold border-b border-slate-800 pb-1">
-                    <span>TELEMETRI DRONE</span>
+        <aside class="absolute top-3 left-3 z-20 w-56 max-h-[calc(100%-6.5rem)] overflow-y-auto no-scrollbar space-y-2 font-mono text-[11px]">
+            <div class="rounded-xl bg-[#060d14]/90 backdrop-blur-md border border-cyan-500/45 p-3 space-y-2 shadow-[0_12px_32px_rgba(0,0,0,0.65)]"
+                 style="background: rgba(6, 13, 20, 0.90);">
+                <div class="flex items-center justify-between text-[10px] text-cyan-300 font-bold"
+                     :class="leftHudOpen ? 'border-b border-slate-700/80 pb-1.5' : ''">
+                    <span class="tracking-wide">TELEMETRI DRONE</span>
                     <div class="flex items-center gap-1.5">
-                        <span class="px-1 rounded text-[9px] font-bold"
-                              :class="state.fps >= 50 ? 'bg-emerald-500/20 text-emerald-300' : (state.fps >= 30 ? 'bg-amber-500/20 text-amber-300' : 'bg-rose-500/20 text-rose-300')"
+                        <span class="px-1.5 py-0.5 rounded text-[9px] font-bold"
+                              :class="state.fps >= 50 ? 'bg-emerald-500/25 text-emerald-300' : (state.fps >= 30 ? 'bg-amber-500/25 text-amber-300' : 'bg-rose-500/25 text-rose-300')"
                               x-text="state.fps + ' FPS'"></span>
                         <span x-text="state.airborne ? 'TERBANG' : 'DARAT'"
                               :class="state.airborne ? 'text-emerald-400' : 'text-amber-300'"></span>
+                        <button type="button" @click.prevent="leftHudOpen = !leftHudOpen"
+                                :title="leftHudOpen ? 'Sembunyikan Panel Telemetri' : 'Tampilkan Panel Telemetri'"
+                                class="ml-0.5 px-1.5 py-0.5 rounded border border-slate-600 bg-slate-800/90 hover:border-cyan-400 text-slate-200 text-[9px] leading-none cursor-pointer"
+                                x-text="leftHudOpen ? '−' : '+'"></button>
                     </div>
                 </div>
 
+                <div x-show="leftHudOpen" class="space-y-2">
                 <div class="grid grid-cols-2 gap-1.5">
-                    <div class="rounded bg-white/[0.04] px-2 py-1">
-                        <div class="text-[9px] text-slate-400">TINGGI (ALT)</div>
+                    <div class="rounded-lg bg-slate-900/90 border border-slate-700/70 px-2 py-1.5">
+                        <div class="text-[9px] text-slate-300 font-semibold">TINGGI (ALT)</div>
                         <div class="text-sm font-bold text-white" x-text="state.altitude + ' m'"></div>
                     </div>
-                    <div class="rounded bg-white/[0.04] px-2 py-1">
-                        <div class="text-[9px] text-slate-400">KECEPATAN</div>
+                    <div class="rounded-lg bg-slate-900/90 border border-slate-700/70 px-2 py-1.5">
+                        <div class="text-[9px] text-slate-300 font-semibold">KECEPATAN</div>
                         <div class="text-sm font-bold text-cyan-300" x-text="state.speedKmh + ' km/h'"></div>
                     </div>
-                    <div class="rounded bg-white/[0.04] px-2 py-1">
-                        <div class="text-[9px] text-slate-400">BATERAI</div>
+                    <div class="rounded-lg bg-slate-900/90 border border-slate-700/70 px-2 py-1.5">
+                        <div class="text-[9px] text-slate-300 font-semibold">BATERAI</div>
                         <div class="text-sm font-bold"
                              :class="state.batteryPct > 30 ? 'text-emerald-400' : 'text-rose-400'"
                              x-text="state.batteryPct + '%'"></div>
                     </div>
-                    <div class="rounded bg-white/[0.04] px-2 py-1">
-                        <div class="text-[9px] text-slate-400" x-text="state.flightMode === 'mavic_gps' ? 'GIMBAL' : 'UPTILT'"></div>
+                    <div class="rounded-lg bg-slate-900/90 border border-slate-700/70 px-2 py-1.5">
+                        <div class="text-[9px] text-slate-300 font-semibold" x-text="state.flightMode === 'mavic_gps' ? 'GIMBAL' : 'UPTILT'"></div>
                         <div class="text-sm font-bold text-amber-300"
                              x-text="(state.flightMode === 'mavic_gps' ? state.gimbalPitchDeg : state.fpvUptiltDeg) + '°'"></div>
                     </div>
@@ -159,38 +166,38 @@
 
                 {{-- Camera View Quick Selector --}}
                 <div class="pt-1 space-y-1">
-                    <div class="text-[9px] text-slate-400">SUDUT KAMERA [C]</div>
+                    <div class="text-[9px] text-slate-300 font-semibold tracking-wide">SUDUT KAMERA [C]</div>
                     <div class="grid grid-cols-3 gap-1 text-[10px]">
                         <button type="button" @click.prevent="setCameraView('fpv')"
-                                class="py-1 rounded border cursor-pointer"
-                                :class="state.cameraView === 'fpv' ? 'border-cyan-400 bg-cyan-500/25 text-white font-bold' : 'border-slate-700 text-slate-400'">FPV</button>
+                                class="py-1 rounded border transition-colors cursor-pointer"
+                                :class="state.cameraView === 'fpv' ? 'border-cyan-400 bg-cyan-500/30 text-white font-bold shadow-sm' : 'border-slate-700 bg-slate-900/80 text-slate-200 hover:bg-slate-800 hover:text-white'">FPV</button>
                         <button type="button" @click.prevent="setCameraView('chase')"
-                                class="py-1 rounded border cursor-pointer"
-                                :class="state.cameraView === 'chase' ? 'border-cyan-400 bg-cyan-500/25 text-white font-bold' : 'border-slate-700 text-slate-400'">3D</button>
+                                class="py-1 rounded border transition-colors cursor-pointer"
+                                :class="state.cameraView === 'chase' ? 'border-cyan-400 bg-cyan-500/30 text-white font-bold shadow-sm' : 'border-slate-700 bg-slate-900/80 text-slate-200 hover:bg-slate-800 hover:text-white'">3D</button>
                         <button type="button" @click.prevent="setCameraView('los')"
-                                class="py-1 rounded border cursor-pointer"
-                                :class="state.cameraView === 'los' ? 'border-cyan-400 bg-cyan-500/25 text-white font-bold' : 'border-slate-700 text-slate-400'">LOS</button>
+                                class="py-1 rounded border transition-colors cursor-pointer"
+                                :class="state.cameraView === 'los' ? 'border-cyan-400 bg-cyan-500/30 text-white font-bold shadow-sm' : 'border-slate-700 bg-slate-900/80 text-slate-200 hover:bg-slate-800 hover:text-white'">LOS</button>
                     </div>
                 </div>
 
                 {{-- Mavic Speed Tier or FPV Camera Uptilt --}}
                 <div x-show="state.flightMode === 'mavic_gps'" class="pt-1 space-y-1">
-                    <div class="text-[9px] text-slate-400">SPEED MAVIC 2</div>
+                    <div class="text-[9px] text-slate-300 font-semibold tracking-wide">SPEED MAVIC 2</div>
                     <div class="grid grid-cols-3 gap-1 text-[10px]">
                         <button type="button" @click.prevent="setMavicTier('tripod')"
-                                class="py-1 rounded border cursor-pointer"
-                                :class="state.mavicSpeedTier === 'tripod' ? 'border-emerald-400 bg-emerald-500/25 text-emerald-200 font-bold' : 'border-slate-700 text-slate-400'">Tripod</button>
+                                class="py-1 rounded border transition-colors cursor-pointer"
+                                :class="state.mavicSpeedTier === 'tripod' ? 'border-emerald-400 bg-emerald-500/30 text-emerald-200 font-bold shadow-sm' : 'border-slate-700 bg-slate-900/80 text-slate-200 hover:bg-slate-800 hover:text-white'">Tripod</button>
                         <button type="button" @click.prevent="setMavicTier('normal')"
-                                class="py-1 rounded border cursor-pointer"
-                                :class="state.mavicSpeedTier === 'normal' ? 'border-emerald-400 bg-emerald-500/25 text-emerald-200 font-bold' : 'border-slate-700 text-slate-400'">P-GPS</button>
+                                class="py-1 rounded border transition-colors cursor-pointer"
+                                :class="state.mavicSpeedTier === 'normal' ? 'border-emerald-400 bg-emerald-500/30 text-emerald-200 font-bold shadow-sm' : 'border-slate-700 bg-slate-900/80 text-slate-200 hover:bg-slate-800 hover:text-white'">P-GPS</button>
                         <button type="button" @click.prevent="setMavicTier('sport')"
-                                class="py-1 rounded border cursor-pointer"
-                                :class="state.mavicSpeedTier === 'sport' ? 'border-amber-400 bg-amber-500/25 text-amber-200 font-bold' : 'border-slate-700 text-slate-400'">Sport</button>
+                                class="py-1 rounded border transition-colors cursor-pointer"
+                                :class="state.mavicSpeedTier === 'sport' ? 'border-amber-400 bg-amber-500/30 text-amber-200 font-bold shadow-sm' : 'border-slate-700 bg-slate-900/80 text-slate-200 hover:bg-slate-800 hover:text-white'">Sport</button>
                     </div>
                 </div>
 
                 <div x-show="state.flightMode !== 'mavic_gps'" x-cloak class="pt-1 space-y-1">
-                    <div class="flex justify-between text-[9px] text-slate-400">
+                    <div class="flex justify-between text-[9px] text-slate-300 font-semibold tracking-wide">
                         <span>CAMERA UPTILT FPV</span>
                         <span class="text-amber-300" x-text="state.fpvUptiltDeg + '°'"></span>
                     </div>
@@ -201,154 +208,175 @@
 
                 {{-- Wind Resistance Selector --}}
                 <div class="pt-1 space-y-1">
-                    <div class="text-[9px] text-slate-400">SIMULASI ANGIN LAPANGAN</div>
+                    <div class="text-[9px] text-slate-300 font-semibold tracking-wide">SIMULASI ANGIN LAPANGAN</div>
                     <div class="grid grid-cols-3 gap-1 text-[10px]">
                         <button type="button" @click.prevent="setWind(0)"
                                 class="py-1 rounded border transition-colors cursor-pointer"
-                                :class="state.windLevel === 0 ? 'border-cyan-400 bg-cyan-500/20 text-white font-bold' : 'border-slate-700 text-slate-400 hover:text-white'">0 m/s</button>
+                                :class="state.windLevel === 0 ? 'border-cyan-400 bg-cyan-500/30 text-white font-bold shadow-sm' : 'border-slate-700 bg-slate-900/80 text-slate-200 hover:bg-slate-800 hover:text-white'">0 m/s</button>
                         <button type="button" @click.prevent="setWind(4)"
                                 class="py-1 rounded border transition-colors cursor-pointer"
-                                :class="state.windLevel === 4 ? 'border-amber-400 bg-amber-500/20 text-amber-200 font-bold' : 'border-slate-700 text-slate-400 hover:text-white'">4 m/s</button>
+                                :class="state.windLevel === 4 ? 'border-amber-400 bg-amber-500/30 text-amber-200 font-bold shadow-sm' : 'border-slate-700 bg-slate-900/80 text-slate-200 hover:bg-slate-800 hover:text-white'">4 m/s</button>
                         <button type="button" @click.prevent="setWind(9)"
                                 class="py-1 rounded border transition-colors cursor-pointer"
-                                :class="state.windLevel === 9 ? 'border-rose-400 bg-rose-500/20 text-rose-200 font-bold' : 'border-slate-700 text-slate-400 hover:text-white'">9 m/s</button>
+                                :class="state.windLevel === 9 ? 'border-rose-400 bg-rose-500/30 text-rose-200 font-bold shadow-sm' : 'border-slate-700 bg-slate-900/80 text-slate-200 hover:bg-slate-800 hover:text-white'">9 m/s</button>
                     </div>
                 </div>
 
                 {{-- Atmospheric Time-of-Day Selector --}}
-                <div class="pt-1 space-y-1 border-t border-slate-800/80">
-                    <div class="text-[9px] text-slate-400">WAKTU / SUASANA</div>
+                <div class="pt-1.5 space-y-1 border-t border-slate-700/80">
+                    <div class="text-[9px] text-slate-300 font-semibold tracking-wide">WAKTU / SUASANA</div>
                     <div class="grid grid-cols-3 gap-1 text-[10px]">
                         <button type="button" @click.prevent="setTimeOfDay('day')"
                                 class="py-1 rounded border transition-colors cursor-pointer"
-                                :class="state.timeOfDay === 'day' ? 'border-sky-400 bg-sky-500/25 text-white font-bold' : 'border-slate-700 text-slate-400 hover:text-white'">Siang</button>
+                                :class="state.timeOfDay === 'day' ? 'border-sky-400 bg-sky-500/30 text-white font-bold shadow-sm' : 'border-slate-700 bg-slate-900/80 text-slate-200 hover:bg-slate-800 hover:text-white'">Siang</button>
                         <button type="button" @click.prevent="setTimeOfDay('sunset')"
                                 class="py-1 rounded border transition-colors cursor-pointer"
-                                :class="state.timeOfDay === 'sunset' ? 'border-amber-400 bg-amber-500/25 text-amber-200 font-bold' : 'border-slate-700 text-slate-400 hover:text-white'">Sore</button>
+                                :class="state.timeOfDay === 'sunset' ? 'border-amber-400 bg-amber-500/30 text-amber-200 font-bold shadow-sm' : 'border-slate-700 bg-slate-900/80 text-slate-200 hover:bg-slate-800 hover:text-white'">Sore</button>
                         <button type="button" @click.prevent="setTimeOfDay('night')"
                                 class="py-1 rounded border transition-colors cursor-pointer"
-                                :class="state.timeOfDay === 'night' ? 'border-indigo-400 bg-indigo-500/25 text-indigo-200 font-bold' : 'border-slate-700 text-slate-400 hover:text-white'">Malam</button>
+                                :class="state.timeOfDay === 'night' ? 'border-indigo-400 bg-indigo-500/30 text-indigo-200 font-bold shadow-sm' : 'border-slate-700 bg-slate-900/80 text-slate-200 hover:bg-slate-800 hover:text-white'">Malam</button>
                     </div>
                 </div>
 
                 {{-- Graphics Quality Preset Selector --}}
                 <div class="pt-1 space-y-1">
-                    <div class="text-[9px] text-slate-400">KUALITAS GRAFIK</div>
+                    <div class="text-[9px] text-slate-300 font-semibold tracking-wide">KUALITAS GRAFIK</div>
                     <div class="grid grid-cols-3 gap-1 text-[10px]">
                         <button type="button" @click.prevent="setQuality('low')"
                                 class="py-1 rounded border transition-colors cursor-pointer"
-                                :class="state.quality === 'low' ? 'border-slate-400 bg-slate-500/25 text-white font-bold' : 'border-slate-700 text-slate-400 hover:text-white'">Ringan</button>
+                                :class="state.quality === 'low' ? 'border-slate-300 bg-slate-500/35 text-white font-bold shadow-sm' : 'border-slate-700 bg-slate-900/80 text-slate-200 hover:bg-slate-800 hover:text-white'">Ringan</button>
                         <button type="button" @click.prevent="setQuality('hd')"
                                 class="py-1 rounded border transition-colors cursor-pointer"
-                                :class="state.quality === 'hd' ? 'border-emerald-400 bg-emerald-500/25 text-emerald-200 font-bold' : 'border-slate-700 text-slate-400 hover:text-white'">HD</button>
+                                :class="state.quality === 'hd' ? 'border-emerald-400 bg-emerald-500/30 text-emerald-200 font-bold shadow-sm' : 'border-slate-700 bg-slate-900/80 text-slate-200 hover:bg-slate-800 hover:text-white'">HD</button>
                         <button type="button" @click.prevent="setQuality('ultra')"
                                 class="py-1 rounded border transition-colors cursor-pointer"
-                                :class="state.quality === 'ultra' ? 'border-cyan-400 bg-cyan-500/25 text-cyan-200 font-bold' : 'border-slate-700 text-slate-400 hover:text-white'">Ultra</button>
+                                :class="state.quality === 'ultra' ? 'border-cyan-400 bg-cyan-500/30 text-cyan-200 font-bold shadow-sm' : 'border-slate-700 bg-slate-900/80 text-slate-200 hover:bg-slate-800 hover:text-white'">Ultra</button>
                     </div>
+                </div>
                 </div>
             </div>
         </aside>
 
         {{-- RIGHT FLOATING GATE CIRCUIT OR COMBAT MISSION PANEL --}}
-        <aside class="absolute top-3 right-3 z-20 w-56 font-mono text-[11px] space-y-2">
+        <aside class="absolute top-3 right-3 z-20 w-56 max-h-[calc(100%-6.5rem)] overflow-y-auto no-scrollbar font-mono text-[11px] space-y-2">
             {{-- TRAINING MODE PANEL --}}
-            <div x-show="state.simMode === 'training'" class="rounded-xl bg-[#060d14]/82 border border-emerald-500/35 p-3 space-y-1.5 shadow-lg">
-                <div class="flex items-center justify-between text-[10px] font-bold text-emerald-300 border-b border-slate-800 pb-1">
+            <div x-show="state.simMode === 'training'" class="rounded-xl bg-[#060d14]/90 backdrop-blur-md border border-emerald-500/45 p-3 space-y-1.5 shadow-[0_12px_32px_rgba(0,0,0,0.65)]"
+                 style="background: rgba(6, 13, 20, 0.90);">
+                <div class="flex items-center justify-between text-[10px] font-bold text-emerald-300"
+                     :class="rightHudOpen ? 'border-b border-slate-700/80 pb-1.5' : ''">
                     <span>MISI LATIHAN GATE</span>
-                    <span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300" x-text="'LV ' + state.levelNumber + '/4'"></span>
+                    <div class="flex items-center gap-1.5">
+                        <span class="px-1.5 py-0.5 rounded bg-amber-500/25 text-amber-200" x-text="'LV ' + state.levelNumber + '/4'"></span>
+                        <button type="button" @click.prevent="rightHudOpen = !rightHudOpen"
+                                :title="rightHudOpen ? 'Sembunyikan Panel Misi' : 'Tampilkan Panel Misi'"
+                                class="px-1.5 py-0.5 rounded border border-slate-600 bg-slate-800/90 hover:border-emerald-400 text-slate-200 text-[9px] leading-none cursor-pointer"
+                                x-text="rightHudOpen ? '−' : '+'"></button>
+                    </div>
                 </div>
+                <div x-show="rightHudOpen" class="space-y-1.5">
                 <div class="text-[10px] font-bold text-white leading-snug" x-text="state.levelTitle"></div>
-                <div class="text-[9px] text-slate-400 leading-snug pb-1 border-b border-slate-800/80" x-text="state.levelSubtitle"></div>
+                <div class="text-[9px] text-slate-300 leading-snug pb-1 border-b border-slate-700/80" x-text="state.levelSubtitle"></div>
 
                 <div class="flex justify-between">
-                    <span class="text-slate-400">Target:</span>
+                    <span class="text-slate-300">Target:</span>
                     <span class="font-bold text-white" x-text="'GATE ' + state.nextGate + ' / ' + state.totalGates"></span>
                 </div>
                 <div class="flex justify-between">
-                    <span class="text-slate-400">Dilewati:</span>
+                    <span class="text-slate-300">Dilewati:</span>
                     <span class="font-bold text-emerald-400" x-text="state.gatesPassed"></span>
                 </div>
                 <div class="flex justify-between">
-                    <span class="text-slate-400">Waktu Lap:</span>
+                    <span class="text-slate-300">Waktu Lap:</span>
                     <span class="font-bold text-amber-300" x-text="state.lapElapsedSec.toFixed(1) + 's'"></span>
                 </div>
                 <div class="flex justify-between" x-show="state.bestLapSec !== null" x-cloak>
-                    <span class="text-slate-400">Best Lap:</span>
+                    <span class="text-slate-300">Best Lap:</span>
                     <span class="font-bold text-cyan-300" x-text="state.bestLapSec + 's'"></span>
                 </div>
 
                 {{-- Quick Level Switch Buttons --}}
-                <div class="pt-1.5 border-t border-slate-800/80 grid grid-cols-4 gap-1 text-[10px]">
+                <div class="pt-1.5 border-t border-slate-700/80 grid grid-cols-4 gap-1 text-[10px]">
                     <button type="button" @click.prevent="setArena('training')"
                             class="py-1 rounded border transition-colors cursor-pointer"
-                            :class="state.arena === 'training' ? 'border-emerald-400 bg-emerald-500/25 text-white font-bold' : 'border-slate-700 text-slate-400 hover:text-white'">L1</button>
+                            :class="state.arena === 'training' ? 'border-emerald-400 bg-emerald-500/30 text-white font-bold' : 'border-slate-700 bg-slate-900/80 text-slate-200 hover:bg-slate-800 hover:text-white'">L1</button>
                     <button type="button" @click.prevent="setArena('city')"
                             class="py-1 rounded border transition-colors cursor-pointer"
-                            :class="state.arena === 'city' ? 'border-emerald-400 bg-emerald-500/25 text-white font-bold' : 'border-slate-700 text-slate-400 hover:text-white'">L2</button>
+                            :class="state.arena === 'city' ? 'border-emerald-400 bg-emerald-500/30 text-white font-bold' : 'border-slate-700 bg-slate-900/80 text-slate-200 hover:bg-slate-800 hover:text-white'">L2</button>
                     <button type="button" @click.prevent="setArena('coastal')"
                             class="py-1 rounded border transition-colors cursor-pointer"
-                            :class="state.arena === 'coastal' ? 'border-emerald-400 bg-emerald-500/25 text-white font-bold' : 'border-slate-700 text-slate-400 hover:text-white'">L3</button>
+                            :class="state.arena === 'coastal' ? 'border-emerald-400 bg-emerald-500/30 text-white font-bold' : 'border-slate-700 bg-slate-900/80 text-slate-200 hover:bg-slate-800 hover:text-white'">L3</button>
                     <button type="button" @click.prevent="setArena('mountain')"
                             class="py-1 rounded border transition-colors cursor-pointer"
-                            :class="state.arena === 'mountain' ? 'border-emerald-400 bg-emerald-500/25 text-white font-bold' : 'border-slate-700 text-slate-400 hover:text-white'">L4</button>
+                            :class="state.arena === 'mountain' ? 'border-emerald-400 bg-emerald-500/30 text-white font-bold' : 'border-slate-700 bg-slate-900/80 text-slate-200 hover:bg-slate-800 hover:text-white'">L4</button>
+                </div>
                 </div>
             </div>
 
             {{-- COMBAT MODE PANEL (FPV KAMIKAZE & TACTICAL DROP) --}}
-            <div x-show="state.simMode === 'combat'" x-cloak class="rounded-xl bg-[#12070b]/88 border border-rose-500/50 p-3 space-y-2 shadow-lg">
-                <div class="flex items-center justify-between text-[10px] font-bold text-rose-300 border-b border-rose-900/60 pb-1">
+            <div x-show="state.simMode === 'combat'" x-cloak class="rounded-xl bg-[#12070b]/90 backdrop-blur-md border border-rose-500/55 p-3 space-y-2 shadow-[0_12px_32px_rgba(0,0,0,0.7)]"
+                 style="background: rgba(18, 7, 11, 0.92);">
+                <div class="flex items-center justify-between text-[10px] font-bold text-rose-300"
+                     :class="rightHudOpen ? 'border-b border-rose-900/70 pb-1.5' : ''">
                     <span>MISI TEMPUR FPV</span>
-                    <span class="px-1.5 py-0.5 rounded bg-rose-500/25 text-rose-200" x-text="'WAVE ' + state.combatWave"></span>
+                    <div class="flex items-center gap-1.5">
+                        <span class="px-1.5 py-0.5 rounded bg-rose-500/30 text-rose-100" x-text="'WAVE ' + state.combatWave"></span>
+                        <button type="button" @click.prevent="rightHudOpen = !rightHudOpen"
+                                :title="rightHudOpen ? 'Sembunyikan Panel Tempur' : 'Tampilkan Panel Tempur'"
+                                class="px-1.5 py-0.5 rounded border border-rose-700 bg-rose-950/90 hover:border-rose-400 text-rose-100 text-[9px] leading-none cursor-pointer"
+                                x-text="rightHudOpen ? '−' : '+'"></button>
+                    </div>
                 </div>
 
+                <div x-show="rightHudOpen" class="space-y-2">
                 <div class="space-y-1">
                     <div class="flex justify-between">
-                        <span class="text-slate-400">Target Hancur:</span>
+                        <span class="text-slate-300">Target Hancur:</span>
                         <span class="font-bold text-emerald-400" x-text="state.targetsDestroyed + ' / ' + state.totalCombatTargets"></span>
                     </div>
                     <div class="flex justify-between">
-                        <span class="text-slate-400">Drone FPV Sisa:</span>
+                        <span class="text-slate-300">Drone FPV Sisa:</span>
                         <span class="font-bold" :class="state.dronesRemaining > 2 ? 'text-amber-300' : 'text-rose-400'" x-text="state.dronesRemaining + ' unit'"></span>
                     </div>
                     <div class="flex justify-between">
-                        <span class="text-slate-400">Skor Tempur:</span>
+                        <span class="text-slate-300">Skor Tempur:</span>
                         <span class="font-bold text-cyan-300" x-text="state.combatScore"></span>
                     </div>
                 </div>
 
                 {{-- Combat Action Controls --}}
-                <div class="pt-1.5 border-t border-rose-900/50 space-y-1.5">
+                <div class="pt-1.5 border-t border-rose-900/60 space-y-1.5">
                     <button type="button" @click.prevent="toggleArmed()"
                             class="w-full py-1.5 rounded-lg border font-bold text-[10px] transition-colors cursor-pointer"
-                            :class="state.armed ? 'border-rose-400 bg-rose-600/85 text-white' : 'border-slate-600 bg-slate-800/80 text-slate-300'"
+                            :class="state.armed ? 'border-rose-400 bg-rose-600/90 text-white' : 'border-slate-600 bg-slate-800/90 text-slate-200'"
                             x-text="state.armed ? '● ARMED: KAMIKAZE AKTIF [F]' : '○ SAFE MODE (KLIK ARM) [F]'"></button>
 
                     <div class="grid grid-cols-2 gap-1.5 text-[10px]">
                         <button type="button" @click.prevent="dropMunition()"
-                                class="py-1.5 rounded-lg border border-amber-500/60 bg-amber-500/20 hover:bg-amber-500/35 text-amber-200 font-bold transition-colors cursor-pointer">
+                                class="py-1.5 rounded-lg border border-amber-500/70 bg-amber-500/25 hover:bg-amber-500/40 text-amber-100 font-bold transition-colors cursor-pointer">
                             Drop Bom [G]
                         </button>
                         <button type="button" @click.prevent="detonateNow()"
-                                class="py-1.5 rounded-lg border border-rose-500/60 bg-rose-500/20 hover:bg-rose-500/35 text-rose-200 font-bold transition-colors cursor-pointer">
+                                class="py-1.5 rounded-lg border border-rose-500/70 bg-rose-500/25 hover:bg-rose-500/40 text-rose-100 font-bold transition-colors cursor-pointer">
                             Ledakkan [X]
                         </button>
                     </div>
                 </div>
 
-                <div class="text-[9px] text-slate-400 leading-snug pt-0.5">
+                <div class="text-[9px] text-slate-300 leading-snug pt-0.5">
                     Tukikkan drone langsung ke <span class="text-rose-300 font-semibold">Tank/Radar/Konvoi/Bunker</span> untuk serangan Kamikaze, atau arahkan gimbal ke bawah lalu tekan <span class="text-amber-300 font-semibold">G</span>.
+                </div>
                 </div>
             </div>
 
             {{-- Kill Feed Toast --}}
             <div x-show="state.simMode === 'combat' && state.lastKillFeed" x-cloak
-                 class="rounded-xl bg-amber-950/92 border border-amber-400 px-3 py-2 text-center text-[10px] font-bold text-amber-200 shadow-lg">
+                 class="rounded-xl bg-amber-950/95 backdrop-blur-md border border-amber-400 px-3 py-2 text-center text-[10px] font-bold text-amber-100 shadow-lg">
                 <span x-text="state.lastKillFeed"></span>
             </div>
 
             {{-- Level Completed Celebration Banner (Training) --}}
             <div x-show="state.simMode === 'training' && state.levelCompleted" x-cloak
-                 class="rounded-xl bg-emerald-950/92 border border-emerald-400 p-3 space-y-2 shadow-xl">
+                 class="rounded-xl bg-emerald-950/95 backdrop-blur-md border border-emerald-400 p-3 space-y-2 shadow-xl">
                 <div class="text-[11px] font-black text-emerald-300">LEVEL SELESAI!</div>
                 <div class="text-[10px] text-slate-200"
                      x-text="'Semua gate tuntas' + (state.completedLapTime ? (' dalam ' + state.completedLapTime + 's!') : '!')"></div>
@@ -407,7 +435,8 @@
 
         {{-- BOTTOM DUAL-STICK VISUALIZER (MODE 2) + CONTROLS GUIDE --}}
         <div class="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-1.5 pointer-events-none">
-            <div class="flex items-center gap-4 px-4 py-2 rounded-2xl bg-[#060d14]/82 border border-white/15 shadow-lg">
+            <div class="flex items-center gap-2.5 sm:gap-4 px-3 sm:px-4 py-2 rounded-2xl bg-[#060d14]/90 backdrop-blur-md border border-cyan-500/30 shadow-[0_12px_32px_rgba(0,0,0,0.65)]"
+                 style="background: rgba(6, 13, 20, 0.90);">
                 {{-- Left Stick: Throttle / Yaw --}}
                 <div class="flex items-center gap-2.5">
                     <div class="relative w-14 h-14 rounded-full border border-cyan-500/50 bg-slate-950/80">
@@ -615,6 +644,8 @@ function droneSimulatorPage() {
         selectedArena: 'training',
         soundOn: false,
         remoteModalOpen: false,
+        leftHudOpen: true,
+        rightHudOpen: true,
         djiSerial: {
             supported: true,
             connected: false,
