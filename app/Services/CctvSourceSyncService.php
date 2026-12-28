@@ -2,14 +2,22 @@
 
 namespace App\Services;
 
+use App\Services\CctvAdapters\BogorKotaAdapter;
 use App\Services\CctvAdapters\CctvAdapterInterface;
 use App\Services\CctvAdapters\CctvNusantaraAdapter;
 use App\Services\CctvAdapters\GenericAdapter;
+use App\Services\CctvAdapters\GlobalHongKongAdapter;
+use App\Services\CctvAdapters\GlobalNewZealandAdapter;
+use App\Services\CctvAdapters\GlobalSingaporeLtaAdapter;
+use App\Services\CctvAdapters\GlobalUkTflAdapter;
+use App\Services\CctvAdapters\GlobalUsWsdotAdapter;
 use App\Services\CctvAdapters\JakCctvAdapter;
+use App\Services\CctvAdapters\MagelangKotaAdapter;
 use App\Services\CctvAdapters\MalangKotaAdapter;
 use App\Services\CctvAdapters\MatanyaBatamAdapter;
 use App\Services\CctvAdapters\PelindungBandungAdapter;
 use App\Services\CctvAdapters\RtrwSiteAdapter;
+use App\Services\CctvAdapters\SurakartaKotaAdapter;
 use App\Services\CctvAdapters\TrafikLiveAdapter;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
@@ -31,7 +39,15 @@ class CctvSourceSyncService
         CctvNusantaraAdapter $cctvNusantaraAdapter,
         TrafikLiveAdapter $trafikLiveAdapter,
         MalangKotaAdapter $malangKotaAdapter,
-        PelindungBandungAdapter $pelindungBandungAdapter
+        PelindungBandungAdapter $pelindungBandungAdapter,
+        BogorKotaAdapter $bogorKotaAdapter,
+        SurakartaKotaAdapter $surakartaKotaAdapter,
+        MagelangKotaAdapter $magelangKotaAdapter,
+        GlobalUsWsdotAdapter $globalUsWsdotAdapter,
+        GlobalHongKongAdapter $globalHongKongAdapter,
+        GlobalNewZealandAdapter $globalNewZealandAdapter,
+        GlobalUkTflAdapter $globalUkTflAdapter,
+        GlobalSingaporeLtaAdapter $globalSingaporeLtaAdapter
     ) {
         $this->adapters = [
             $rtrwSiteAdapter,
@@ -41,6 +57,14 @@ class CctvSourceSyncService
             $trafikLiveAdapter,
             $malangKotaAdapter,
             $pelindungBandungAdapter,
+            $bogorKotaAdapter,
+            $surakartaKotaAdapter,
+            $magelangKotaAdapter,
+            $globalUsWsdotAdapter,
+            $globalHongKongAdapter,
+            $globalNewZealandAdapter,
+            $globalUkTflAdapter,
+            $globalSingaporeLtaAdapter,
         ];
     }
 

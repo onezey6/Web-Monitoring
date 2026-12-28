@@ -73,6 +73,46 @@ return [
                 'base_url' => 'https://pelindung.bandung.go.id/',
                 'region' => 'Kota Bandung',
             ],
+            'bogor.kota' => [
+                'name' => 'Dishub Kota Bogor (BSW)',
+                'base_url' => 'https://bsw.kotabogor.go.id/',
+                'region' => 'Kota Bogor',
+            ],
+            'surakarta.dishub' => [
+                'name' => 'CCRoom Dishub Surakarta (Solo)',
+                'base_url' => 'https://ccroom-dishub.surakarta.go.id/',
+                'region' => 'Kota Surakarta',
+            ],
+            'magelang.kota' => [
+                'name' => 'Diskominfo Kota Magelang',
+                'base_url' => 'https://cctv.magelangkota.go.id/',
+                'region' => 'Kota Magelang',
+            ],
+            'us.wsdot' => [
+                'name' => 'USA Washington DOT (WSDOT)',
+                'base_url' => 'https://data.wsdot.wa.gov/',
+                'region' => 'Amerika Serikat (Washington)',
+            ],
+            'hk.td' => [
+                'name' => 'Hong Kong Transport Dept',
+                'base_url' => 'https://data.gov.hk/',
+                'region' => 'Hong Kong',
+            ],
+            'nz.nzta' => [
+                'name' => 'New Zealand Transport Agency (NZTA)',
+                'base_url' => 'https://trafficnz.info/',
+                'region' => 'Selandia Baru',
+            ],
+            'uk.tfl' => [
+                'name' => 'London TfL JamCam (UK)',
+                'base_url' => 'https://api.tfl.gov.uk/',
+                'region' => 'Inggris (London)',
+            ],
+            'sg.lta' => [
+                'name' => 'Singapore LTA Traffic (data.gov.sg)',
+                'base_url' => 'https://data.gov.sg/',
+                'region' => 'Singapura',
+            ],
         ],
     ],
 

@@ -23,8 +23,12 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 class CameraController extends Controller
 {
     private const FOREIGN_REGIONS = [
+        'Amerika Serikat (Washington)',
+        'Hong Kong',
+        'Selandia Baru',
         'Inggris (London)',
         'Finlandia',
+        'Norwegia',
         'Malaysia (Kuala Lumpur)',
         'Singapura',
     ];
@@ -671,11 +675,13 @@ class CameraController extends Controller
             $query->where(function ($sub): void {
                 $sub->whereNotIn('region', self::FOREIGN_REGIONS)->orWhereNull('region');
             });
+        } elseif ($country === 'Amerika Serikat') {
+            $query->where('region', 'Amerika Serikat (Washington)');
         } elseif ($country === 'Inggris') {
             $query->where('region', 'Inggris (London)');
         } elseif ($country === 'Malaysia') {
             $query->where('region', 'Malaysia (Kuala Lumpur)');
-        } elseif ($country === 'Finlandia' || $country === 'Singapura') {
+        } elseif (in_array($country, ['Hong Kong', 'Selandia Baru', 'Finlandia', 'Norwegia', 'Singapura'], true)) {
             $query->where('region', $country);
         }
 
