@@ -1765,10 +1765,17 @@
             this.lastKillFeed = '';
             this.lastKillFeedTimer = 0;
 
-            // Live FPS Monitor
+            // Live FPS Monitor & Adaptive 60 FPS Governor
             this._fpsFrames = 0;
             this._fpsLastSample = 0;
             this.currentFps = 60;
+            this._lowFpsStreak = 0;
+            this._highFpsStreak = 0;
+            this._adaptiveScale = 1.0;
+            this._osdFrameSkip = 0;
+            this.gpuName = '';
+            this.isSoftwareGpu = false;
+            this.isIntegratedGpu = false;
 
             // Simulation & Graphics Settings
             const gfxPrefs = loadGfxPrefs();
@@ -1838,27 +1845,54 @@
             this._boundResize = this.handleResize.bind(this);
         }
 
+        detectGpuProfile() {
+            let name = '';
+            try {
+                const probe = document.createElement('canvas');
+                const gl = probe.getContext('webgl2') || probe.getContext('webgl');
+                if (gl) {
+                    const ext = gl.getExtension('WEBGL_debug_renderer_info');
+                    if (ext) {
+                        name = String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) || '');
+                    } else {
+                        name = String(gl.getParameter(gl.RENDERER) || '');
+                    }
+                    const lose = gl.getExtension('WEBGL_lose_context');
+                    if (lose) lose.loseContext();
+                }
+            } catch (_) {}
+            this.gpuName = name || 'WebGL';
+            this.isSoftwareGpu = /swiftshader|llvmpipe|softpipe|basic render/i.test(this.gpuName);
+            this.isIntegratedGpu = this.isSoftwareGpu || /intel|uhd|iris|hd graphics|vega\s*[0-9]|radeon\(tm\)\s*graphics/i.test(this.gpuName);
+        }
+
         init() {
             if (!this.THREE || !this.containerEl) return false;
             const THREE = this.THREE;
             const preset = QUALITY_PRESETS[this.quality] || QUALITY_PRESETS.hd;
+            this.detectGpuProfile();
 
             this.scene = new THREE.Scene();
 
             const w = Math.max(1, this.containerEl.clientWidth);
             const h = Math.max(1, this.containerEl.clientHeight);
-            this.camera = new THREE.PerspectiveCamera(72, w / h, 0.45, 1300);
+            this.camera = new THREE.PerspectiveCamera(72, w / h, 0.45, this.quality === 'ultra' ? 1200 : 780);
 
+            // Disable costly 4x MSAA on integrated/software GPUs for HD & Low so frame rate stays locked at 60 FPS
+            const useAntialias = this.quality === 'ultra' || (!this.isIntegratedGpu && this.quality === 'hd');
             this.renderer = new THREE.WebGLRenderer({
-                antialias: true,
+                antialias: useAntialias,
                 powerPreference: 'high-performance',
             });
+            this._adaptiveScale = this.isSoftwareGpu ? 0.65 : 1.0;
+            const baseDpr = Math.min(window.devicePixelRatio || 1, preset.maxDpr);
             this.renderer.setSize(w, h);
-            this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, preset.maxDpr));
+            this.renderer.setPixelRatio(Math.max(0.5, baseDpr * this._adaptiveScale));
             this.renderer.outputColorSpace = THREE.SRGBColorSpace;
             this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
             this.renderer.toneMappingExposure = 1.08;
-            this.renderer.shadowMap.enabled = preset.shadows !== false;
+            const enableShadows = preset.shadows !== false && !this.isSoftwareGpu;
+            this.renderer.shadowMap.enabled = enableShadows;
             this.renderer.shadowMap.type = this.quality === 'ultra' ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
             this.renderer.shadowMap.autoUpdate = this.quality === 'ultra';
             this.renderer.shadowMap.needsUpdate = true;
@@ -2050,6 +2084,16 @@
         }
 
         updateEnvMap(theme) {
+            if (!this.scene) return;
+            // PMREM CubeUV IBL runs only on Ultra; Low & HD use fast Hemisphere + Directional lighting for 60 FPS
+            if (this.quality !== 'ultra') {
+                this.scene.environment = null;
+                if (this.envRT) {
+                    this.envRT.dispose();
+                    this.envRT = null;
+                }
+                return;
+            }
             if (!this.pmrem || !this.skyUniforms) return;
             const THREE = this.THREE;
 
@@ -2146,7 +2190,8 @@
             if (this.hemiLight) {
                 this.hemiLight.color.setHex(theme.hemiSky);
                 this.hemiLight.groundColor.setHex(theme.hemiGround);
-                this.hemiLight.intensity = theme.hemiIntensity;
+                // Compensate for disabled PMREM IBL on Low/HD so scene stays bright & rich
+                this.hemiLight.intensity = this.quality === 'ultra' ? theme.hemiIntensity : theme.hemiIntensity * 1.28;
             }
             if (this.sunLight) {
                 this.sunLight.color.setHex(theme.sunColor);
@@ -5677,9 +5722,17 @@
                 motionBlur: this.motionBlurEnabled,
             });
 
+            this._adaptiveScale = this.isSoftwareGpu ? 0.65 : 1.0;
+            this._lowFpsStreak = 0;
+            this._highFpsStreak = 0;
+            if (this.camera) {
+                this.camera.far = this.quality === 'ultra' ? 1200 : 780;
+                this.camera.updateProjectionMatrix();
+            }
             if (this.renderer) {
-                this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, preset.maxDpr));
-                this.renderer.shadowMap.enabled = preset.shadows !== false;
+                const baseDpr = Math.min(window.devicePixelRatio || 1, preset.maxDpr);
+                this.renderer.setPixelRatio(Math.max(0.5, baseDpr * this._adaptiveScale));
+                this.renderer.shadowMap.enabled = preset.shadows !== false && !this.isSoftwareGpu;
                 this.renderer.shadowMap.type = this.quality === 'ultra' ? this.THREE.PCFSoftShadowMap : this.THREE.PCFShadowMap;
                 this.renderer.shadowMap.autoUpdate = this.quality === 'ultra';
                 this.renderer.shadowMap.needsUpdate = true;
@@ -6734,9 +6787,13 @@
 
         drawOsdHud() {
             if (!this.osdCanvasEl) return;
+            // Throttle 2D HUD overlay to 30 Hz (every 2nd frame) so Chromium compositor stays at 60 FPS
+            this._osdFrameSkip = (this._osdFrameSkip + 1) % 2;
+            if (this._osdFrameSkip !== 0) return;
+
             const w = Math.max(1, this.containerEl.clientWidth);
             const h = Math.max(1, this.containerEl.clientHeight);
-            const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+            const dpr = 1;
             const targetW = Math.round(w * dpr);
             const targetH = Math.round(h * dpr);
 
@@ -6759,16 +6816,6 @@
             const cy = h / 2;
             const isSportFpv = this.flightMode === 'mavic_gps' && this.mavicSpeedTier === 'sport';
             const isRealFpvOsd = this.cameraView === 'fpv' && (this.simMode === 'combat' || isSportFpv || this.flightMode !== 'mavic_gps');
-
-            // 0. Subtle Wide-Angle FPV Optical Vignette (pure smooth gradient, zero flicker!)
-            if (this.cameraView === 'fpv') {
-                const vig = ctx.createRadialGradient(cx, cy, Math.min(w, h) * 0.34, cx, cy, Math.max(w, h) * 0.72);
-                vig.addColorStop(0, 'rgba(0,0,0,0)');
-                vig.addColorStop(0.75, 'rgba(0,0,0,0.08)');
-                vig.addColorStop(1, 'rgba(0,0,0,0.42)');
-                ctx.fillStyle = vig;
-                ctx.fillRect(0, 0, w, h);
-            }
 
             // 0b. Authentic Physical Contact-Detonator Trigger Wire Prongs in FPV Combat View (like FPV Kamikaze Drone)
             if (this.simMode === 'combat' && this.cameraView === 'fpv' && this.armed && this.signalLostTimer <= 0) {
@@ -7219,6 +7266,8 @@
                 missionStatus: this.missionStatus,
                 lastKillFeed: this.lastKillFeed,
                 fps: this.currentFps,
+                gpuName: this.gpuName,
+                isSoftwareGpu: this.isSoftwareGpu,
                 flightMode: this.flightMode,
                 mavicSpeedTier: this.mavicSpeedTier,
                 cameraView: this.cameraView,
@@ -7253,7 +7302,7 @@
             const dt = Math.min(0.05, Math.max(0.001, (now - this.lastTime) / 1000));
             this.lastTime = now;
 
-            // Live FPS sampling every 1000ms (calm readout, zero jitter)
+            // Live FPS sampling every 1000ms + Adaptive 60 FPS Governor (auto-scales resolution/shadows on HD/Low)
             this._fpsFrames += 1;
             if (!this._fpsLastSample) {
                 this._fpsLastSample = now;
@@ -7264,6 +7313,36 @@
                 }
                 this._fpsFrames = 0;
                 this._fpsLastSample = now;
+
+                if (this.quality !== 'ultra' && !document.hidden && this.renderer) {
+                    const preset = QUALITY_PRESETS[this.quality] || QUALITY_PRESETS.hd;
+                    const baseDpr = Math.min(window.devicePixelRatio || 1, preset.maxDpr);
+                    if (measured < 52) {
+                        this._lowFpsStreak += 1;
+                        this._highFpsStreak = 0;
+                        if (this._lowFpsStreak >= 2) {
+                            this._lowFpsStreak = 0;
+                            if (this.renderer.shadowMap.enabled && measured < 44) {
+                                this.renderer.shadowMap.enabled = false;
+                                if (this.sunLight) this.sunLight.castShadow = false;
+                            } else if (this._adaptiveScale > 0.55) {
+                                this._adaptiveScale = Math.max(0.55, Number((this._adaptiveScale - 0.12).toFixed(2)));
+                                this.renderer.setPixelRatio(Math.max(0.5, baseDpr * this._adaptiveScale));
+                            }
+                        }
+                    } else if (measured >= 58) {
+                        this._lowFpsStreak = 0;
+                        this._highFpsStreak += 1;
+                        if (this._highFpsStreak >= 4 && this._adaptiveScale < 1.0 && !this.isSoftwareGpu) {
+                            this._highFpsStreak = 0;
+                            this._adaptiveScale = Math.min(1.0, Number((this._adaptiveScale + 0.08).toFixed(2)));
+                            this.renderer.setPixelRatio(Math.max(0.5, baseDpr * this._adaptiveScale));
+                        }
+                    } else {
+                        this._lowFpsStreak = 0;
+                        this._highFpsStreak = 0;
+                    }
+                }
             }
 
             this.readInputs(dt);

@@ -19,7 +19,7 @@
 <script defer src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js" integrity="sha384-qOkzR5Ke/XkQxuGVJ9hpFEpDlcoLtWwVYhnJf06cLIZa2vaIptSqaubivErzmD5O" crossorigin="anonymous"></script>
 <script defer src="{{ asset('js/drone-dji-serial.js') }}?v=4"></script>
 <script defer src="{{ asset('js/drone-sim-cinematic-fx.js') }}?v=3"></script>
-<script defer src="{{ asset('js/drone-fpv-simulator.js') }}?v=15"></script>
+<script defer src="{{ asset('js/drone-fpv-simulator.js') }}?v=16"></script>
 
 <div x-data="droneSimulatorPage()"
      x-init="init()"
@@ -145,6 +145,11 @@
              class="absolute inset-0 w-full h-full z-0"
              style="isolation: isolate;"></div>
 
+        {{-- Zero-cost static CSS FPV Optical Vignette (replaces per-frame Canvas2D radial gradient) --}}
+        <div x-show="state.cameraView === 'fpv'"
+             class="absolute inset-0 pointer-events-none z-[5]"
+             style="background: radial-gradient(circle at center, rgba(0,0,0,0) 46%, rgba(0,0,0,0.08) 76%, rgba(0,0,0,0.42) 100%);"></div>
+
         {{-- Artificial Horizon & Gate Indicator Canvas --}}
         <canvas x-ref="osdCanvas" class="absolute inset-0 w-full h-full pointer-events-none z-10"></canvas>
 
@@ -205,6 +210,7 @@
                     <span class="tracking-wide">TELEMETRI DRONE</span>
                     <div class="flex items-center gap-1.5">
                         <span class="px-1.5 py-0.5 rounded text-[9px] font-bold"
+                              :title="state.gpuName ? ('GPU: ' + state.gpuName) : 'WebGL FPS'"
                               :style="{
                                   backgroundColor: state.fps >= 50 ? '#064e3b' : (state.fps >= 30 ? '#451a03' : '#4c0519'),
                                   color: state.fps >= 50 ? '#6ee7b7' : (state.fps >= 30 ? '#fcd34d' : '#fda4af')
@@ -926,6 +932,8 @@ function droneSimulatorPage() {
             missionStatus: 'active',
             lastKillFeed: '',
             fps: 60,
+            gpuName: '',
+            isSoftwareGpu: false,
             flightMode: 'mavic_gps',
             mavicSpeedTier: 'normal',
             cameraView: 'fpv',
