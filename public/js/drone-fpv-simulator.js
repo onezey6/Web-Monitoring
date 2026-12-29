@@ -128,11 +128,18 @@
             number: 4,
             title: 'Level 4 · Lembah Gunung & Turbin',
             subtitle: 'Jembatan Gantung · Air Terjun · Danau · 4 Turbin Angin',
+            nextKey: 'gegana',
+        },
+        {
+            key: 'gegana',
+            number: 5,
+            title: 'Level 5 · Mako Gegana Kelapa Dua',
+            subtitle: 'Lapangan Satbantek · Satya Haprabu · Oktagonal · Lap. Tembak',
             nextKey: null,
         },
         {
             key: 'combat',
-            number: 5,
+            number: 6,
             title: 'Mode Tempur · Zona Operasi FPV',
             subtitle: 'Tank MBT · Truk Radar EW · SAM · Konvoi · Bunker',
             nextKey: null,
@@ -3325,6 +3332,8 @@
                 this.buildCityMonasArena();
             } else if (this.arena === 'coastal') {
                 this.buildCoastalLighthouseArena();
+            } else if (this.arena === 'gegana') {
+                this.buildMakoGeganaArena();
             } else if (this.arena === 'combat') {
                 this.buildCombatArena();
             } else {
@@ -4879,6 +4888,373 @@
                 });
             }
             return { height };
+        }
+
+        // =========================================================================
+        // LEVEL 5: MAKO BRIMOB KELAPA DUA — SATBANTEK PASUKAN GEGANA (REAL SITE MAP)
+        // Coordinates: -6.3480, 106.8514 (Jl. Komp. Brimob, Kelapa Dua, Depok)
+        // Orientation: -Z = Utara, +Z = Selatan, +X = Timur, -X = Barat
+        // =========================================================================
+        buildMakoGeganaArena() {
+            const THREE = this.THREE;
+            const rand = mulberry32(63480);
+
+            // 1. Base Depok Compound Ground
+            const baseGround = new THREE.Mesh(
+                new THREE.PlaneGeometry(1020, 1020),
+                new THREE.MeshStandardMaterial({
+                    map: this.textures.grass('training'),
+                    roughness: 0.94,
+                    userData: { pbrKind: 'grass' },
+                })
+            );
+            baseGround.rotation.x = -Math.PI / 2;
+            baseGround.receiveShadow = true;
+            this.worldGroup.add(baseGround);
+
+            this.buildHorizonMountains(0.65);
+
+            // 2. Lapangan Rumput Utama Satbantek Pasukan Gegana (74m x 82m centered around x=6, z=-4)
+            const mainLawn = new THREE.Mesh(
+                new THREE.PlaneGeometry(74, 82),
+                new THREE.MeshStandardMaterial({
+                    color: 0x4f7f3f,
+                    map: this.textures.grass('training'),
+                    roughness: 0.92,
+                    polygonOffset: true,
+                    polygonOffsetFactor: -1,
+                    polygonOffsetUnits: -1,
+                    userData: { pbrKind: 'grass' },
+                })
+            );
+            mainLawn.rotation.x = -Math.PI / 2;
+            mainLawn.position.set(6, 0.04, -4);
+            mainLawn.receiveShadow = true;
+            this.worldGroup.add(mainLawn);
+
+            // 3. Real-Site Reddish-Terracotta Helipad H with Crisp Yellow Circle & H at Origin (0, 0, 0)
+            const helipadCanvas = document.createElement('canvas');
+            helipadCanvas.width = 512;
+            helipadCanvas.height = 512;
+            const hctx = helipadCanvas.getContext('2d');
+            hctx.clearRect(0, 0, 512, 512);
+            hctx.fillStyle = '#8b5748';
+            hctx.beginPath();
+            hctx.arc(256, 256, 244, 0, Math.PI * 2);
+            hctx.fill();
+            hctx.strokeStyle = '#facc15';
+            hctx.lineWidth = 14;
+            hctx.beginPath();
+            hctx.arc(256, 256, 226, 0, Math.PI * 2);
+            hctx.stroke();
+            hctx.fillStyle = '#facc15';
+            hctx.fillRect(168, 128, 34, 256);
+            hctx.fillRect(310, 128, 34, 256);
+            hctx.fillRect(168, 238, 176, 36);
+            const helipadTex = new THREE.CanvasTexture(helipadCanvas);
+            helipadTex.colorSpace = THREE.SRGBColorSpace;
+
+            const realHelipad = new THREE.Mesh(
+                new THREE.CircleGeometry(11.5, 40),
+                new THREE.MeshStandardMaterial({
+                    map: helipadTex,
+                    roughness: 0.78,
+                    metalness: 0.05,
+                    transparent: true,
+                    polygonOffset: true,
+                    polygonOffsetFactor: -3,
+                    polygonOffsetUnits: -3,
+                    userData: { pbrKind: 'asphalt' },
+                })
+            );
+            realHelipad.rotation.x = -Math.PI / 2;
+            realHelipad.position.set(0, 0.09, 0);
+            realHelipad.receiveShadow = true;
+            this.worldGroup.add(realHelipad);
+
+            this.landingPads.push({
+                x: 0,
+                y: 0.12,
+                z: 0,
+                radius: 11.2,
+                label: 'HELIPAD H GEGANA',
+            });
+
+            // 4. Asphalt Roads (Jl. Komp. Brimob North-South + Field Perimeter Loop + Jl. Rumbut East)
+            const makeRoad = (x, z, w, d, rotY, rep) => {
+                const rMesh = new THREE.Mesh(
+                    new THREE.PlaneGeometry(w, d),
+                    new THREE.MeshStandardMaterial({
+                        map: this.textures.asphalt(rep || 12),
+                        roughness: 0.86,
+                        polygonOffset: true,
+                        polygonOffsetFactor: -2,
+                        polygonOffsetUnits: -2,
+                        userData: { pbrKind: 'asphalt' },
+                    })
+                );
+                rMesh.rotation.x = -Math.PI / 2;
+                if (rotY) rMesh.rotation.z = rotY;
+                rMesh.position.set(x, 0.06, z);
+                rMesh.receiveShadow = true;
+                this.worldGroup.add(rMesh);
+            };
+            makeRoad(-35, -35, 9.5, 340, 0.08, 24);
+            makeRoad(10, 40, 96, 8.5, 0, 10);
+            makeRoad(16, -44, 102, 7.5, 0, 10);
+            makeRoad(45, -2, 6.5, 88, 0, 9);
+            makeRoad(96, -24, 8.0, 320, 0.06, 22);
+
+            // Black-and-white striped perimeter kerb (kanstin) bordering main lawn
+            const kerbMatW = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.72 });
+            const kerbMatB = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.8 });
+            for (let i = 0; i < 24; i++) {
+                const kMat = i % 2 === 0 ? kerbMatW : kerbMatB;
+                const kx = -30 + i * 3.1;
+                const kS = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.28, 0.45), kMat);
+                kS.position.set(kx, 0.14, 36.2);
+                const kN = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.28, 0.45), kMat);
+                kN.position.set(kx, 0.14, -40.2);
+                this.worldGroup.add(kS, kN);
+            }
+
+            // 5. Panggung Backdrop "BRIMOB CHALLENGE" on West/North-West Edge of Field (exact match to live photo)
+            const stageMat = new THREE.MeshStandardMaterial({ color: 0x1e3a5f, roughness: 0.65, metalness: 0.15 });
+            this.addObstacleBox(-23, 2.2, -16, 4.2, 4.4, 14, 0x1e3a5f, 0x0f172a, stageMat);
+            const stageHeader = new THREE.Mesh(
+                new THREE.BoxGeometry(4.6, 0.7, 14.6),
+                new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.45, metalness: 0.3 })
+            );
+            stageHeader.position.set(-23, 4.65, -16);
+            this.worldGroup.add(stageHeader);
+
+            // 6. GEDUNG SATYA HAPRABU KORPS BRIMOB POLRI (Selatan Lapangan: x=8, z=62)
+            const satyaGroup = new THREE.Group();
+            const wallWhite = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.72, userData: { pbrKind: 'concrete' } });
+            const stripeRed = new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.62, userData: { pbrKind: 'concrete' } });
+            const roofSilver = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.44, metalness: 0.48, userData: { pbrKind: 'metal' } });
+
+            const hallBody = new THREE.Mesh(new THREE.BoxGeometry(54, 10.5, 32), wallWhite);
+            hallBody.position.set(8, 5.25, 62);
+            hallBody.castShadow = true;
+            hallBody.receiveShadow = true;
+            satyaGroup.add(hallBody);
+
+            const redBand = new THREE.Mesh(new THREE.BoxGeometry(54.4, 2.4, 32.4), stripeRed);
+            redBand.position.set(8, 7.6, 62);
+            satyaGroup.add(redBand);
+
+            const archRoof = new THREE.Mesh(
+                new THREE.CylinderGeometry(16.5, 16.5, 55.6, 18, 1, false, 0, Math.PI),
+                roofSilver
+            );
+            archRoof.rotation.z = Math.PI / 2;
+            archRoof.scale.set(1, 1, 0.36);
+            archRoof.position.set(8, 10.4, 62);
+            archRoof.castShadow = true;
+            archRoof.receiveShadow = true;
+            satyaGroup.add(archRoof);
+
+            const portico = new THREE.Mesh(new THREE.BoxGeometry(18, 4.2, 5.5), wallWhite);
+            portico.position.set(8, 2.1, 43.8);
+            portico.castShadow = true;
+            satyaGroup.add(portico);
+            this.worldGroup.add(satyaGroup);
+            this.colliders.push({ minX: -19.5, maxX: 35.5, minY: 0, maxY: 16.5, minZ: 45.5, maxZ: 78.5 });
+
+            // 7. GEDUNG OKTAGONAL / MASJID SEGI-8 ATAP GENTENG MERAH (Utara Lapangan: x=2, z=-61)
+            const octaWallMat = new THREE.MeshStandardMaterial({ color: 0xf1ece1, roughness: 0.78, userData: { pbrKind: 'concrete' } });
+            const octaRoofMat = new THREE.MeshStandardMaterial({ color: 0xb94a36, roughness: 0.72, userData: { pbrKind: 'concrete' } });
+            const octaBase = new THREE.Mesh(new THREE.CylinderGeometry(13.8, 14.2, 7.5, 8), octaWallMat);
+            octaBase.position.set(2, 3.75, -61);
+            octaBase.castShadow = true;
+            octaBase.receiveShadow = true;
+            const octaRoof1 = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 16.2, 4.8, 8), octaRoofMat);
+            octaRoof1.position.set(2, 9.8, -61);
+            octaRoof1.castShadow = true;
+            octaRoof1.receiveShadow = true;
+            const octaRoof2 = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 6.2, 3.2, 8), octaRoofMat);
+            octaRoof2.position.set(2, 13.6, -61);
+            octaRoof2.castShadow = true;
+            const octaFinial = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.12, 0.35, 2.2, 8),
+                new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.25, metalness: 0.85 })
+            );
+            octaFinial.position.set(2, 16.0, -61);
+            this.worldGroup.add(octaBase, octaRoof1, octaRoof2, octaFinial);
+            this.colliders.push({ minX: -13.5, maxX: 17.5, minY: 0, maxY: 17, minZ: -76.5, maxZ: -45.5 });
+
+            // 8. GEDUNG MAKO SATUAN BANTUAN TEKNIS PASUKAN GEGANA (Timur Lapangan: x=61, z=-2)
+            const makoWall = new THREE.MeshStandardMaterial({ color: 0xe5e7eb, roughness: 0.7, userData: { pbrKind: 'concrete' } });
+            const makoRoofDark = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.62, metalness: 0.25 });
+            const makoMaroonRoof = new THREE.MeshStandardMaterial({ color: 0x7c2d36, roughness: 0.74 });
+            this.addObstacleBox(61, 5.2, 4, 20, 10.4, 42, 0xe5e7eb, 0, makoWall);
+            const makoTop = new THREE.Mesh(new THREE.BoxGeometry(21.4, 1.2, 43.4), makoRoofDark);
+            makoTop.position.set(61, 10.8, 4);
+            makoTop.castShadow = true;
+            this.worldGroup.add(makoTop);
+
+            this.addObstacleBox(57, 4.2, -25, 11, 8.4, 14, 0xe5e7eb, 0, makoWall);
+            const pav1Roof = new THREE.Mesh(new THREE.ConeGeometry(8.6, 3.8, 4), makoMaroonRoof);
+            pav1Roof.rotation.y = Math.PI / 4;
+            pav1Roof.position.set(57, 10.3, -25);
+            pav1Roof.castShadow = true;
+            this.addObstacleBox(69, 4.2, -25, 11, 8.4, 14, 0xe5e7eb, 0, makoWall);
+            const pav2Roof = new THREE.Mesh(new THREE.ConeGeometry(8.6, 3.8, 4), makoMaroonRoof);
+            pav2Roof.rotation.y = Math.PI / 4;
+            pav2Roof.position.set(69, 10.3, -25);
+            pav2Roof.castShadow = true;
+            this.worldGroup.add(pav1Roof, pav2Roof);
+
+            // Flagpole & Windsock
+            const flagPole = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.08, 0.14, 13, 8),
+                new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.8, roughness: 0.25 })
+            );
+            flagPole.position.set(38, 6.5, -4);
+            const flagRed = new THREE.Mesh(
+                new THREE.BoxGeometry(2.4, 0.72, 0.06),
+                new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.6 })
+            );
+            flagRed.position.set(39.2, 12.4, -4);
+            const flagWhite = new THREE.Mesh(
+                new THREE.BoxGeometry(2.4, 0.72, 0.06),
+                new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.6 })
+            );
+            flagWhite.position.set(39.2, 11.68, -4);
+            this.worldGroup.add(flagPole, flagRed, flagWhite);
+            this.addWindsock(34, -34);
+
+            // 9. HANGGAR PANJANG BERATAP LENGKUNG PERAK (Utara sepanjang Jl. Komp. Brimob: x=13, z=-138)
+            const hangarGroup = new THREE.Group();
+            const hWalls = new THREE.Mesh(new THREE.BoxGeometry(22, 8.0, 68), wallWhite);
+            hWalls.position.set(0, 4.0, 0);
+            hWalls.castShadow = true;
+            hWalls.receiveShadow = true;
+            const hRoof = new THREE.Mesh(
+                new THREE.CylinderGeometry(11.4, 11.4, 70, 18, 1, false, 0, Math.PI),
+                roofSilver
+            );
+            hRoof.rotation.x = Math.PI / 2;
+            hRoof.scale.set(1, 1, 0.45);
+            hRoof.position.set(0, 7.9, 0);
+            hRoof.castShadow = true;
+            hangarGroup.add(hWalls, hRoof);
+            hangarGroup.position.set(13, 0, -138);
+            hangarGroup.rotation.y = -0.14;
+            this.worldGroup.add(hangarGroup);
+            this.colliders.push({ minX: -1, maxX: 28, minY: 0, maxY: 13.5, minZ: -174, maxZ: -102 });
+
+            this.addObstacleBox(5, 4.2, -91, 14, 8.4, 24, 0xcbd5e1, 0, roofSilver);
+            this.addObstacleBox(24, 3.8, -88, 18, 7.6, 18, 0x94a3b8, 0, roofSilver);
+
+            // 10. KORIDOR LAPANGAN TEMBAK BRIMOB / KELAPA DUA SHOOTING RANGE (Barat: x=-76, z=-170..+106)
+            const rangeLawn = new THREE.Mesh(
+                new THREE.PlaneGeometry(52, 276),
+                new THREE.MeshStandardMaterial({
+                    color: 0x5c7f42,
+                    map: this.textures.grass('training'),
+                    roughness: 0.95,
+                    polygonOffset: true,
+                    polygonOffsetFactor: -1,
+                    polygonOffsetUnits: -1,
+                    userData: { pbrKind: 'grass' },
+                })
+            );
+            rangeLawn.rotation.x = -Math.PI / 2;
+            rangeLawn.position.set(-76, 0.03, -32);
+            rangeLawn.receiveShadow = true;
+            this.worldGroup.add(rangeLawn);
+
+            const bermMat = new THREE.MeshStandardMaterial({ color: 0x6b5b47, roughness: 0.95, userData: { pbrKind: 'sand' } });
+            const targetMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.7 });
+            [-148, -68, 12].forEach((bz) => {
+                const berm = new THREE.Mesh(new THREE.BoxGeometry(44, 4.2, 6.5), bermMat);
+                berm.position.set(-76, 2.1, bz);
+                berm.castShadow = true;
+                berm.receiveShadow = true;
+                this.worldGroup.add(berm);
+                this.colliders.push({ minX: -98, maxX: -54, minY: 0, maxY: 4.5, minZ: bz - 3.5, maxZ: bz + 3.5 });
+
+                for (let t = -16; t <= 16; t += 8) {
+                    const board = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.8, 0.2), targetMat);
+                    board.position.set(-76 + t, 1.1, bz + 4.4);
+                    this.worldGroup.add(board);
+                }
+            });
+
+            this.addObstacleBox(-76, 3.2, 94, 34, 6.4, 14, 0x334155, 0, makoRoofDark);
+
+            // Reflective basin at north edge of Shooting Range (Planar Reflection)
+            this.addAnimatedWaterSurface(-76, 0.12, -162, 34, 18, 'lake', 4, 3, 0.03, 0.02);
+
+            // Dense Iconic Tree Corridor lining West, East (Jl. Komp. Brimob), and North of Shooting Range
+            for (let tz = -170; tz <= 84; tz += 11) {
+                this.addTree(-105 + (rand() - 0.5) * 4, tz, 1.15 + rand() * 0.45, 0);
+                this.addTree(-112 + (rand() - 0.5) * 4, tz + 5, 1.05 + rand() * 0.4, 0);
+                this.addTree(-46 + (rand() - 0.5) * 3, tz, 1.05 + rand() * 0.42, 0);
+            }
+            for (let tx = -104; tx <= -44; tx += 9) {
+                this.addTree(tx, -176 + (rand() - 0.5) * 3, 1.2 + rand() * 0.45, 0);
+            }
+            [
+                [-18, -48], [22, -48], [28, -68], [-22, 46], [42, 46],
+                [42, -38], [42, 24], [82, 26], [82, -18], [-26, 26],
+            ].forEach(([tx, tz]) => {
+                this.addTree(tx, tz, 0.95 + rand() * 0.35, 0);
+            });
+            this.addPalmTree(-26, -34, 1.05, 0);
+            this.addPalmTree(38, -32, 1.0, 0);
+            this.addPalmTree(38, 30, 1.05, 0);
+
+            // 11. Barak & Perumahan Beratap Genteng Terakota (Timur menuju Jl. Rumbut & Barat Kompleks)
+            const houseWallMat = new THREE.MeshStandardMaterial({ color: 0xe7e5e4, roughness: 0.82, userData: { pbrKind: 'concrete' } });
+            const tileRoofMat = new THREE.MeshStandardMaterial({ color: 0xb4532a, roughness: 0.78, userData: { pbrKind: 'concrete' } });
+            const addBarak = (bx, bz, bw, bd, bh) => {
+                const body = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), houseWallMat);
+                body.position.set(bx, bh / 2, bz);
+                body.castShadow = true;
+                body.receiveShadow = true;
+                const roof = new THREE.Mesh(new THREE.ConeGeometry(Math.max(bw, bd) * 0.72, 2.8, 4), tileRoofMat);
+                roof.rotation.y = Math.PI / 4;
+                roof.scale.set(bw / Math.max(bw, bd), 1, bd / Math.max(bw, bd));
+                roof.position.set(bx, bh + 1.4, bz);
+                roof.castShadow = true;
+                this.worldGroup.add(body, roof);
+            };
+
+            for (let rz = -164; rz <= -86; rz += 18) {
+                addBarak(56, rz, 30, 10, 4.6);
+                addBarak(114, rz + 4, 24, 11, 4.4);
+            }
+            for (let rz = -62; rz <= 96; rz += 22) {
+                addBarak(118, rz, 18, 13, 4.4);
+                addBarak(142, rz + 8, 16, 12, 4.2);
+            }
+            for (let rx = -24; rx <= 72; rx += 22) {
+                addBarak(rx, 98, 15, 13, 4.6);
+            }
+            for (let rz = -140; rz <= 70; rz += 28) {
+                addBarak(-136, rz, 24, 18, 6.2);
+            }
+
+            this.addMovingCar(-35, -140, -35, 110, 8.5, 0x1e293b);
+            this.addMovingCar(96, 100, 96, -130, 9.0, 0xf8fafc);
+
+            // 12. 10-GATE TACTICAL FLIGHT CIRCUIT AROUND MAKO GEGANA KELAPA DUA
+            const gateConfigs = [
+                { x: 0, y: 7, z: -26, ry: 0 },
+                { x: 24, y: 10, z: -48, ry: -0.35 },
+                { x: 10, y: 12, z: -104, ry: 0.14 },
+                { x: -32, y: 14, z: -154, ry: Math.PI / 2 },
+                { x: -76, y: 9, z: -112, ry: Math.PI },
+                { x: -76, y: 7, z: -40, ry: Math.PI },
+                { x: -76, y: 8, z: 36, ry: Math.PI },
+                { x: -24, y: 13, z: 74, ry: -Math.PI / 2 },
+                { x: 34, y: 12, z: 24, ry: 0 },
+                { x: 0, y: 6, z: 18, ry: 0 },
+            ];
+            gateConfigs.forEach((g, idx) => this.addGate(g.x, g.y, g.z, g.ry, idx + 1));
         }
 
         buildCombatArena() {

@@ -22,7 +22,7 @@
 <script defer src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js" integrity="sha384-qOkzR5Ke/XkQxuGVJ9hpFEpDlcoLtWwVYhnJf06cLIZa2vaIptSqaubivErzmD5O" crossorigin="anonymous"></script>
 <script defer src="{{ asset('js/drone-dji-serial.js') }}?v=4"></script>
 <script defer src="{{ asset('js/drone-sim-cinematic-fx.js') }}?v=3"></script>
-<script defer src="{{ asset('js/drone-fpv-simulator.js') }}?v=17"></script>
+<script defer src="{{ asset('js/drone-fpv-simulator.js') }}?v=18"></script>
 
 <div x-data="droneSimulatorPage()"
      x-init="init()"
@@ -97,6 +97,7 @@
                 <option value="city">Lv.2: Kota Monas &amp; Sungai</option>
                 <option value="coastal">Lv.3: Pantai &amp; Mercusuar</option>
                 <option value="mountain">Lv.4: Gunung &amp; Turbin</option>
+                <option value="gegana">Lv.5: Mako Gegana Kelapa Dua</option>
             </select>
 
             <button type="button" @click.prevent="connectDjiUsb(true)"
@@ -471,7 +472,7 @@
                      :style="rightHudOpen ? 'border-bottom:1px solid rgba(51,65,85,0.85);padding-bottom:6px' : ''">
                     <span>MISI LATIHAN GATE</span>
                     <div class="flex items-center gap-1.5">
-                        <span class="px-1.5 py-0.5 rounded bg-amber-500/25 text-amber-200" x-text="'LV ' + state.levelNumber + '/4'"></span>
+                        <span class="px-1.5 py-0.5 rounded bg-amber-500/25 text-amber-200" x-text="'LV ' + state.levelNumber + '/5'"></span>
                         <button type="button" @click.prevent="rightHudOpen = !rightHudOpen"
                                 :title="rightHudOpen ? 'Sembunyikan Panel Misi' : 'Tampilkan Panel Misi'"
                                 class="px-1.5 py-0.5 rounded border border-slate-600 bg-slate-800/90 hover:border-emerald-400 text-slate-200 text-[9px] leading-none cursor-pointer"
@@ -500,7 +501,7 @@
                 </div>
 
                 {{-- Quick Level Switch Buttons --}}
-                <div class="pt-1.5 border-t border-slate-700/80 grid grid-cols-4 gap-1 text-[10px]">
+                <div class="pt-1.5 border-t border-slate-700/80 grid grid-cols-5 gap-1 text-[10px]">
                     <button type="button" @click.prevent="setArena('training')"
                             class="py-1 rounded border transition-colors cursor-pointer"
                             :class="state.arena === 'training' ? 'border-emerald-400 bg-emerald-500/30 text-white font-bold' : 'border-slate-700 bg-slate-900/80 text-slate-200 hover:bg-slate-800 hover:text-white'">L1</button>
@@ -513,6 +514,10 @@
                     <button type="button" @click.prevent="setArena('mountain')"
                             class="py-1 rounded border transition-colors cursor-pointer"
                             :class="state.arena === 'mountain' ? 'border-emerald-400 bg-emerald-500/30 text-white font-bold' : 'border-slate-700 bg-slate-900/80 text-slate-200 hover:bg-slate-800 hover:text-white'">L4</button>
+                    <button type="button" @click.prevent="setArena('gegana')"
+                            title="Level 5: Mako Gegana Kelapa Dua (Lapangan Satbantek, Satya Haprabu & Lapangan Tembak)"
+                            class="py-1 rounded border transition-colors cursor-pointer"
+                            :class="state.arena === 'gegana' ? 'border-amber-400 bg-amber-500/35 text-amber-100 font-bold' : 'border-slate-700 bg-slate-900/80 text-amber-300 hover:bg-slate-800 hover:text-white'">L5</button>
                 </div>
                 </div>
             </div>
