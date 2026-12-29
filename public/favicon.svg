@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="fStroke" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#4ADE80"/>
+      <stop offset="100%" stop-color="#16A34A"/>
+    </linearGradient>
+    <linearGradient id="fBg" x1="50%" y1="0%" x2="50%" y2="100%">
+      <stop offset="0%" stop-color="#0E291A"/>
+      <stop offset="100%" stop-color="#040D08"/>
+    </linearGradient>
+  </defs>
+  <!-- High-Contrast Shield Optimized for 16x16 & 32x32 Browser Tabs -->
+  <polygon points="32,3 58,15 58,42 32,61 6,42 6,15"
+           fill="url(#fBg)" stroke="url(#fStroke)" stroke-width="3.5" stroke-linejoin="round"/>
+  <!-- Crisp Amber Drone Rotors & White Drone Frame -->
+  <rect x="13" y="15" width="12" height="2.6" rx="1.3" fill="#F59E0B"/>
+  <rect x="39" y="15" width="12" height="2.6" rx="1.3" fill="#F59E0B"/>
+  <path d="M18,18 L26,21 L38,21 L46,18 L46,21 L37,24 L27,24 L18,21 Z" fill="#FFFFFF"/>
+  <circle cx="32" cy="21.5" r="1.6" fill="#F59E0B"/>
+  <!-- Cyan Signal Arc -->
+  <path d="M27,27 Q32,30 37,27" fill="none" stroke="#38BDF8" stroke-width="1.8" stroke-linecap="round"/>
+  <!-- Bold CCTV Optical Lens Core -->
+  <path d="M16,35 L23,31 L41,31 L48,35 L45,46 L38,51 L26,51 L19,46 Z" fill="#071910" stroke="#FFFFFF" stroke-width="2" stroke-linejoin="round"/>
+  <circle cx="32" cy="41" r="8.2" fill="#030B07" stroke="#4ADE80" stroke-width="2.4"/>
+  <circle cx="32" cy="41" r="4.5" fill="#16A34A"/>
+  <circle cx="32" cy="41" r="2.2" fill="#020805"/>
+  <circle cx="30.6" cy="39.6" r="1.2" fill="#FFFFFF"/>
+  <circle cx="21" cy="38" r="1.5" fill="#F43F5E"/>
+</svg>

@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="emeraldGrad7L" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#4ADE80"/>
+      <stop offset="50%" stop-color="#22C55E"/>
+      <stop offset="100%" stop-color="#10B981"/>
+    </linearGradient>
+    <linearGradient id="amberGrad7L" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#F59E0B"/>
+      <stop offset="50%" stop-color="#FDE68A"/>
+      <stop offset="100%" stop-color="#F59E0B"/>
+    </linearGradient>
+    <linearGradient id="shieldFill7L" x1="50%" y1="0%" x2="50%" y2="100%">
+      <stop offset="0%" stop-color="#0C2115"/>
+      <stop offset="100%" stop-color="#040D08"/>
+    </linearGradient>
+    <radialGradient id="lensCore7L" cx="42%" cy="38%" r="58%">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.5"/>
+      <stop offset="45%" stop-color="#16A34A" stop-opacity="0.82"/>
+      <stop offset="85%" stop-color="#052E16" stop-opacity="0.96"/>
+      <stop offset="100%" stop-color="#020805" stop-opacity="1"/>
+    </radialGradient>
+    <clipPath id="irisClip7L">
+      <circle cx="0" cy="12" r="45"/>
+    </clipPath>
+  </defs>
+
+  <g transform="translate(512, 360)">
+    <polygon points="0,-245 210,-152 210,82 0,248 -210,82 -210,-152"
+             fill="url(#shieldFill7L)" stroke="url(#emeraldGrad7L)" stroke-width="14" stroke-linejoin="round"/>
+    <polygon points="0,-212 180,-132 180,68 0,214 -180,68 -180,-132"
+             fill="none" stroke="#4ADE80" stroke-opacity="0.32" stroke-width="3" stroke-linejoin="round"/>
+
+    <line x1="-152" y1="-26" x2="-66" y2="-26" stroke="#22C55E" stroke-opacity="0.45" stroke-width="3" stroke-linecap="round"/>
+    <line x1="66" y1="-26" x2="152" y2="-26" stroke="#22C55E" stroke-opacity="0.45" stroke-width="3" stroke-linecap="round"/>
+
+    <g transform="translate(0, -108)">
+      <rect x="-148" y="-34" width="88" height="10" rx="5" fill="url(#amberGrad7L)"/>
+      <rect x="60" y="-34" width="88" height="10" rx="5" fill="url(#amberGrad7L)"/>
+      <rect x="-114" y="-22" width="20" height="24" rx="4" fill="#F8FAFC"/>
+      <rect x="94" y="-22" width="20" height="24" rx="4" fill="#F8FAFC"/>
+      <path d="M-106,-6 L-36,10 L-28,24 L-110,6 Z" fill="#E2E8F0"/>
+      <path d="M106,-6 L36,10 L28,24 L110,6 Z" fill="#E2E8F0"/>
+      <polygon points="-44,-2 44,-2 56,16 32,32 -32,32 -56,16" fill="#FFFFFF"/>
+      <polygon points="-24,4 24,4 30,16 -30,16" fill="#0B1F14"/>
+      <circle cx="0" cy="10" r="6" fill="#F59E0B"/>
+      <path d="M-40,28 L-54,48 L-34,48" fill="none" stroke="#94A3B8" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M40,28 L54,48 L34,48" fill="none" stroke="#94A3B8" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+
+    <g fill="none" stroke-linecap="round">
+      <path d="M-24,-46 Q0,-32 24,-46" stroke="#38BDF8" stroke-width="4.5"/>
+      <path d="M-42,-32 Q0,-10 42,-32" stroke="#4ADE80" stroke-width="4" stroke-opacity="0.85"/>
+    </g>
+
+    <g transform="translate(0, 68)">
+      <path d="M-122,-26 L-72,-60 L72,-60 L122,-26 L104,36 L56,74 L-56,74 L-104,36 Z"
+            fill="#071910" stroke="#FFFFFF" stroke-width="7" stroke-linejoin="round"/>
+      <path d="M-72,-60 L72,-60 L90,-36 L-90,-36 Z" fill="#FFFFFF"/>
+      <circle cx="-82" cy="-12" r="7" fill="#F43F5E"/>
+      <circle cx="82" cy="-12" r="7" fill="#4ADE80"/>
+      <circle cx="0" cy="12" r="61" fill="#030B07" stroke="url(#emeraldGrad7L)" stroke-width="9"/>
+      <circle cx="0" cy="12" r="45" fill="url(#lensCore7L)" stroke="#86EFAC" stroke-width="2.5"/>
+      <g clip-path="url(#irisClip7L)" stroke="#04120A" stroke-width="5" stroke-linecap="round">
+        <line x1="-18" y1="-34" x2="40" y2="0"/>
+        <line x1="36" y1="-26" x2="14" y2="56"/>
+        <line x1="42" y1="30" x2="-34" y2="44"/>
+        <line x1="18" y1="58" x2="-40" y2="24"/>
+        <line x1="-36" y1="50" x2="-14" y2="-32"/>
+        <line x1="-42" y1="-6" x2="34" y2="-20"/>
+      </g>
+      <circle cx="0" cy="12" r="18" fill="#030A07" stroke="#4ADE80" stroke-width="3"/>
+      <circle cx="-7" cy="5" r="5.5" fill="#FFFFFF" fill-opacity="0.94"/>
+      <circle cx="7" cy="19" r="4" fill="#F59E0B"/>
+      <path d="M-28,76 L28,76 L18,98 L-18,98 Z" fill="url(#emeraldGrad7L)"/>
+    </g>
+  </g>
+
+  <text x="512" y="742" text-anchor="middle" font-family="'Space Grotesk', 'Segoe UI', Arial, sans-serif" font-weight="800" font-size="94" letter-spacing="4">
+    <tspan fill="#FFFFFF">MONITOR</tspan><tspan fill="#4ADE80">BOS</tspan>
+  </text>
+  <text x="512" y="798" text-anchor="middle" font-family="'Space Grotesk', 'Segoe UI', Arial, sans-serif" font-weight="600" font-size="27" letter-spacing="11" fill="#94A3B8">
+    CCTV &amp; DRONE COMMAND
+  </text>
+</svg>

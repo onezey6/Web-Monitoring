@@ -1,29 +1,30 @@
-# Rencana Revisi: Fix Panel HUD Transparan, Boost FPS (dari 9 FPS → Lancar), & Sinkronisasi Mode Tempur
+# Rencana Revisi: Pemasangan Logo Opsi 7 (Tactical Shield Drone + CCTV) ke Favicon Tab Browser & Halaman Web
 
-## 1. Diagnosis dari Screenshot `monitorbos.id/drone/simulator`
-Dari tangkapan layar yang dikirim, terdeteksi **3 hal penting**:
-1. **Mode Tempur Belum Muncul di `monitorbos.id`:** Halaman di server produksi masih memuat build sebelumnya (`c1238d5` / `?v=5`), belum menarik commit `4e4f92a` (`?v=6`) yang berisi tombol **`Mode Tempur`**.
-2. **Panel HUD Kiri, Kanan & Bawah Jadi Transparan Tembus Pandang:** Class warna arbitrary `bg-[#060d14]/82` belum dikompilasi ke bundle CSS Vite (`public/build`), sehingga panel tidak memiliki latar gelap dan teks sulit dibaca di atas Helipad putih & langit siang.
-3. **FPS Masih Terbaca `9 FPS`:** Ditemukan 2 beban tersembunyi yang belum tertangani:
-   - **`drone-dji-serial.js` memicu re-render Alpine.js DOM ~55×/detik** setiap kali paket USB remote masuk (`DJI USB OK (267)`).
-   - **Refleksi PBR `PMREMGenerator` (`scene.environment`)** aktif di semua preset (termasuk `HD` dan `Ringan`), sehingga GPU terintegrasi laptop / software WebGL harus menghitung lookup CubeUV PBR pada setiap pixel layar!
+## 1. Tujuan
+Mengubah ikon bola dunia standar browser di tab (`SYSTEM LOCKED // MONITORBOS...`) menjadi **Logo Nomor 7 (Tactical Shield: Drone + CCTV)** yang tajam, serta memasang aset logo resmi yang seragam di seluruh antarmuka web **MONITORBOS**.
 
 ---
 
-## 2. Rencana Perbaikan
+## 2. Rencana Implementasi
 
-### A. `public/js/drone-dji-serial.js` (`?v=5`)
-- Pisahkan jalur data stik (langsung ke engine 3D di 40 Hz tanpa biaya DOM) dari pembaruan status UI Alpine.js (dibatasi maksimal **4×/detik / 250ms**), sehingga koneksi USB Remote DJI tidak lagi memperlambat browser.
+### A. Aset Logo & Favicon Resmi dari Opsi 7 (`public/`)
+1. **`public/images/monitorbos-emblem.svg`:** Versi emblem perisai heksagonal murni (latar transparan, cropped rapi tanpa teks kecil) untuk dipakai di navbar, halaman Login, dan header laporan cetak A4.
+2. **`public/images/monitorbos-logo.svg`:** Versi lengkap (emblem + wordmark `MONITORBOS // CCTV & DRONE COMMAND`, latar transparan) untuk kebutuhan branding/cetak.
+3. **Paket Favicon Multi-Browser (`public/`):**
+   - `public/favicon.svg` — Favicon vector SVG tajam (otomatis jernih di Chrome, Edge, Firefox modern).
+   - `public/favicon-32x32.png` & `public/favicon-192x192.png` — Render PNG resolusi presisi untuk browser & PWA/bookmark.
+   - `public/apple-touch-icon.png` (`180×180`) — Ikon saat disimpan ke layar utama HP (iOS/Android).
+   - `public/favicon.ico` — Multi-size ICO (`16×16`, `32×32`, `48×48`) sebagai fallback klasik Chrome/Edge/Windows agar 100% langsung mengganti ikon bola dunia lama.
 
-### B. `public/js/drone-fpv-simulator.js` (`?v=7`)
-- **Nonaktifkan `PMREM` (`scene.environment = null`) di preset `Ringan` & `HD`** (hanya aktif di **`Ultra`**) — memangkas beban fragment shader GPU hingga **~55%** sementara tekstur Real-HD tetap terang & tajam.
-- **Tuning Ulang Preset untuk Laptop GPU Terintegrasi:**
-  - **`Ringan`:** DPR `0.85×`, tanpa shadow map, tanpa partikel, 4 awan → target lancar di semua laptop (bahkan tanpa GPU diskrit).
-  - **`HD` (Default):** DPR `1.0×` (resolusi native tajam), shadow ringan `512×512` frustum rapat `50m`, 8 awan, 24 partikel.
-  - **`Ultra`:** DPR `1.5×`, `PMREM` aktif, shadow `2048×2048`, 18 awan, 80 partikel.
-- **Auto-FPS Turbo:** Jika setelah 3 detik FPS di mode `HD` tetap `< 20 FPS`, otomatis menurunkan shadow ke mode `Ringan` agar langsung mulus tanpa perlu klik manual.
+### B. Pemasangan di Layout & Halaman Web (`resources/views/`)
+1. **`resources/views/layouts/app.blade.php`:** Pasang tag `<link rel="icon">` (`.svg`, `.png`, `.ico`, & `apple-touch-icon`) dengan cache-buster `?v=7` di dalam `<head>` agar otomatis tampil di tab browser seluruh halaman (**Login, Dashboard CCTV, Live Drone, Simulator, TV Wall, & Share Link**).
+2. **`resources/views/drone/report-print.blade.php`:** Pasang `<link rel="icon">` yang sama + emblem Opsi 7 di kop laporan cetak A4.
+3. **`resources/views/auth/login.blade.php`:** Tampilkan emblem **Logo Nomor 7** di samping judul `MONITORBOS COMMAND CENTER`.
+4. **`resources/views/dashboard.blade.php` & `resources/views/drone/index.blade.php`:** Pasang emblem **Logo Nomor 7** di kiri atas navbar utama agar identitas merek seragam di seluruh command center.
 
-### C. `resources/views/drone/simulator.blade.php` + `npm run build`
-- Pasang latar gelap solid eksplisit (`style="background-color: rgba(6, 13, 20, 0.88)"` untuk Mode Latihan dan `rgba(22, 7, 12, 0.90)` untuk Mode Tempur) agar seluruh panel HUD kiri, kanan, dan stik bawah selalu tajam terbaca.
-- Tambahkan tombol pintas **`TEMPUR`** juga di panel kanan sejajar `L1 L2 L3 L4` selain tombol **`Mode Tempur`** di bar atas agar langsung terlihat jelas.
-- Jalankan **`npm run build`** agar seluruh class Tailwind baru ikut terkompilasi ke `public/build/`, lalu bump versi script ke `drone-dji-serial.js?v=5` dan `drone-fpv-simulator.js?v=7`.
+---
+
+## 3. Verifikasi
+- Pastikan seluruh file favicon (`favicon.svg`, `favicon.ico`, `favicon-32x32.png`, `apple-touch-icon.png`) dan `public/images/monitorbos-emblem.svg` valid & ter-render tajam (cek visual hasil render PNG).
+- `php artisan view:cache`
+- `php artisan test --compact` (pastikan semua test eksisting tetap lulus 100%).
