@@ -4,25 +4,105 @@
 
 @section('content')
 <style>
+    /* Zero-flicker static HUD styles: uses data-active/data-connected instead of mutating class
+       so Tailwind Play CDN's MutationObserver never rewrites <style> tags during flight,
+       and avoids contain:paint / will-change:transform DirectComposition tile flicker over WebGL. */
     .sim-hud-layer {
-        isolation: isolate;
-        transform: translate3d(0, 0, 0);
-        -webkit-transform: translate3d(0, 0, 0);
-        will-change: transform;
-        backface-visibility: hidden;
-        -webkit-backface-visibility: hidden;
         -webkit-font-smoothing: antialiased;
-        text-rendering: geometricPrecision;
-        contain: layout style paint;
     }
     .sim-cockpit button:focus {
         outline: none;
+    }
+    .sim-pill {
+        color: #cbd5e1;
+        background-color: transparent;
+    }
+    .sim-pill:hover { color: #ffffff; }
+    .sim-pill-emerald { color: #6ee7b7; }
+    .sim-pill-emerald[data-active="1"] { background-color: #10b981; color: #020617; }
+    .sim-pill-cyan[data-active="1"] { background-color: #22c55e; color: #020617; }
+    .sim-pill-rose { color: #fda4af; }
+    .sim-pill-rose[data-active="1"] { background-color: #e11d48; color: #ffffff; }
+
+    .sim-usb-btn {
+        border-color: rgba(251, 191, 36, 0.7);
+        background-color: rgba(245, 158, 11, 0.2);
+        color: #fde68a;
+    }
+    .sim-usb-btn:hover { background-color: rgba(245, 158, 11, 0.32); }
+    .sim-usb-btn[data-connected="1"] {
+        border-color: #34d399;
+        background-color: rgba(16, 185, 129, 0.25);
+        color: #a7f3d0;
+    }
+
+    .sim-pad-btn {
+        border-color: rgba(34, 197, 94, 0.5);
+        background-color: rgba(34, 197, 94, 0.15);
+        color: #a7f3d0;
+    }
+    .sim-pad-btn:hover { background-color: rgba(34, 197, 94, 0.25); }
+    .sim-pad-btn[data-connected="1"] {
+        border-color: #34d399;
+        background-color: rgba(16, 185, 129, 0.22);
+        color: #6ee7b7;
+    }
+
+    .sim-dot-amber { background-color: #fbbf24; }
+    .sim-dot-cyan { background-color: #4ade80; }
+    .sim-dot-amber[data-connected="1"],
+    .sim-dot-cyan[data-connected="1"] { background-color: #34d399; }
+
+    .sim-sfx-btn {
+        border-color: #334155;
+        background-color: transparent;
+        color: #94a3b8;
+    }
+    .sim-sfx-btn:hover { color: #ffffff; }
+    .sim-sfx-btn[data-active="1"] {
+        border-color: rgba(16, 185, 129, 0.65);
+        background-color: rgba(16, 185, 129, 0.18);
+        color: #6ee7b7;
+    }
+
+    .sim-opt {
+        border-color: #2a3b31;
+        background-color: #0e1915;
+        color: #d2e1d7;
+    }
+    .sim-opt:hover { background-color: #182a23; color: #ffffff; }
+    .sim-opt-cyan[data-active="1"] { border-color: #4ade80; background-color: rgba(34, 197, 94, 0.28); color: #ffffff; font-weight: 700; }
+    .sim-opt-emerald[data-active="1"] { border-color: #34d399; background-color: rgba(16, 185, 129, 0.28); color: #a7f3d0; font-weight: 700; }
+    .sim-opt-amber { color: #fcd34d; }
+    .sim-opt-amber[data-active="1"] { border-color: #fbbf24; background-color: rgba(245, 158, 11, 0.30); color: #fef3c7; font-weight: 700; }
+    .sim-opt-rose[data-active="1"] { border-color: #fb7185; background-color: rgba(244, 63, 94, 0.30); color: #ffe4e6; font-weight: 700; }
+    .sim-opt-sky[data-active="1"] { border-color: #38bdf8; background-color: rgba(14, 165, 233, 0.30); color: #ffffff; font-weight: 700; }
+    .sim-opt-indigo[data-active="1"] { border-color: #818cf8; background-color: rgba(99, 102, 241, 0.30); color: #e0e7ff; font-weight: 700; }
+    .sim-opt-slate[data-active="1"] { border-color: #cbd5e1; background-color: rgba(100, 116, 139, 0.35); color: #ffffff; font-weight: 700; }
+
+    .sim-chip {
+        border-color: #334155;
+        background-color: #0f172a;
+        color: #94a3b8;
+    }
+    .sim-chip-amber[data-active="1"] { border-color: #fbbf24; background-color: rgba(245, 158, 11, 0.25); color: #fde68a; }
+    .sim-chip-cyan[data-active="1"] { border-color: #4ade80; background-color: rgba(34, 197, 94, 0.25); color: #a7f3d0; }
+
+    .sim-arm-btn {
+        border-color: #475569;
+        background-color: #1e293b;
+        color: #e2e8f0;
+    }
+    .sim-arm-btn[data-active="1"] {
+        border-color: #fb7185;
+        background-color: #e11d48;
+        color: #ffffff;
     }
 </style>
 <script defer src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js" integrity="sha384-qOkzR5Ke/XkQxuGVJ9hpFEpDlcoLtWwVYhnJf06cLIZa2vaIptSqaubivErzmD5O" crossorigin="anonymous"></script>
 <script defer src="{{ asset('js/drone-dji-serial.js') }}?v=4"></script>
 <script defer src="{{ asset('js/drone-sim-cinematic-fx.js') }}?v=3"></script>
-<script defer src="{{ asset('js/drone-fpv-simulator.js') }}?v=19"></script>
+<script defer src="{{ asset('js/drone-fpv-simulator.js') }}?v=20"></script>
 
 <div x-data="droneSimulatorPage()"
      x-init="init()"
@@ -52,18 +132,18 @@
         {{-- Flight Mode Switcher --}}
         <div class="inline-flex items-center rounded-lg border border-slate-700 bg-black/60 p-0.5 font-mono text-[11px] shrink-0">
             <button type="button" @click.prevent="setFlightMode('mavic_gps')"
-                    class="px-2.5 py-1 rounded-md font-bold transition-colors cursor-pointer"
-                    :class="state.flightMode === 'mavic_gps' ? 'bg-emerald-500 text-slate-950' : 'text-slate-300 hover:text-white'">
+                    class="sim-pill sim-pill-emerald px-2.5 py-1 rounded-md font-bold cursor-pointer"
+                    :data-active="state.flightMode === 'mavic_gps' ? '1' : '0'">
                 Mavic GPS
             </button>
             <button type="button" @click.prevent="setFlightMode('fpv_angle')"
-                    class="px-2.5 py-1 rounded-md font-bold transition-colors cursor-pointer"
-                    :class="state.flightMode === 'fpv_angle' ? 'bg-cyan-500 text-slate-950' : 'text-slate-300 hover:text-white'">
+                    class="sim-pill sim-pill-cyan px-2.5 py-1 rounded-md font-bold cursor-pointer"
+                    :data-active="state.flightMode === 'fpv_angle' ? '1' : '0'">
                 FPV Angle
             </button>
             <button type="button" @click.prevent="setFlightMode('fpv_acro')"
-                    class="px-2.5 py-1 rounded-md font-bold transition-colors cursor-pointer"
-                    :class="state.flightMode === 'fpv_acro' ? 'bg-rose-500 text-white' : 'text-slate-300 hover:text-white'">
+                    class="sim-pill sim-pill-rose px-2.5 py-1 rounded-md font-bold cursor-pointer"
+                    :data-active="state.flightMode === 'fpv_acro' ? '1' : '0'">
                 FPV Acro
             </button>
         </div>
@@ -74,18 +154,18 @@
             <div class="inline-flex items-center rounded-lg border border-slate-700 bg-black/60 p-0.5 text-[11px]">
                 <button type="button" @click.prevent="setSimMode('beginner')"
                         title="Sekolah Pilot Pemula — 7 Tahap Panduan Interaktif Step-by-Step"
-                        class="px-2 py-1 rounded-md font-bold transition-colors cursor-pointer"
-                        :class="state.simMode === 'beginner' ? 'bg-emerald-500 text-slate-950 shadow' : 'text-emerald-300 hover:text-white'">
+                        class="sim-pill sim-pill-emerald px-2 py-1 rounded-md font-bold cursor-pointer"
+                        :data-active="state.simMode === 'beginner' ? '1' : '0'">
                     Pemula
                 </button>
                 <button type="button" @click.prevent="setSimMode('training')"
-                        class="px-2 py-1 rounded-md font-bold transition-colors cursor-pointer"
-                        :class="state.simMode === 'training' ? 'bg-cyan-500 text-slate-950' : 'text-slate-300 hover:text-white'">
+                        class="sim-pill sim-pill-cyan px-2 py-1 rounded-md font-bold cursor-pointer"
+                        :data-active="state.simMode === 'training' ? '1' : '0'">
                     Latihan
                 </button>
                 <button type="button" @click.prevent="setSimMode('combat')"
-                        class="px-2 py-1 rounded-md font-bold transition-colors cursor-pointer"
-                        :class="state.simMode === 'combat' ? 'bg-rose-600 text-white shadow' : 'text-rose-300 hover:text-white'">
+                        class="sim-pill sim-pill-rose px-2 py-1 rounded-md font-bold cursor-pointer"
+                        :data-active="state.simMode === 'combat' ? '1' : '0'">
                     Mode Tempur
                 </button>
             </div>
@@ -102,27 +182,23 @@
 
             <button type="button" @click.prevent="connectDjiUsb(true)"
                     title="Hubungkan langsung Remote DJI Mavic 2 Enterprise via Kabel USB (Web Serial Chrome/Edge)"
-                    class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border font-bold text-[11px] transition-colors cursor-pointer"
-                    :class="djiSerial.connected
-                        ? 'border-emerald-400 bg-emerald-500/25 text-emerald-200'
-                        : 'border-amber-400/70 bg-amber-500/20 hover:bg-amber-500/35 text-amber-200'">
-                <span class="w-2 h-2 rounded-full" :class="djiSerial.connected ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'"></span>
+                    class="sim-usb-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border font-bold text-[11px] cursor-pointer tabular-nums"
+                    :data-connected="djiSerial.connected ? '1' : '0'">
+                <span class="sim-dot-amber w-2 h-2 rounded-full" :data-connected="djiSerial.connected ? '1' : '0'"></span>
                 <span x-text="djiSerial.connected ? ('DJI USB OK (' + djiSerial.stickFramesRx + ')') : 'Colok Remote DJI'"></span>
             </button>
 
             <button type="button" @click.prevent="remoteModalOpen = true"
-                    class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border font-bold text-[11px] transition-colors cursor-pointer"
-                    :class="state.gamepad.connected
-                        ? 'border-emerald-400 bg-emerald-500/20 text-emerald-300'
-                        : 'border-cyan-500/50 bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-200'">
-                <span class="w-2 h-2 rounded-full" :class="state.gamepad.connected ? 'bg-emerald-400 animate-pulse' : 'bg-cyan-400'"></span>
+                    class="sim-pad-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border font-bold text-[11px] cursor-pointer"
+                    :data-connected="state.gamepad.connected ? '1' : '0'">
+                <span class="sim-dot-cyan w-2 h-2 rounded-full" :data-connected="state.gamepad.connected ? '1' : '0'"></span>
                 <span x-text="state.gamepad.connected ? 'Kalibrasi OK' : 'Setup Remote'"></span>
             </button>
 
             <button type="button" @click.prevent="toggleSound()"
                     :title="soundOn ? 'Matikan Suara Motor' : 'Aktifkan Suara Motor Drone'"
-                    class="px-2.5 py-1.5 rounded-lg border text-[11px] font-bold cursor-pointer"
-                    :class="soundOn ? 'border-emerald-500/60 bg-emerald-500/15 text-emerald-300' : 'border-slate-700 text-slate-400 hover:text-white'"
+                    class="sim-sfx-btn px-2.5 py-1.5 rounded-lg border text-[11px] font-bold cursor-pointer"
+                    :data-active="soundOn ? '1' : '0'"
                     x-text="soundOn ? 'SFX ON' : 'SFX OFF'"></button>
 
             <button type="button" @click.prevent="enterRealFullscreen()"
@@ -143,11 +219,9 @@
     </header>
 
     {{-- MAIN 3D FLIGHT VIEWPORT --}}
-    <main class="relative flex-1 min-h-0 overflow-hidden bg-[#08131d]">
-        {{-- Three.js WebGL Mount (isolated GPU layer, zero CSS filter so overlapping HUD text never blinks) --}}
-        <div x-ref="simContainer"
-             class="absolute inset-0 w-full h-full z-0"
-             style="isolation: isolate; transform: translate3d(0, 0, 0);"></div>
+    <main class="relative flex-1 min-h-0 overflow-hidden bg-[#08131d]" style="isolation: isolate;">
+        {{-- Three.js WebGL Mount --}}
+        <div x-ref="simContainer" class="absolute inset-0 w-full h-full z-0"></div>
 
         {{-- Zero-cost static CSS FPV Optical Vignette (replaces per-frame Canvas2D radial gradient) --}}
         <div x-show="state.cameraView === 'fpv'"
@@ -155,8 +229,7 @@
              style="background: radial-gradient(circle at center, rgba(0,0,0,0) 46%, rgba(0,0,0,0.08) 76%, rgba(0,0,0,0.42) 100%);"></div>
 
         {{-- Artificial Horizon & Gate Indicator Canvas --}}
-        <canvas x-ref="osdCanvas" class="absolute inset-0 w-full h-full pointer-events-none z-10"
-                style="transform: translate3d(0, 0, 0);"></canvas>
+        <canvas x-ref="osdCanvas" class="absolute inset-0 w-full h-full pointer-events-none z-10"></canvas>
 
         {{-- Loading Notice --}}
         <div x-show="!engineReady" class="absolute inset-0 z-30 flex items-center justify-center bg-[#060D14]/95">
@@ -231,7 +304,7 @@
                 </div>
 
                 <div x-show="leftHudOpen" class="space-y-2">
-                <div class="grid grid-cols-2 gap-1.5">
+                <div class="grid grid-cols-2 gap-1.5 tabular-nums">
                     <div class="rounded-lg border border-slate-700/80 px-2 py-1.5" style="background-color: #0f1a24;">
                         <div class="text-[9px] text-slate-300 font-semibold">TINGGI (ALT)</div>
                         <div class="text-sm font-bold text-white" x-text="state.altitude + ' m'"></div>
@@ -258,14 +331,14 @@
                     <div class="text-[9px] text-slate-300 font-semibold tracking-wide">SUDUT KAMERA [C]</div>
                     <div class="grid grid-cols-3 gap-1 text-[10px]">
                         <button type="button" @click.prevent="setCameraView('fpv')"
-                                class="py-1 rounded border transition-colors cursor-pointer"
-                                :class="state.cameraView === 'fpv' ? 'border-cyan-400 bg-cyan-500/30 text-white font-bold shadow-sm' : 'border-slate-700 bg-slate-900/80 text-slate-200 hover:bg-slate-800 hover:text-white'">FPV</button>
+                                class="sim-opt sim-opt-cyan py-1 rounded border cursor-pointer"
+                                :data-active="state.cameraView === 'fpv' ? '1' : '0'">FPV</button>
                         <button type="button" @click.prevent="setCameraView('chase')"
-                                class="py-1 rounded border transition-colors cursor-pointer"
-                                :class="state.cameraView === 'chase' ? 'border-cyan-400 bg-cyan-500/30 text-white font-bold shadow-sm' : 'border-slate-700 bg-slate-900/80 text-slate-200 hover:bg-slate-800 hover:text-white'">3D</button>
+                                class="sim-opt sim-opt-cyan py-1 rounded border cursor-pointer"
+                                :data-active="state.cameraView === 'chase' ? '1' : '0'">3D</button>
                         <button type="button" @click.prevent="setCameraView('los')"
-                                class="py-1 rounded border transition-colors cursor-pointer"
-                                :class="state.cameraView === 'los' ? 'border-cyan-400 bg-cyan-500/30 text-white font-bold shadow-sm' : 'border-slate-700 bg-slate-900/80 text-slate-200 hover:bg-slate-800 hover:text-white'">LOS</button>
+                                class="sim-opt sim-opt-cyan py-1 rounded border cursor-pointer"
+                                :data-active="state.cameraView === 'los' ? '1' : '0'">LOS</button>
                     </div>
                 </div>
 
@@ -274,21 +347,21 @@
                     <div class="text-[9px] text-slate-300 font-semibold tracking-wide">SPEED MAVIC 2</div>
                     <div class="grid grid-cols-3 gap-1 text-[10px]">
                         <button type="button" @click.prevent="setMavicTier('tripod')"
-                                class="py-1 rounded border transition-colors cursor-pointer"
-                                :class="state.mavicSpeedTier === 'tripod' ? 'border-emerald-400 bg-emerald-500/30 text-emerald-200 font-bold shadow-sm' : 'border-slate-700 bg-slate-900/80 text-slate-200 hover:bg-slate-800 hover:text-white'">Tripod</button>
+                                class="sim-opt sim-opt-emerald py-1 rounded border cursor-pointer"
+                                :data-active="state.mavicSpeedTier === 'tripod' ? '1' : '0'">Tripod</button>
                         <button type="button" @click.prevent="setMavicTier('normal')"
-                                class="py-1 rounded border transition-colors cursor-pointer"
-                                :class="state.mavicSpeedTier === 'normal' ? 'border-emerald-400 bg-emerald-500/30 text-emerald-200 font-bold shadow-sm' : 'border-slate-700 bg-slate-900/80 text-slate-200 hover:bg-slate-800 hover:text-white'">P-GPS</button>
+                                class="sim-opt sim-opt-emerald py-1 rounded border cursor-pointer"
+                                :data-active="state.mavicSpeedTier === 'normal' ? '1' : '0'">P-GPS</button>
                         <button type="button" @click.prevent="setMavicTier('sport')"
-                                class="py-1 rounded border transition-colors cursor-pointer"
-                                :class="state.mavicSpeedTier === 'sport' ? 'border-amber-400 bg-amber-500/30 text-amber-200 font-bold shadow-sm' : 'border-slate-700 bg-slate-900/80 text-slate-200 hover:bg-slate-800 hover:text-white'">Sport</button>
+                                class="sim-opt sim-opt-amber py-1 rounded border cursor-pointer"
+                                :data-active="state.mavicSpeedTier === 'sport' ? '1' : '0'">Sport</button>
                     </div>
                 </div>
 
                 <div x-show="state.flightMode !== 'mavic_gps'" x-cloak class="pt-1 space-y-1">
                     <div class="flex justify-between text-[9px] text-slate-300 font-semibold tracking-wide">
                         <span>CAMERA UPTILT FPV</span>
-                        <span class="text-amber-300" x-text="state.fpvUptiltDeg + '°'"></span>
+                        <span class="text-amber-300 tabular-nums" x-text="state.fpvUptiltDeg + '°'"></span>
                     </div>
                     <input type="range" min="0" max="40" step="2" :value="state.fpvUptiltDeg"
                            @input="setFpvUptilt($event.target.value)"
@@ -300,14 +373,14 @@
                     <div class="text-[9px] text-slate-300 font-semibold tracking-wide">SIMULASI ANGIN LAPANGAN</div>
                     <div class="grid grid-cols-3 gap-1 text-[10px]">
                         <button type="button" @click.prevent="setWind(0)"
-                                class="py-1 rounded border transition-colors cursor-pointer"
-                                :class="state.windLevel === 0 ? 'border-cyan-400 bg-cyan-500/30 text-white font-bold shadow-sm' : 'border-slate-700 bg-slate-900/80 text-slate-200 hover:bg-slate-800 hover:text-white'">0 m/s</button>
+                                class="sim-opt sim-opt-cyan py-1 rounded border cursor-pointer"
+                                :data-active="state.windLevel === 0 ? '1' : '0'">0 m/s</button>
                         <button type="button" @click.prevent="setWind(4)"
-                                class="py-1 rounded border transition-colors cursor-pointer"
-                                :class="state.windLevel === 4 ? 'border-amber-400 bg-amber-500/30 text-amber-200 font-bold shadow-sm' : 'border-slate-700 bg-slate-900/80 text-slate-200 hover:bg-slate-800 hover:text-white'">4 m/s</button>
+                                class="sim-opt sim-opt-amber py-1 rounded border cursor-pointer"
+                                :data-active="state.windLevel === 4 ? '1' : '0'">4 m/s</button>
                         <button type="button" @click.prevent="setWind(9)"
-                                class="py-1 rounded border transition-colors cursor-pointer"
-                                :class="state.windLevel === 9 ? 'border-rose-400 bg-rose-500/30 text-rose-200 font-bold shadow-sm' : 'border-slate-700 bg-slate-900/80 text-slate-200 hover:bg-slate-800 hover:text-white'">9 m/s</button>
+                                class="sim-opt sim-opt-rose py-1 rounded border cursor-pointer"
+                                :data-active="state.windLevel === 9 ? '1' : '0'">9 m/s</button>
                     </div>
                 </div>
 
@@ -316,14 +389,14 @@
                     <div class="text-[9px] text-slate-300 font-semibold tracking-wide">WAKTU / SUASANA</div>
                     <div class="grid grid-cols-3 gap-1 text-[10px]">
                         <button type="button" @click.prevent="setTimeOfDay('day')"
-                                class="py-1 rounded border transition-colors cursor-pointer"
-                                :class="state.timeOfDay === 'day' ? 'border-sky-400 bg-sky-500/30 text-white font-bold shadow-sm' : 'border-slate-700 bg-slate-900/80 text-slate-200 hover:bg-slate-800 hover:text-white'">Siang</button>
+                                class="sim-opt sim-opt-sky py-1 rounded border cursor-pointer"
+                                :data-active="state.timeOfDay === 'day' ? '1' : '0'">Siang</button>
                         <button type="button" @click.prevent="setTimeOfDay('sunset')"
-                                class="py-1 rounded border transition-colors cursor-pointer"
-                                :class="state.timeOfDay === 'sunset' ? 'border-amber-400 bg-amber-500/30 text-amber-200 font-bold shadow-sm' : 'border-slate-700 bg-slate-900/80 text-slate-200 hover:bg-slate-800 hover:text-white'">Sore</button>
+                                class="sim-opt sim-opt-amber py-1 rounded border cursor-pointer"
+                                :data-active="state.timeOfDay === 'sunset' ? '1' : '0'">Sore</button>
                         <button type="button" @click.prevent="setTimeOfDay('night')"
-                                class="py-1 rounded border transition-colors cursor-pointer"
-                                :class="state.timeOfDay === 'night' ? 'border-indigo-400 bg-indigo-500/30 text-indigo-200 font-bold shadow-sm' : 'border-slate-700 bg-slate-900/80 text-slate-200 hover:bg-slate-800 hover:text-white'">Malam</button>
+                                class="sim-opt sim-opt-indigo py-1 rounded border cursor-pointer"
+                                :data-active="state.timeOfDay === 'night' ? '1' : '0'">Malam</button>
                     </div>
                 </div>
 
@@ -332,20 +405,20 @@
                     <div class="flex items-center justify-between text-[9px] text-slate-300 font-semibold tracking-wide">
                         <span>KUALITAS GRAFIK</span>
                         <button type="button" @click.prevent="realCamFilter = !realCamFilter; toggleRealCamOptics()"
-                                class="px-1.5 py-0.5 rounded border text-[9px] font-bold cursor-pointer transition-colors"
-                                :class="realCamFilter ? 'border-amber-400 bg-amber-500/25 text-amber-200' : 'border-slate-700 bg-slate-900 text-slate-400'"
+                                class="sim-chip sim-chip-amber px-1.5 py-0.5 rounded border text-[9px] font-bold cursor-pointer"
+                                :data-active="realCamFilter ? '1' : '0'"
                                 x-text="realCamFilter ? 'OPTIK: REAL' : 'OPTIK: VIVID'"></button>
                     </div>
                     <div class="grid grid-cols-3 gap-1 text-[10px]">
                         <button type="button" @click.prevent="setQuality('low')"
-                                class="py-1 rounded border transition-colors cursor-pointer"
-                                :class="state.quality === 'low' ? 'border-slate-300 bg-slate-500/35 text-white font-bold shadow-sm' : 'border-slate-700 bg-slate-900/80 text-slate-200 hover:bg-slate-800 hover:text-white'">Ringan</button>
+                                class="sim-opt sim-opt-slate py-1 rounded border cursor-pointer"
+                                :data-active="state.quality === 'low' ? '1' : '0'">Ringan</button>
                         <button type="button" @click.prevent="setQuality('hd')"
-                                class="py-1 rounded border transition-colors cursor-pointer"
-                                :class="state.quality === 'hd' ? 'border-emerald-400 bg-emerald-500/30 text-emerald-200 font-bold shadow-sm' : 'border-slate-700 bg-slate-900/80 text-slate-200 hover:bg-slate-800 hover:text-white'">HD</button>
+                                class="sim-opt sim-opt-emerald py-1 rounded border cursor-pointer"
+                                :data-active="state.quality === 'hd' ? '1' : '0'">HD</button>
                         <button type="button" @click.prevent="setQuality('ultra')"
-                                class="py-1 rounded border transition-colors cursor-pointer"
-                                :class="state.quality === 'ultra' ? 'border-cyan-400 bg-cyan-500/30 text-cyan-200 font-bold shadow-sm' : 'border-slate-700 bg-slate-900/80 text-slate-200 hover:bg-slate-800 hover:text-white'">Ultra</button>
+                                class="sim-opt sim-opt-cyan py-1 rounded border cursor-pointer"
+                                :data-active="state.quality === 'ultra' ? '1' : '0'">Ultra</button>
                     </div>
                 </div>
 
@@ -354,23 +427,23 @@
                     <div class="flex items-center justify-between text-[9px] text-slate-300 font-semibold tracking-wide">
                         <span>COLOUR GRADE</span>
                         <button type="button" @click.prevent="toggleMotionBlur()"
-                                class="px-1.5 py-0.5 rounded border text-[9px] font-bold cursor-pointer transition-colors"
-                                :class="state.motionBlurEnabled ? 'border-cyan-400 bg-cyan-500/25 text-cyan-200' : 'border-slate-700 bg-slate-900 text-slate-400'"
+                                class="sim-chip sim-chip-cyan px-1.5 py-0.5 rounded border text-[9px] font-bold cursor-pointer"
+                                :data-active="state.motionBlurEnabled ? '1' : '0'"
                                 x-text="state.motionBlurEnabled ? 'M.BLUR: ON' : 'M.BLUR: OFF'"></button>
                     </div>
                     <div class="grid grid-cols-2 gap-1 text-[10px]">
                         <button type="button" @click.prevent="setColorGrade('cinematic')"
-                                class="py-1 rounded border transition-colors cursor-pointer"
-                                :class="state.colorGrade === 'cinematic' ? 'border-amber-400 bg-amber-500/30 text-amber-200 font-bold shadow-sm' : 'border-slate-700 bg-slate-900/80 text-slate-200 hover:bg-slate-800 hover:text-white'">Sinematik</button>
+                                class="sim-opt sim-opt-amber py-1 rounded border cursor-pointer"
+                                :data-active="state.colorGrade === 'cinematic' ? '1' : '0'">Sinematik</button>
                         <button type="button" @click.prevent="setColorGrade('tactical')"
-                                class="py-1 rounded border transition-colors cursor-pointer"
-                                :class="state.colorGrade === 'tactical' ? 'border-emerald-400 bg-emerald-500/30 text-emerald-200 font-bold shadow-sm' : 'border-slate-700 bg-slate-900/80 text-slate-200 hover:bg-slate-800 hover:text-white'">Taktis FPV</button>
+                                class="sim-opt sim-opt-emerald py-1 rounded border cursor-pointer"
+                                :data-active="state.colorGrade === 'tactical' ? '1' : '0'">Taktis FPV</button>
                         <button type="button" @click.prevent="setColorGrade('natural')"
-                                class="py-1 rounded border transition-colors cursor-pointer"
-                                :class="state.colorGrade === 'natural' ? 'border-sky-400 bg-sky-500/30 text-sky-200 font-bold shadow-sm' : 'border-slate-700 bg-slate-900/80 text-slate-200 hover:bg-slate-800 hover:text-white'">Natural</button>
+                                class="sim-opt sim-opt-sky py-1 rounded border cursor-pointer"
+                                :data-active="state.colorGrade === 'natural' ? '1' : '0'">Natural</button>
                         <button type="button" @click.prevent="setColorGrade('dramatic')"
-                                class="py-1 rounded border transition-colors cursor-pointer"
-                                :class="state.colorGrade === 'dramatic' ? 'border-rose-400 bg-rose-500/30 text-rose-200 font-bold shadow-sm' : 'border-slate-700 bg-slate-900/80 text-slate-200 hover:bg-slate-800 hover:text-white'">Dramatis</button>
+                                class="sim-opt sim-opt-rose py-1 rounded border cursor-pointer"
+                                :data-active="state.colorGrade === 'dramatic' ? '1' : '0'">Dramatis</button>
                     </div>
                 </div>
                 </div>
@@ -479,7 +552,7 @@
                                 x-text="rightHudOpen ? '−' : '+'"></button>
                     </div>
                 </div>
-                <div x-show="rightHudOpen" class="space-y-1.5">
+                <div x-show="rightHudOpen" class="space-y-1.5 tabular-nums">
                 <div class="text-[10px] font-bold text-white leading-snug" x-text="state.levelTitle"></div>
                 <div class="text-[9px] text-slate-300 leading-snug pb-1 border-b border-slate-700/80" x-text="state.levelSubtitle"></div>
 
@@ -503,21 +576,21 @@
                 {{-- Quick Level Switch Buttons --}}
                 <div class="pt-1.5 border-t border-slate-700/80 grid grid-cols-5 gap-1 text-[10px]">
                     <button type="button" @click.prevent="setArena('training')"
-                            class="py-1 rounded border transition-colors cursor-pointer"
-                            :class="state.arena === 'training' ? 'border-emerald-400 bg-emerald-500/30 text-white font-bold' : 'border-slate-700 bg-slate-900/80 text-slate-200 hover:bg-slate-800 hover:text-white'">L1</button>
+                            class="sim-opt sim-opt-emerald py-1 rounded border cursor-pointer"
+                            :data-active="state.arena === 'training' ? '1' : '0'">L1</button>
                     <button type="button" @click.prevent="setArena('city')"
-                            class="py-1 rounded border transition-colors cursor-pointer"
-                            :class="state.arena === 'city' ? 'border-emerald-400 bg-emerald-500/30 text-white font-bold' : 'border-slate-700 bg-slate-900/80 text-slate-200 hover:bg-slate-800 hover:text-white'">L2</button>
+                            class="sim-opt sim-opt-emerald py-1 rounded border cursor-pointer"
+                            :data-active="state.arena === 'city' ? '1' : '0'">L2</button>
                     <button type="button" @click.prevent="setArena('coastal')"
-                            class="py-1 rounded border transition-colors cursor-pointer"
-                            :class="state.arena === 'coastal' ? 'border-emerald-400 bg-emerald-500/30 text-white font-bold' : 'border-slate-700 bg-slate-900/80 text-slate-200 hover:bg-slate-800 hover:text-white'">L3</button>
+                            class="sim-opt sim-opt-emerald py-1 rounded border cursor-pointer"
+                            :data-active="state.arena === 'coastal' ? '1' : '0'">L3</button>
                     <button type="button" @click.prevent="setArena('mountain')"
-                            class="py-1 rounded border transition-colors cursor-pointer"
-                            :class="state.arena === 'mountain' ? 'border-emerald-400 bg-emerald-500/30 text-white font-bold' : 'border-slate-700 bg-slate-900/80 text-slate-200 hover:bg-slate-800 hover:text-white'">L4</button>
+                            class="sim-opt sim-opt-emerald py-1 rounded border cursor-pointer"
+                            :data-active="state.arena === 'mountain' ? '1' : '0'">L4</button>
                     <button type="button" @click.prevent="setArena('gegana')"
                             title="Level 5: Mako Gegana Kelapa Dua (Lapangan Satbantek, Satya Haprabu & Lapangan Tembak)"
-                            class="py-1 rounded border transition-colors cursor-pointer"
-                            :class="state.arena === 'gegana' ? 'border-amber-400 bg-amber-500/35 text-amber-100 font-bold' : 'border-slate-700 bg-slate-900/80 text-amber-300 hover:bg-slate-800 hover:text-white'">L5</button>
+                            class="sim-opt sim-opt-amber py-1 rounded border cursor-pointer"
+                            :data-active="state.arena === 'gegana' ? '1' : '0'">L5</button>
                 </div>
                 </div>
             </div>
@@ -556,8 +629,8 @@
                 {{-- Combat Action Controls --}}
                 <div class="pt-1.5 border-t border-rose-900/60 space-y-1.5">
                     <button type="button" @click.prevent="toggleArmed()"
-                            class="w-full py-1.5 rounded-lg border font-bold text-[10px] transition-colors cursor-pointer"
-                            :class="state.armed ? 'border-rose-400 bg-rose-600/90 text-white' : 'border-slate-600 bg-slate-800/90 text-slate-200'"
+                            class="sim-arm-btn w-full py-1.5 rounded-lg border font-bold text-[10px] cursor-pointer"
+                            :data-active="state.armed ? '1' : '0'"
                             x-text="state.armed ? '● ARMED: KAMIKAZE AKTIF [F]' : '○ SAFE MODE (KLIK ARM) [F]'"></button>
 
                     <div class="grid grid-cols-2 gap-1.5 text-[10px]">
@@ -637,9 +710,9 @@
         <div x-show="state.simMode === 'combat' && state.missionStatus !== 'active'" x-cloak
              class="absolute inset-0 z-30 bg-black/65 flex items-center justify-center p-4">
             <div class="rounded-2xl bg-slate-950/95 border-2 p-6 max-w-md text-center font-mono space-y-3 shadow-2xl"
-                 :class="state.missionStatus === 'victory' ? 'border-emerald-400' : 'border-rose-500'">
+                 :style="{ borderColor: state.missionStatus === 'victory' ? '#34d399' : '#f43f5e' }">
                 <div class="text-lg font-black"
-                     :class="state.missionStatus === 'victory' ? 'text-emerald-400' : 'text-rose-400'"
+                     :style="{ color: state.missionStatus === 'victory' ? '#34d399' : '#fb7185' }"
                      x-text="state.missionStatus === 'victory' ? ('MISI WAVE ' + state.combatWave + ' BERHASIL!') : 'UNIT DRONE FPV HABIS'"></div>
                 <p class="text-xs text-slate-200"
                    x-text="'Target dihancurkan: ' + state.targetsDestroyed + ' / ' + state.totalCombatTargets + ' · Total Skor: ' + state.combatScore"></p>
@@ -762,9 +835,11 @@
 
             {{-- Live Detection Status --}}
             <div class="rounded-xl border p-3.5 font-mono text-xs space-y-2"
-                 :class="state.gamepad.connected ? 'border-emerald-500/50 bg-emerald-500/10' : 'border-amber-500/40 bg-amber-500/10'">
+                 :style="state.gamepad.connected
+                     ? { borderColor: 'rgba(16,185,129,0.5)', backgroundColor: 'rgba(16,185,129,0.1)' }
+                     : { borderColor: 'rgba(245,158,11,0.4)', backgroundColor: 'rgba(245,158,11,0.1)' }">
                 <div class="flex items-center justify-between">
-                    <span class="font-bold" :class="state.gamepad.connected ? 'text-emerald-300' : 'text-amber-300'"
+                    <span class="font-bold" :style="{ color: state.gamepad.connected ? '#6ee7b7' : '#fcd34d' }"
                           x-text="state.gamepad.connected ? '● REMOTE USB TERDETEKSI' : '○ BELUM ADA GAMEPAD / REMOTE TERDETEKSI'"></span>
                     <span class="text-[10px] text-slate-400" x-show="state.gamepad.connected" x-text="state.gamepad.axes.length + ' Axis'"></span>
                 </div>
@@ -1020,9 +1095,29 @@ function droneSimulatorPage() {
                         this.initError = 'WebGL tidak tersedia di browser ini.';
                     }
                     if (window.DjiSerialController) {
+                        let lastDjiUiSync = 0;
                         djiDriver = new window.DjiSerialController((status) => {
-                            this.djiSerial = status;
+                            // Always deliver raw stick axes to 3D engine at full 40 Hz (zero latency)
                             simEngine?.setSerialRemoteInput(status.connected, status.portLabel, status.axes);
+                            // Throttle Alpine DOM updates to 400ms (or immediately on connect/disconnect/error)
+                            // and patch fields in-place so header never repaints 55x/sec!
+                            const now = performance.now();
+                            const stateChanged =
+                                this.djiSerial.connected !== status.connected ||
+                                this.djiSerial.error !== status.error ||
+                                this.djiSerial.portLabel !== status.portLabel;
+                            if (stateChanged || this.remoteModalOpen || now - lastDjiUiSync >= 400) {
+                                lastDjiUiSync = now;
+                                if (this.djiSerial.connected !== status.connected) this.djiSerial.connected = status.connected;
+                                if (this.djiSerial.portLabel !== status.portLabel) this.djiSerial.portLabel = status.portLabel;
+                                if (this.djiSerial.error !== status.error) this.djiSerial.error = status.error;
+                                if (this.djiSerial.stickFramesRx !== status.stickFramesRx) this.djiSerial.stickFramesRx = status.stickFramesRx;
+                                if (this.remoteModalOpen) {
+                                    this.djiSerial.packetsRx = status.packetsRx;
+                                    this.djiSerial.lastHex = status.lastHex;
+                                    this.djiSerial.axes = status.axes;
+                                }
+                            }
                         });
                         this.djiSerial.supported = window.DjiSerialController.isSupported();
                     }

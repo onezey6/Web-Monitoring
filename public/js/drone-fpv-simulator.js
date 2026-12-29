@@ -7729,33 +7729,24 @@
                 this._fpsFrames = 0;
                 this._fpsLastSample = now;
 
-                if (this.quality !== 'ultra' && !document.hidden && this.renderer) {
+                if (this.quality !== 'ultra' && !document.hidden && this.renderer && !this._adaptiveLocked) {
                     const preset = QUALITY_PRESETS[this.quality] || QUALITY_PRESETS.hd;
                     const baseDpr = Math.min(window.devicePixelRatio || 1, preset.maxDpr);
-                    if (measured < 52) {
+                    if (measured < 28) {
                         this._lowFpsStreak += 1;
-                        this._highFpsStreak = 0;
-                        if (this._lowFpsStreak >= 2) {
+                        if (this._lowFpsStreak >= 3) {
                             this._lowFpsStreak = 0;
-                            if (this.renderer.shadowMap.enabled && measured < 44) {
+                            if (this.renderer.shadowMap.enabled) {
                                 this.renderer.shadowMap.enabled = false;
                                 if (this.sunLight) this.sunLight.castShadow = false;
-                            } else if (this._adaptiveScale > 0.55) {
-                                this._adaptiveScale = Math.max(0.55, Number((this._adaptiveScale - 0.12).toFixed(2)));
-                                this.renderer.setPixelRatio(Math.max(0.5, baseDpr * this._adaptiveScale));
+                            } else {
+                                this._adaptiveScale = 0.72;
+                                this.renderer.setPixelRatio(Math.max(0.6, baseDpr * this._adaptiveScale));
+                                this._adaptiveLocked = true;
                             }
-                        }
-                    } else if (measured >= 58) {
-                        this._lowFpsStreak = 0;
-                        this._highFpsStreak += 1;
-                        if (this._highFpsStreak >= 4 && this._adaptiveScale < 1.0 && !this.isSoftwareGpu) {
-                            this._highFpsStreak = 0;
-                            this._adaptiveScale = Math.min(1.0, Number((this._adaptiveScale + 0.08).toFixed(2)));
-                            this.renderer.setPixelRatio(Math.max(0.5, baseDpr * this._adaptiveScale));
                         }
                     } else {
                         this._lowFpsStreak = 0;
-                        this._highFpsStreak = 0;
                     }
                 }
             }
