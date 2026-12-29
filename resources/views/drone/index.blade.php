@@ -13,6 +13,9 @@
      })"
      x-init="init()"
      @drone-open-focus.window="openFocusById($event.detail?.id)"
+     @drone-open-video-menu.window="openFocusVideoMenuById($event.detail?.id)"
+     @drone-clip-recorded.window="onClipRecorded($event.detail)"
+     @drone-toast.window="showToast($event.detail?.message || '', $event.detail?.type || 'success')"
      @fullscreenchange.window="if (!document.fullscreenElement && tvWallMode) tvWallMode = false"
      class="min-h-screen flex flex-col"
      :class="tvWallMode ? 'h-screen overflow-hidden bg-[#05080F]' : 'min-h-screen'">
@@ -305,6 +308,13 @@
                        placeholder="Cari unit, model, pilot, misi..."
                        class="flex-1 min-w-0 lg:w-64 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950/80 px-3 py-1.5 text-xs font-mono text-slate-900 dark:text-white placeholder-slate-400 focus:border-amber-500 focus:outline-none">
 
+                <button type="button" x-show="recordedClips.length > 0" x-cloak
+                        @click.prevent="clipGalleryOpen = true; previewClip = previewClip || recordedClips[0] || null"
+                        class="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-rose-500/60 bg-rose-500/15 hover:bg-rose-500/25 text-xs font-mono font-bold text-rose-700 dark:text-rose-200 cursor-pointer">
+                    <span class="w-2 h-2 rounded-full bg-rose-500"></span>
+                    <span x-text="'Hasil Video (' + recordedClips.length + ')'"></span>
+                </button>
+
                 <button type="button" @click.prevent="fetchDrones()"
                         class="shrink-0 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-mono text-slate-700 dark:text-slate-200 hover:border-amber-500 cursor-pointer">
                     Refresh
@@ -458,6 +468,11 @@
                                     <span class="w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse"></span>
                                     <span x-text="'LIVE ' + liveDuration"></span>
                                 </span>
+                                <span x-show="cardRecording" x-cloak
+                                      class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-rose-600/95 border border-rose-300 text-white font-bold shadow">
+                                    <span class="w-1.5 h-1.5 rounded-full bg-white animate-ping"></span>
+                                    <span x-text="cardRecCountdown > 0 ? ('REC ' + cardRecCountdown + 'd · ' + cardRecSize) : ('REC ' + cardRecElapsed + ' · ' + cardRecSize)"></span>
+                                </span>
                                 <span x-show="telemetry.resolution"
                                       class="hidden sm:inline px-1.5 py-0.5 rounded bg-black/75 border border-white/15 text-slate-200 backdrop-blur"
                                       x-text="telemetry.resolution"></span>
@@ -471,7 +486,7 @@
                             </div>
 
                             {{-- Top-Right Playback Controls Overlay --}}
-                            <div class="absolute top-1.5 right-1.5 sm:top-2 sm:right-2 flex items-center gap-1 sm:gap-1.5 z-10">
+                            <div class="absolute top-1.5 right-1.5 sm:top-2 sm:right-2 flex items-center gap-1 sm:gap-1.5 z-20">
                                 <button type="button"
                                         x-show="useVideoElement() && streamState === 'live'" x-cloak
                                         @click.prevent="toggleAi()"
@@ -488,6 +503,18 @@
                                         class="px-1.5 py-0.5 sm:px-2 sm:py-1 rounded bg-black/75 border border-amber-400/50 hover:border-amber-300 text-amber-200 text-[9px] sm:text-[10px] font-mono font-bold backdrop-blur cursor-pointer">
                                     FOTO
                                 </button>
+                                {{-- Quick Ambil / Download Video Trigger on Card --}}
+                                <button type="button"
+                                        x-show="useVideoElement() && streamState === 'live'" x-cloak
+                                        @click.prevent="cardRecording ? stopCardRecording() : (cardVideoMenuOpen = !cardVideoMenuOpen)"
+                                        :title="cardRecording ? 'Berhenti Rekam & Langsung Download Video' : 'Buka Menu Ambil / Download Video dari Live Stream'"
+                                        class="px-1.5 py-0.5 sm:px-2 sm:py-1 rounded border text-[9px] sm:text-[10px] font-mono font-bold backdrop-blur cursor-pointer transition-colors"
+                                        :class="cardRecording
+                                            ? 'bg-rose-600/95 border-rose-300 text-white animate-pulse'
+                                            : (cardVideoMenuOpen
+                                                ? 'bg-rose-600/90 border-rose-300 text-white'
+                                                : 'bg-black/80 border-rose-400/60 hover:border-rose-300 text-rose-200')"
+                                        x-text="cardRecording ? '■ STOP' : (cardVideoMenuOpen ? '● VIDEO ▴' : '● VIDEO ▾')"></button>
                                 <template x-if="drone.stream_mode === 'RTMP_INGEST'">
                                     <button type="button"
                                             @click.prevent="toggleLowLatency()"
@@ -539,6 +566,56 @@
                                       class="px-2 py-0.5 rounded bg-rose-600/95 border border-rose-300 text-white font-bold animate-pulse">
                                     ⚠ KERAMAIAN (<span x-text="aiStats.people"></span>)
                                 </span>
+                            </div>
+                        </div>
+
+                        {{-- Quick Ambil & Download Video Bar (Non-Clipping, Mobile & TV Wall Friendly) --}}
+                        <div x-show="useVideoElement() && streamState === 'live' && (cardVideoMenuOpen || cardRecording)"
+                             x-cloak x-transition
+                             class="px-3 py-2 border-b border-rose-500/35 bg-rose-950/35 dark:bg-rose-950/60 font-mono text-[10px] space-y-1.5">
+                            <div class="flex flex-wrap items-center justify-between gap-1.5">
+                                <span class="font-bold text-rose-700 dark:text-rose-200 flex items-center gap-1.5">
+                                    <span class="w-2 h-2 rounded-full bg-rose-500" :class="cardRecording ? 'animate-ping' : ''"></span>
+                                    <span x-text="cardRecording
+                                        ? (cardRecCountdown > 0 ? ('MEREKAM · Auto-stop ' + cardRecCountdown + 'd · ' + cardRecSize) : ('MEREKAM · ' + cardRecElapsed + ' · ' + cardRecSize))
+                                        : ('AMBIL VIDEO LIVE (' + detectBestDroneVideoFormat('auto').label + ')')"></span>
+                                </span>
+                                <button type="button" x-show="!cardRecording" @click.prevent="cardVideoMenuOpen = false"
+                                        class="px-1.5 py-0.5 rounded border border-slate-400/50 dark:border-slate-700 text-slate-600 dark:text-slate-300 cursor-pointer">
+                                    ✕
+                                </button>
+                                <button type="button" x-show="cardRecording" @click.prevent="stopCardRecording()"
+                                        class="px-2.5 py-1 rounded-md bg-rose-600 hover:bg-rose-500 text-white font-bold cursor-pointer">
+                                    ■ Stop &amp; Download
+                                </button>
+                            </div>
+                            <div x-show="!cardRecording" class="flex flex-wrap items-center gap-1.5">
+                                <button type="button" @click.prevent="startCardRecording(0)"
+                                        class="px-2.5 py-1 rounded-md bg-rose-600 hover:bg-rose-500 text-white font-bold cursor-pointer">
+                                    ● Rekam Bebas
+                                </button>
+                                <button type="button" @click.prevent="startCardRecording(15)"
+                                        class="px-2 py-1 rounded-md border border-slate-300 dark:border-slate-700 bg-white/80 dark:bg-slate-900 hover:border-rose-400 text-slate-800 dark:text-slate-100 font-bold cursor-pointer">
+                                    15 dtk
+                                </button>
+                                <button type="button" @click.prevent="startCardRecording(30)"
+                                        class="px-2 py-1 rounded-md border border-slate-300 dark:border-slate-700 bg-white/80 dark:bg-slate-900 hover:border-rose-400 text-slate-800 dark:text-slate-100 font-bold cursor-pointer">
+                                    30 dtk
+                                </button>
+                                <button type="button" @click.prevent="startCardRecording(60)"
+                                        class="px-2 py-1 rounded-md border border-slate-300 dark:border-slate-700 bg-white/80 dark:bg-slate-900 hover:border-rose-400 text-slate-800 dark:text-slate-100 font-bold cursor-pointer">
+                                    60 dtk
+                                </button>
+                                <button type="button" @click.prevent="cardRecIncludeOverlay = !cardRecIncludeOverlay"
+                                        class="px-2 py-1 rounded-md border font-bold cursor-pointer"
+                                        :class="cardRecIncludeOverlay
+                                            ? 'border-emerald-500/60 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                            : 'border-slate-300 dark:border-slate-700 bg-white/60 dark:bg-slate-900 text-slate-500 dark:text-slate-400'"
+                                        x-text="cardRecIncludeOverlay ? 'Watermark+AI: ON' : 'Video Bersih'"></button>
+                                <button type="button" @click.prevent="cardVideoMenuOpen = false; $dispatch('drone-open-video-menu', { id: drone.id })"
+                                        class="px-2 py-1 rounded-md border border-cyan-500/50 bg-cyan-500/15 text-cyan-700 dark:text-cyan-200 font-bold cursor-pointer">
+                                    Menu Lengkap ↗
+                                </button>
                             </div>
                         </div>
 
@@ -824,7 +901,7 @@
         </section>
     </main>
 
-    {{-- MODAL FOKUS LAYAR BESAR + REKAM KLIP 15D --}}
+    {{-- MODAL FOKUS LAYAR BESAR + MENU AMBIL / DOWNLOAD VIDEO --}}
     <div x-show="focusDrone" x-cloak
          class="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-2 sm:p-6">
         <div class="w-full max-w-6xl hud-card hud-bracket rounded-2xl border border-amber-500/40 overflow-y-auto flex flex-col max-h-[95vh]"
@@ -859,10 +936,18 @@
                     </button>
                     <button type="button"
                             x-show="focusDrone && (focusDrone.stream_mode === 'RTMP_INGEST' || focusDrone.stream_mode === 'HLS')"
-                            @click.prevent="recordFocusClip()"
-                            :disabled="recordingClip"
-                            class="shrink-0 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-lg border border-rose-500/60 bg-rose-500/15 hover:bg-rose-500/30 text-rose-200 font-mono text-[11px] sm:text-xs font-bold cursor-pointer disabled:opacity-60"
-                            x-text="recordingClip ? ('● REC ' + clipCountdown + 's') : '● Rekam 15d'"></button>
+                            @click.prevent="recordingClip ? stopFocusRecording() : (videoMenuOpen = !videoMenuOpen)"
+                            class="shrink-0 inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-lg border font-mono text-[11px] sm:text-xs font-bold cursor-pointer transition-colors"
+                            :class="recordingClip
+                                ? 'border-rose-300 bg-rose-600 hover:bg-rose-500 text-white animate-pulse'
+                                : (videoMenuOpen
+                                    ? 'border-rose-400 bg-rose-500/30 text-white'
+                                    : 'border-rose-500/60 bg-rose-500/15 hover:bg-rose-500/30 text-rose-200')">
+                        <span class="w-2 h-2 rounded-full" :class="recordingClip ? 'bg-white' : 'bg-rose-400'"></span>
+                        <span x-text="recordingClip
+                            ? (clipTargetSeconds > 0 ? ('■ STOP & DOWNLOAD · ' + clipCountdown + 'd (' + clipSizeLabel + ')') : ('■ STOP & DOWNLOAD · ' + clipElapsed + ' (' + clipSizeLabel + ')'))
+                            : (videoMenuOpen ? 'Ambil Video ▴' : 'Ambil Video ▾')"></span>
+                    </button>
                     <button x-show="isAdmin && focusDrone" type="button"
                             @click.prevent="openReportModal(focusDrone, true)"
                             class="shrink-0 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-mono text-[11px] sm:text-xs font-bold cursor-pointer">
@@ -876,6 +961,123 @@
                     <button type="button" @click.prevent="closeFocus()"
                             class="hidden sm:inline-flex shrink-0 px-3 py-1.5 rounded-lg border border-slate-700 hover:border-amber-400 text-slate-200 font-mono text-xs cursor-pointer">
                         Tutup (Esc)
+                    </button>
+                </div>
+            </div>
+
+            {{-- PANEL MENU AMBIL & DOWNLOAD VIDEO LIVE STREAM --}}
+            <div x-show="focusDrone && (focusDrone.stream_mode === 'RTMP_INGEST' || focusDrone.stream_mode === 'HLS') && (videoMenuOpen || recordingClip)"
+                 x-cloak x-transition
+                 class="px-3 py-2.5 sm:px-4 border-b border-rose-500/35 bg-gradient-to-r from-rose-950/60 via-slate-950/95 to-slate-950/95 space-y-2.5 font-mono text-[10px] sm:text-[11px]">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                        <span class="px-2 py-0.5 rounded bg-rose-500/20 border border-rose-500/50 text-rose-200 font-bold tracking-wider">
+                            MENU AMBIL &amp; DOWNLOAD VIDEO
+                        </span>
+
+                        <button type="button" x-show="!recordingClip"
+                                @click.prevent="startFocusRecording(0)"
+                                class="px-3 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold shadow cursor-pointer">
+                            ● Mulai Rekam Bebas
+                        </button>
+                        <button type="button" x-show="recordingClip" x-cloak
+                                @click.prevent="stopFocusRecording()"
+                                class="px-3 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 border border-rose-300 text-white font-bold shadow cursor-pointer">
+                            ■ Stop &amp; Download Video
+                        </button>
+
+                        <div x-show="!recordingClip" class="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-black/50 p-0.5">
+                            <span class="px-1.5 text-slate-400 text-[10px]">Klip Otomatis:</span>
+                            <button type="button" @click.prevent="startFocusRecording(15)"
+                                    class="px-2 py-0.5 rounded bg-slate-800 hover:bg-rose-500/30 text-slate-100 font-bold cursor-pointer">
+                                15 Detik
+                            </button>
+                            <button type="button" @click.prevent="startFocusRecording(30)"
+                                    class="px-2 py-0.5 rounded bg-slate-800 hover:bg-rose-500/30 text-slate-100 font-bold cursor-pointer">
+                                30 Detik
+                            </button>
+                            <button type="button" @click.prevent="startFocusRecording(60)"
+                                    class="px-2 py-0.5 rounded bg-slate-800 hover:bg-rose-500/30 text-slate-100 font-bold cursor-pointer">
+                                60 Detik
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <select x-model="videoRecConfig.format" :disabled="recordingClip"
+                                title="Pilih format video unduhan (Otomatis memilih MP4 H.264 jika didukung browser)"
+                                class="rounded-lg border border-slate-700 bg-black/75 px-2 py-1 text-[10px] text-cyan-200 font-bold disabled:opacity-50">
+                            <option value="auto">Format: Otomatis (MP4/Terbaik)</option>
+                            <option value="mp4">Format: MP4 (Siap HP/WA)</option>
+                            <option value="webm">Format: WebM (VP9 Ringan)</option>
+                        </select>
+
+                        <select x-model.number="videoRecConfig.bitrateMbps" :disabled="recordingClip"
+                                title="Kualitas ketajaman dan ukuran file video"
+                                class="rounded-lg border border-slate-700 bg-black/75 px-2 py-1 text-[10px] text-slate-200 disabled:opacity-50">
+                            <option value="1.5">Kualitas: Hemat (1.5 Mbps)</option>
+                            <option value="3.5">Kualitas: Standar HD (3.5 Mbps)</option>
+                            <option value="6">Kualitas: Tinggi (6 Mbps)</option>
+                        </select>
+
+                        <button type="button" :disabled="recordingClip"
+                                @click.prevent="videoRecConfig.includeOverlay = !videoRecConfig.includeOverlay"
+                                title="Sertakan stempel kode drone, waktu WIB, dan kotak AI ke dalam file video"
+                                class="px-2 py-1 rounded-lg border font-bold cursor-pointer disabled:opacity-50"
+                                :class="videoRecConfig.includeOverlay
+                                    ? 'border-emerald-500/60 bg-emerald-500/15 text-emerald-300'
+                                    : 'border-slate-700 bg-black/60 text-slate-400'"
+                                x-text="videoRecConfig.includeOverlay ? 'Watermark + AI: ON' : 'Video Bersih (Tanpa Watermark)'"></button>
+
+                        <span class="px-2 py-1 rounded bg-slate-900 border border-slate-700 text-slate-300 text-[10px]"
+                              x-text="'Output: .' + activeVideoFormatInfo().ext.toUpperCase()"></span>
+                    </div>
+                </div>
+
+                {{-- Live Recording Progress Strip --}}
+                <div x-show="recordingClip" x-cloak
+                     class="rounded-lg border border-rose-500/50 bg-rose-950/50 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <div class="flex flex-wrap items-center gap-2.5 text-rose-100">
+                        <span class="inline-flex items-center gap-1.5 font-bold text-rose-300">
+                            <span class="w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping"></span>
+                            SEDANG MEREKAM LIVE STREAM
+                        </span>
+                        <span class="px-2 py-0.5 rounded bg-black/60 border border-rose-500/40 font-bold"
+                              x-text="'Durasi: ' + clipElapsed"></span>
+                        <span x-show="clipTargetSeconds > 0"
+                              class="px-2 py-0.5 rounded bg-amber-500/20 border border-amber-400/50 text-amber-200 font-bold"
+                              x-text="'Auto-stop: ' + clipCountdown + ' detik'"></span>
+                        <span class="px-2 py-0.5 rounded bg-black/60 border border-slate-700 text-cyan-200"
+                              x-text="'Ukuran: ' + clipSizeLabel"></span>
+                        <span class="px-2 py-0.5 rounded bg-black/60 border border-slate-700 text-slate-300"
+                              x-text="clipFormatLabel"></span>
+                    </div>
+                    <span class="text-[10px] text-rose-200/90">File video otomatis terdownload saat dihentikan.</span>
+                </div>
+
+                {{-- Recent Session Clips Quick Strip --}}
+                <div x-show="recordedClips.length > 0" x-cloak
+                     class="pt-1.5 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex flex-wrap items-center gap-1.5 min-w-0">
+                        <span class="text-slate-400 font-bold shrink-0" x-text="'Hasil Sesi Ini (' + recordedClips.length + '):'"></span>
+                        <template x-for="clip in recordedClips.slice(0, 3)" :key="clip.id">
+                            <div class="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg border border-slate-700 bg-black/60 text-[10px]">
+                                <span class="text-amber-300 font-bold" x-text="clip.droneCode"></span>
+                                <span class="text-slate-300" x-text="clip.durationLabel + ' · ' + clip.sizeLabel + ' · ' + clip.ext.toUpperCase()"></span>
+                                <button type="button" @click.prevent="openClipPreview(clip)"
+                                        class="px-1.5 py-0.5 rounded bg-cyan-500/20 hover:bg-cyan-500/35 text-cyan-200 font-bold cursor-pointer">
+                                    Putar
+                                </button>
+                                <button type="button" @click.prevent="downloadRecordedClip(clip)"
+                                        class="px-1.5 py-0.5 rounded bg-emerald-500/20 hover:bg-emerald-500/35 text-emerald-200 font-bold cursor-pointer">
+                                    Download
+                                </button>
+                            </div>
+                        </template>
+                    </div>
+                    <button type="button" @click.prevent="clipGalleryOpen = true; previewClip = previewClip || recordedClips[0] || null"
+                            class="px-2.5 py-1 rounded-lg border border-cyan-500/40 bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-200 font-bold cursor-pointer shrink-0">
+                        Kelola Semua Video (<span x-text="recordedClips.length"></span>)
                     </button>
                 </div>
             </div>
@@ -1639,6 +1841,91 @@
             </div>
         </form>
     </div>
+
+    {{-- MODAL GALERI & PREVIEW HASIL REKAMAN VIDEO LIVE DRONE --}}
+    <div x-show="clipGalleryOpen" x-cloak
+         class="fixed inset-0 z-[60] bg-black/85 backdrop-blur-md flex items-center justify-center p-2 sm:p-6">
+        <div class="w-full max-w-4xl hud-card hud-bracket rounded-2xl border border-rose-500/40 overflow-hidden flex flex-col max-h-[92vh]"
+             @click.outside="clipGalleryOpen = false">
+            <div class="px-4 py-3 border-b border-slate-800 flex items-center justify-between gap-3">
+                <div>
+                    <h3 class="text-sm sm:text-base font-bold text-white flex items-center gap-2">
+                        <span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
+                        Hasil Rekaman Video Live Drone
+                    </h3>
+                    <p class="text-[11px] font-mono text-slate-400">Preview ulang atau download video hasil rekaman sesi ini langsung ke perangkat Anda.</p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button type="button" x-show="recordedClips.length > 0"
+                            @click.prevent="clearAllRecordedClips()"
+                            class="px-2.5 py-1.5 rounded-lg border border-rose-500/50 text-rose-300 hover:bg-rose-500/15 font-mono text-[11px] font-bold cursor-pointer">
+                        Bersihkan Semua
+                    </button>
+                    <button type="button" @click.prevent="clipGalleryOpen = false"
+                            class="px-3 py-1.5 rounded-lg border border-slate-700 hover:border-amber-400 text-slate-200 font-mono text-xs cursor-pointer">
+                        Tutup (Esc)
+                    </button>
+                </div>
+            </div>
+
+            <div class="p-4 overflow-y-auto space-y-4">
+                <template x-if="recordedClips.length === 0">
+                    <div class="rounded-xl border border-dashed border-slate-700 p-8 text-center font-mono text-xs text-slate-400">
+                        Belum ada video yang direkam pada sesi ini. Klik tombol <strong class="text-rose-300">● VIDEO</strong> pada kartu drone live atau <strong class="text-rose-300">Ambil Video</strong> pada mode Fokus untuk mulai merekam.
+                    </div>
+                </template>
+
+                <template x-if="previewClip">
+                    <div class="rounded-xl border border-slate-800 bg-black overflow-hidden">
+                        <video :src="previewClip.url" controls playsinline class="w-full max-h-[42vh] bg-black"></video>
+                        <div class="px-3 py-2 bg-slate-950 border-t border-slate-800 flex flex-wrap items-center justify-between gap-2 font-mono text-[11px]">
+                            <div class="min-w-0">
+                                <span class="text-amber-300 font-bold" x-text="previewClip.droneCode"></span>
+                                <span class="text-slate-300 truncate ml-1" x-text="previewClip.filename"></span>
+                                <span class="text-slate-500 ml-1" x-text="'(' + previewClip.durationLabel + ' · ' + previewClip.sizeLabel + ')'"></span>
+                            </div>
+                            <button type="button" @click.prevent="downloadRecordedClip(previewClip)"
+                                    class="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold cursor-pointer">
+                                Download Video Ini
+                            </button>
+                        </div>
+                    </div>
+                </template>
+
+                <div x-show="recordedClips.length > 0" class="space-y-2">
+                    <template x-for="clip in recordedClips" :key="clip.id">
+                        <div class="rounded-xl border px-3 py-2.5 flex flex-wrap items-center justify-between gap-2 font-mono text-xs transition-colors"
+                             :class="previewClip && previewClip.id === clip.id ? 'border-cyan-500/60 bg-cyan-500/10' : 'border-slate-800 bg-slate-950/70'">
+                            <div class="min-w-0 space-y-0.5">
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    <span class="px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-500/40 text-amber-300 text-[10px] font-bold" x-text="clip.droneCode"></span>
+                                    <span class="text-white font-bold truncate" x-text="clip.filename"></span>
+                                    <span class="px-1.5 py-0.5 rounded bg-slate-800 text-cyan-300 text-[10px]" x-text="clip.ext.toUpperCase()"></span>
+                                    <span x-show="clip.includeOverlay" class="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 text-[10px]">Watermark+AI</span>
+                                </div>
+                                <div class="text-[11px] text-slate-400"
+                                     x-text="'Durasi: ' + clip.durationLabel + ' · Ukuran: ' + clip.sizeLabel + ' · ' + clip.createdAt"></div>
+                            </div>
+                            <div class="flex items-center gap-1.5 shrink-0">
+                                <button type="button" @click.prevent="previewClip = clip"
+                                        class="px-2.5 py-1 rounded-lg border border-cyan-500/50 bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-200 font-bold text-[11px] cursor-pointer">
+                                    Putar
+                                </button>
+                                <button type="button" @click.prevent="downloadRecordedClip(clip)"
+                                        class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] cursor-pointer">
+                                    Download
+                                </button>
+                                <button type="button" @click.prevent="removeRecordedClip(clip.id)"
+                                        class="px-2 py-1 rounded-lg border border-rose-500/40 text-rose-400 hover:bg-rose-500/15 text-[11px] cursor-pointer">
+                                    Hapus
+                                </button>
+                            </div>
+                        </div>
+                    </template>
+                </div>
+            </div>
+        </div>
+    </div>
 </div>
 
 <script>
@@ -1727,6 +2014,312 @@ function captureDroneSnapshotJpeg(videoEl, drone, aiCanvasEl = null, aiSummary =
     const canvas = buildDroneSnapshotCanvas(videoEl, drone, aiCanvasEl, aiSummary);
     if (!canvas) return null;
     return canvas.toDataURL('image/jpeg', 0.82);
+}
+
+function formatVideoClock(totalSeconds) {
+    const sec = Math.max(0, Math.floor(Number(totalSeconds) || 0));
+    const m = String(Math.floor(sec / 60)).padStart(2, '0');
+    const s = String(sec % 60).padStart(2, '0');
+    return `${m}:${s}`;
+}
+
+function formatVideoBytes(bytes) {
+    const b = Math.max(0, Number(bytes) || 0);
+    if (b >= 1024 * 1024) {
+        return (b / (1024 * 1024)).toFixed(1) + ' MB';
+    }
+    if (b >= 1024) {
+        return Math.round(b / 1024) + ' KB';
+    }
+    return b + ' B';
+}
+
+function detectBestDroneVideoFormat(preferred = 'auto') {
+    const mp4Candidates = [
+        'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
+        'video/mp4;codecs=avc1.640028,mp4a.40.2',
+        'video/mp4;codecs=avc1',
+        'video/mp4',
+    ];
+    const webmCandidates = [
+        'video/webm;codecs=vp9,opus',
+        'video/webm;codecs=vp9',
+        'video/webm;codecs=vp8,opus',
+        'video/webm;codecs=vp8',
+        'video/webm',
+    ];
+    const ordered = preferred === 'webm'
+        ? [...webmCandidates, ...mp4Candidates]
+        : [...mp4Candidates, ...webmCandidates];
+
+    if (typeof MediaRecorder !== 'undefined' && typeof MediaRecorder.isTypeSupported === 'function') {
+        for (const mime of ordered) {
+            if (MediaRecorder.isTypeSupported(mime)) {
+                const isMp4 = mime.startsWith('video/mp4');
+                return { mimeType: mime, ext: isMp4 ? 'mp4' : 'webm', label: isMp4 ? 'MP4 (H.264)' : 'WebM (VP9/VP8)', isMp4 };
+            }
+        }
+    }
+    return { mimeType: 'video/webm', ext: 'webm', label: 'WebM', isMp4: false };
+}
+
+function triggerBrowserVideoDownload(url, filename) {
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+}
+
+function createDroneLiveRecorder({
+    videoEl,
+    drone,
+    aiCanvasEl = null,
+    getAiSummary = null,
+    includeOverlay = true,
+    preferredFormat = 'auto',
+    bitrateMbps = 3.5,
+    maxSeconds = 0,
+    onTick = null,
+    onFinish = null,
+    onError = null,
+}) {
+    if (typeof MediaRecorder === 'undefined') {
+        if (onError) onError('Browser Anda belum mendukung fitur rekam video MediaRecorder.');
+        return null;
+    }
+    if (!videoEl || videoEl.readyState < 2) {
+        if (onError) onError('Video live stream belum aktif untuk direkam.');
+        return null;
+    }
+
+    const format = detectBestDroneVideoFormat(preferredFormat);
+    const hardLimitSec = maxSeconds > 0 ? maxSeconds : 600;
+    const chunks = [];
+    let bytesRecorded = 0;
+    let drawTimer = null;
+    let tickTimer = null;
+    let stopped = false;
+    let streamToRecord = null;
+    let ownCaptureTracks = [];
+    const startedAtMs = Date.now();
+
+    const extractAudioTracks = () => {
+        try {
+            if (videoEl.srcObject && typeof videoEl.srcObject.getAudioTracks === 'function') {
+                return videoEl.srcObject.getAudioTracks().filter((t) => t.readyState === 'live');
+            }
+            const capFn = videoEl.captureStream || videoEl.mozCaptureStream;
+            if (typeof capFn === 'function') {
+                const cap = capFn.call(videoEl);
+                return cap.getAudioTracks().filter((t) => t.readyState === 'live');
+            }
+        } catch (_) {}
+        return [];
+    };
+
+    const buildCanvasStream = (withOverlay) => {
+        const vw = videoEl.videoWidth || 1280;
+        const vh = videoEl.videoHeight || 720;
+        const scale = vw > 1920 ? (1920 / vw) : 1;
+        const w = Math.max(640, Math.round(vw * scale));
+        const h = Math.max(360, Math.round(vh * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+
+        const drawFrame = () => {
+            if (stopped || !videoEl || videoEl.readyState < 2) return;
+            try {
+                ctx.drawImage(videoEl, 0, 0, w, h);
+                if (withOverlay) {
+                    if (aiCanvasEl && aiCanvasEl.width > 0 && aiCanvasEl.height > 0) {
+                        ctx.drawImage(aiCanvasEl, 0, 0, w, h);
+                    }
+                    const barH = Math.max(34, Math.round(h * 0.055));
+                    ctx.fillStyle = 'rgba(5, 8, 15, 0.78)';
+                    ctx.fillRect(0, h - barH, w, barH);
+                    ctx.fillStyle = '#F43F5E';
+                    ctx.fillRect(0, h - barH, 5, barH);
+
+                    const fontSize = Math.max(12, Math.round(h * 0.02));
+                    ctx.font = `bold ${fontSize}px monospace`;
+                    ctx.fillStyle = '#F8FAFC';
+                    const ts = new Date().toLocaleString('id-ID', { hour12: false }) + ' WIB';
+                    const aiSum = typeof getAiSummary === 'function' ? (getAiSummary() || '') : '';
+                    const leftText = `${drone?.drone_code || 'DRONE'} · ${drone?.name || 'Live Drone'} · ${ts}${aiSum ? ' · ' + aiSum : ''}`;
+                    ctx.fillText(leftText, 14, h - Math.round(barH * 0.32));
+
+                    // Subtle top-right REC indicator
+                    ctx.fillStyle = 'rgba(225, 29, 72, 0.88)';
+                    ctx.fillRect(w - 118, 14, 104, 24);
+                    ctx.fillStyle = '#FFFFFF';
+                    ctx.font = 'bold 12px monospace';
+                    ctx.fillText('● REC LIVE', w - 108, 30);
+                }
+            } catch (_) {}
+        };
+
+        drawFrame();
+        drawTimer = setInterval(drawFrame, 33);
+        const canvasStream = canvas.captureStream(30);
+        ownCaptureTracks = canvasStream.getTracks();
+        const combined = new MediaStream([...canvasStream.getVideoTracks()]);
+        extractAudioTracks().forEach((track) => {
+            try { combined.addTrack(track); } catch (_) {}
+        });
+        return combined;
+    };
+
+    if (!includeOverlay) {
+        try {
+            if (videoEl.srcObject && typeof videoEl.srcObject.getVideoTracks === 'function' && videoEl.srcObject.getVideoTracks().length > 0) {
+                streamToRecord = videoEl.srcObject;
+            } else {
+                const capFn = videoEl.captureStream || videoEl.mozCaptureStream;
+                if (typeof capFn === 'function') {
+                    const direct = capFn.call(videoEl);
+                    if (direct.getVideoTracks().length > 0) {
+                        streamToRecord = direct;
+                    }
+                }
+            }
+        } catch (_) {
+            streamToRecord = null;
+        }
+    }
+
+    if (!streamToRecord) {
+        streamToRecord = buildCanvasStream(includeOverlay);
+    }
+
+    let recorder = null;
+    const bps = Math.round((Number(bitrateMbps) || 3.5) * 1_000_000);
+    try {
+        recorder = new MediaRecorder(streamToRecord, {
+            mimeType: format.mimeType,
+            videoBitsPerSecond: bps,
+        });
+    } catch (_) {
+        try {
+            recorder = new MediaRecorder(streamToRecord, { mimeType: format.mimeType });
+        } catch (_) {
+            try {
+                recorder = new MediaRecorder(streamToRecord);
+            } catch (err) {
+                clearInterval(drawTimer);
+                ownCaptureTracks.forEach((t) => { try { t.stop(); } catch (_) {} });
+                if (onError) onError('Gagal memulai perekaman video: ' + (err?.message || 'stream tidak mendukung'));
+                return null;
+            }
+        }
+    }
+
+    const cleanup = () => {
+        clearInterval(drawTimer);
+        clearInterval(tickTimer);
+        drawTimer = null;
+        tickTimer = null;
+        ownCaptureTracks.forEach((t) => { try { t.stop(); } catch (_) {} });
+        ownCaptureTracks = [];
+    };
+
+    recorder.ondataavailable = (e) => {
+        if (e.data && e.data.size > 0) {
+            chunks.push(e.data);
+            bytesRecorded += e.data.size;
+        }
+    };
+
+    recorder.onerror = () => {
+        stopped = true;
+        cleanup();
+        if (onError) onError('Terjadi gangguan saat merekam live stream drone.');
+    };
+
+    recorder.onstop = () => {
+        stopped = true;
+        cleanup();
+        const elapsedSec = Math.max(1, Math.round((Date.now() - startedAtMs) / 1000));
+        const actualMime = recorder.mimeType || format.mimeType || 'video/webm';
+        const actualExt = actualMime.includes('mp4') ? 'mp4' : format.ext;
+        const blob = new Blob(chunks, { type: actualMime });
+        if (blob.size === 0) {
+            if (onError) onError('Rekaman terlalu singkat atau frame video kosong.');
+            return;
+        }
+        const now = new Date();
+        const stamp = [
+            now.getFullYear(),
+            String(now.getMonth() + 1).padStart(2, '0'),
+            String(now.getDate()).padStart(2, '0'),
+            '_',
+            String(now.getHours()).padStart(2, '0'),
+            String(now.getMinutes()).padStart(2, '0'),
+            String(now.getSeconds()).padStart(2, '0'),
+        ].join('');
+        const safeCode = String(drone?.drone_code || 'DRONE').replace(/[^A-Za-z0-9_-]/g, '');
+        const filename = `VIDEO_${safeCode}_${stamp}.${actualExt}`;
+        const url = URL.createObjectURL(blob);
+        triggerBrowserVideoDownload(url, filename);
+
+        const clip = {
+            id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+            filename,
+            droneCode: drone?.drone_code || 'DRONE',
+            droneName: drone?.name || 'Live Drone',
+            durationSec: elapsedSec,
+            durationLabel: formatVideoClock(elapsedSec),
+            sizeBytes: blob.size,
+            sizeLabel: formatVideoBytes(blob.size),
+            ext: actualExt,
+            mimeType: actualMime,
+            includeOverlay,
+            url,
+            createdAt: now.toLocaleTimeString('id-ID', { hour12: false }) + ' WIB',
+        };
+        if (onFinish) onFinish(clip);
+    };
+
+    const emitTick = () => {
+        const elapsedSec = Math.floor((Date.now() - startedAtMs) / 1000);
+        const remaining = maxSeconds > 0 ? Math.max(0, maxSeconds - elapsedSec) : 0;
+        if (onTick) {
+            onTick({
+                elapsedSec,
+                elapsedLabel: formatVideoClock(elapsedSec),
+                remainingSec: remaining,
+                sizeBytes: bytesRecorded,
+                sizeLabel: formatVideoBytes(bytesRecorded),
+                formatLabel: format.label,
+            });
+        }
+        if (elapsedSec >= hardLimitSec && !stopped) {
+            stop();
+        }
+    };
+
+    const stop = () => {
+        if (stopped) return;
+        stopped = true;
+        clearInterval(tickTimer);
+        tickTimer = null;
+        try {
+            if (recorder && recorder.state !== 'inactive') {
+                recorder.stop();
+            }
+        } catch (_) {
+            cleanup();
+        }
+    };
+
+    recorder.start(1000);
+    emitTick();
+    tickTimer = setInterval(emitTick, 500);
+
+    return { stop, format };
 }
 
 function escapeDroneHtml(str) {
@@ -1852,6 +2445,13 @@ function dronePlayerCard(drone) {
         aiStats: { loading: false, ready: false, totalObjects: 0, people: 0, vehicles: 0, cars: 0, motorcycles: 0, heavyVehicles: 0, others: 0, hotspots: 0, hotspotAreaPct: 0, crowdAlert: false, lockedTarget: null, summaryText: '' },
         streamState: 'standby',
         preferWebRtc: true,
+        cardVideoMenuOpen: false,
+        cardRecording: false,
+        cardRecElapsed: '00:00',
+        cardRecCountdown: 0,
+        cardRecSize: '0 KB',
+        cardRecIncludeOverlay: true,
+        cardRecorder: null,
 
         useVideoElement() {
             return this.drone.stream_mode === 'RTMP_INGEST' || this.drone.stream_mode === 'HLS';
@@ -1923,7 +2523,58 @@ function dronePlayerCard(drone) {
                 this.aiEnabled ? this.aiStats.summaryText : ''
             );
             if (!ok) {
-                alert('Video belum siap untuk diambil foto.');
+                this.$dispatch('drone-toast', { message: 'Video belum siap untuk diambil foto.', type: 'error' });
+            }
+        },
+
+        startCardRecording(maxSeconds = 0) {
+            if (this.cardRecording) return;
+            this.cardVideoMenuOpen = false;
+            const rec = createDroneLiveRecorder({
+                videoEl: this.$refs.videoEl,
+                drone: this.drone,
+                aiCanvasEl: this.aiEnabled ? this.$refs.aiCanvasEl : null,
+                getAiSummary: () => (this.aiEnabled ? this.aiStats.summaryText : ''),
+                includeOverlay: this.cardRecIncludeOverlay,
+                preferredFormat: 'auto',
+                bitrateMbps: 3.5,
+                maxSeconds,
+                onTick: (info) => {
+                    this.cardRecElapsed = info.elapsedLabel;
+                    this.cardRecCountdown = info.remainingSec;
+                    this.cardRecSize = info.sizeLabel;
+                },
+                onFinish: (clip) => {
+                    this.cardRecording = false;
+                    this.cardRecorder = null;
+                    this.cardRecCountdown = 0;
+                    this.$dispatch('drone-clip-recorded', clip);
+                },
+                onError: (msg) => {
+                    this.cardRecording = false;
+                    this.cardRecorder = null;
+                    this.cardRecCountdown = 0;
+                    this.$dispatch('drone-toast', { message: msg, type: 'error' });
+                },
+            });
+            if (rec) {
+                this.cardRecorder = rec;
+                this.cardRecording = true;
+                this.cardRecCountdown = maxSeconds;
+                this.cardRecElapsed = '00:00';
+                this.cardRecSize = '0 KB';
+                this.$dispatch('drone-toast', {
+                    message: maxSeconds > 0
+                        ? `Merekam klip ${maxSeconds} detik dari ${this.drone.drone_code}...`
+                        : `Merekam live stream ${this.drone.drone_code}... Klik ■ STOP untuk download.`,
+                    type: 'success',
+                });
+            }
+        },
+
+        stopCardRecording() {
+            if (this.cardRecorder) {
+                this.cardRecorder.stop();
             }
         },
 
@@ -1980,6 +2631,10 @@ function dronePlayerCard(drone) {
         },
 
         destroyPlayer() {
+            if (this.cardRecording && this.cardRecorder) {
+                this.cardRecorder.stop();
+            }
+            this.cardVideoMenuOpen = false;
             this.stopAi();
             clearTimeout(this.retryTimer);
             this.retryTimer = null;
@@ -2186,8 +2841,22 @@ function dronePortal(config) {
         tvWallMode: false,
         tvWallLiveOnly: true,
         syncingLive: false,
+        videoMenuOpen: false,
         recordingClip: false,
-        clipCountdown: 15,
+        clipCountdown: 0,
+        clipTargetSeconds: 0,
+        clipElapsed: '00:00',
+        clipSizeLabel: '0 KB',
+        clipFormatLabel: 'MP4',
+        focusRecorder: null,
+        videoRecConfig: {
+            format: 'auto',
+            bitrateMbps: 3.5,
+            includeOverlay: true,
+        },
+        recordedClips: [],
+        clipGalleryOpen: false,
+        previewClip: null,
         droneLogs: [],
         logsLoading: false,
         logTypeFilter: '',
@@ -2226,7 +2895,9 @@ function dronePortal(config) {
             setInterval(() => this.updateClock(), 1000);
             window.addEventListener('keydown', (e) => {
                 if (e.key === 'Escape') {
-                    if (this.focusDrone) {
+                    if (this.clipGalleryOpen) {
+                        this.clipGalleryOpen = false;
+                    } else if (this.focusDrone) {
                         this.closeFocus();
                     } else if (this.tvWallMode) {
                         this.exitTvWall();
@@ -3137,62 +3808,131 @@ function dronePortal(config) {
         },
 
         closeFocus() {
+            if (this.recordingClip && this.focusRecorder) {
+                this.focusRecorder.stop();
+            }
+            this.videoMenuOpen = false;
             this.cleanupFocusPlayers();
             this.stagedSnapshots = [];
             this.focusDrone = null;
         },
 
-        recordFocusClip() {
-            const video = this.$refs.focusVideoEl;
-            if (!video || video.readyState < 2 || this.recordingClip) {
-                this.showToast('Video live belum aktif untuk direkam.', 'error');
-                return;
-            }
-            const canvas = document.createElement('canvas');
-            canvas.width = video.videoWidth || 1280;
-            canvas.height = video.videoHeight || 720;
-            const ctx = canvas.getContext('2d');
-            const stream = canvas.captureStream(25);
-            const recorder = new MediaRecorder(stream, { mimeType: MediaRecorder.isTypeSupported('video/webm;codecs=vp9') ? 'video/webm;codecs=vp9' : 'video/webm' });
-            const chunks = [];
-            recorder.ondataavailable = (e) => { if (e.data.size > 0) chunks.push(e.data); };
-            recorder.onstop = () => {
-                const blob = new Blob(chunks, { type: 'video/webm' });
-                const a = document.createElement('a');
-                a.href = URL.createObjectURL(blob);
-                a.download = `${this.focusDrone?.drone_code || 'DRONE'}_${Date.now()}.webm`;
-                a.click();
-                this.recordingClip = false;
-                this.showToast('Klip video drone 15 detik berhasil diunduh.');
-            };
+        activeVideoFormatInfo() {
+            return detectBestDroneVideoFormat(this.videoRecConfig.format || 'auto');
+        },
 
-            this.recordingClip = true;
-            this.clipCountdown = 15;
-            recorder.start();
-            const drawLoop = setInterval(() => {
-                if (video.readyState >= 2) {
-                    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-                    if (this.focusAiEnabled && this.$refs.focusAiCanvasEl && this.$refs.focusAiCanvasEl.width > 0) {
-                        ctx.drawImage(this.$refs.focusAiCanvasEl, 0, 0, canvas.width, canvas.height);
-                    }
-                    if (this.focusAiEnabled && this.focusAiStats.summaryText) {
-                        ctx.fillStyle = 'rgba(5, 8, 15, 0.78)';
-                        ctx.fillRect(14, canvas.height - 38, Math.min(canvas.width - 28, 760), 26);
-                        ctx.fillStyle = '#F8FAFC';
-                        ctx.font = 'bold 13px monospace';
-                        const ts = new Date().toLocaleTimeString('id-ID', { hour12: false }) + ' WIB';
-                        ctx.fillText(`${this.focusDrone?.drone_code || 'DRONE'} · ${this.focusAiStats.summaryText} · ${ts}`, 22, canvas.height - 20);
-                    }
+        openFocusVideoMenuById(id) {
+            const found = this.drones.find((d) => Number(d.id) === Number(id));
+            if (found) {
+                this.openFocus(found);
+                this.videoMenuOpen = true;
+            }
+        },
+
+        startFocusRecording(maxSeconds = 0) {
+            if (this.recordingClip) return;
+            const video = this.$refs.focusVideoEl;
+            const rec = createDroneLiveRecorder({
+                videoEl: video,
+                drone: this.focusDrone,
+                aiCanvasEl: this.focusAiEnabled ? this.$refs.focusAiCanvasEl : null,
+                getAiSummary: () => (this.focusAiEnabled ? this.focusAiStats.summaryText : ''),
+                includeOverlay: Boolean(this.videoRecConfig.includeOverlay),
+                preferredFormat: this.videoRecConfig.format || 'auto',
+                bitrateMbps: Number(this.videoRecConfig.bitrateMbps) || 3.5,
+                maxSeconds,
+                onTick: (info) => {
+                    this.clipElapsed = info.elapsedLabel;
+                    this.clipCountdown = info.remainingSec;
+                    this.clipSizeLabel = info.sizeLabel;
+                    this.clipFormatLabel = info.formatLabel;
+                },
+                onFinish: (clip) => {
+                    this.recordingClip = false;
+                    this.focusRecorder = null;
+                    this.clipTargetSeconds = 0;
+                    this.clipCountdown = 0;
+                    this.onClipRecorded(clip);
+                },
+                onError: (msg) => {
+                    this.recordingClip = false;
+                    this.focusRecorder = null;
+                    this.clipTargetSeconds = 0;
+                    this.clipCountdown = 0;
+                    this.showToast(msg, 'error');
+                },
+            });
+
+            if (rec) {
+                this.focusRecorder = rec;
+                this.recordingClip = true;
+                this.videoMenuOpen = true;
+                this.clipTargetSeconds = maxSeconds;
+                this.clipCountdown = maxSeconds;
+                this.clipElapsed = '00:00';
+                this.clipSizeLabel = '0 KB';
+                this.clipFormatLabel = rec.format.label;
+                this.showToast(
+                    maxSeconds > 0
+                        ? `Merekam video ${maxSeconds} detik (${rec.format.label})...`
+                        : `Merekam video live (${rec.format.label}). Tekan Stop & Download kapan saja.`
+                );
+            }
+        },
+
+        stopFocusRecording() {
+            if (this.focusRecorder) {
+                this.focusRecorder.stop();
+            }
+        },
+
+        recordFocusClip(maxSeconds = 15) {
+            this.startFocusRecording(maxSeconds);
+        },
+
+        onClipRecorded(clip) {
+            if (!clip || !clip.url) return;
+            this.recordedClips.unshift(clip);
+            if (this.recordedClips.length > 8) {
+                const removed = this.recordedClips.pop();
+                if (removed?.url) {
+                    try { URL.revokeObjectURL(removed.url); } catch (_) {}
                 }
-            }, 40);
-            const countLoop = setInterval(() => {
-                this.clipCountdown--;
-                if (this.clipCountdown <= 0) {
-                    clearInterval(drawLoop);
-                    clearInterval(countLoop);
-                    recorder.stop();
+            }
+            this.showToast(`Video ${clip.droneCode} (${clip.durationLabel} · ${clip.sizeLabel}) berhasil didownload!`);
+        },
+
+        downloadRecordedClip(clip) {
+            if (!clip?.url) return;
+            triggerBrowserVideoDownload(clip.url, clip.filename);
+            this.showToast(`Mengunduh ulang ${clip.filename}...`);
+        },
+
+        openClipPreview(clip) {
+            this.previewClip = clip;
+            this.clipGalleryOpen = true;
+        },
+
+        removeRecordedClip(id) {
+            const idx = this.recordedClips.findIndex((c) => c.id === id);
+            if (idx === -1) return;
+            const [removed] = this.recordedClips.splice(idx, 1);
+            if (this.previewClip && this.previewClip.id === id) {
+                this.previewClip = this.recordedClips[0] || null;
+            }
+            if (removed?.url) {
+                try { URL.revokeObjectURL(removed.url); } catch (_) {}
+            }
+        },
+
+        clearAllRecordedClips() {
+            this.recordedClips.forEach((clip) => {
+                if (clip?.url) {
+                    try { URL.revokeObjectURL(clip.url); } catch (_) {}
                 }
-            }, 1000);
+            });
+            this.recordedClips = [];
+            this.previewClip = null;
         },
 
         copyText(text, msg) {
