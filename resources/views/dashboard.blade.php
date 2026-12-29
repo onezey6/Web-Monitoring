@@ -986,7 +986,7 @@
                 {{-- Quick-Jump Tactical Sector Pills --}}
                 <div class="pt-1.5 border-t border-slate-200/70 dark:border-slate-800/80 flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
                     <span class="font-mono text-[10px] uppercase tracking-wider text-slate-400 shrink-0 mr-1">SEKTOR:</span>
-                    <template x-for="sec in ['ALL', 'Sekitar Monas', 'Sekitar DPR MPR', 'Sekitar Bundaran HI', 'Kota Bogor', 'Kota Bandung', 'Kota Surakarta', 'Kota Magelang', 'DKI Jakarta', 'Kota Depok', 'Kota Malang', 'Batam', 'Surabaya', 'Bali', 'Spanyol', 'Kanada', 'Islandia', 'Amerika Serikat (Iowa)', 'Amerika Serikat (Florida)', 'Hong Kong', 'Inggris (London)', 'Jepang', 'Arab Saudi', 'Selandia Baru']" :key="sec">
+                    <template x-for="sec in ['ALL', 'Sekitar Monas', 'Sekitar DPR MPR', 'Sekitar Bundaran HI', 'Kota Bogor', 'Kota Bandung', 'Kota Surakarta', 'Kota Magelang', 'DKI Jakarta', 'Kota Depok', 'Kota Malang', 'Batam', 'Surabaya', 'Bali', 'Jepang', 'Korea Selatan', 'Spanyol', 'Kanada', 'Islandia', 'Amerika Serikat (Iowa)', 'Amerika Serikat (Florida)', 'Hong Kong', 'Inggris (London)', 'Arab Saudi', 'Selandia Baru']" :key="sec">
                         <button type="button"
                                 @click.prevent="quickSector(sec)"
                                 class="shrink-0 px-2.5 py-0.5 rounded-full font-mono text-[11px] border transition-all cursor-pointer"

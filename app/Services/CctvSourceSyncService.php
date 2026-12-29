@@ -10,6 +10,8 @@ use App\Services\CctvAdapters\GlobalCanada511Adapter;
 use App\Services\CctvAdapters\GlobalFinlandDigitrafficAdapter;
 use App\Services\CctvAdapters\GlobalHongKongAdapter;
 use App\Services\CctvAdapters\GlobalIcelandAdapter;
+use App\Services\CctvAdapters\GlobalJapanMlitAdapter;
+use App\Services\CctvAdapters\GlobalKoreaSeoulTopisAdapter;
 use App\Services\CctvAdapters\GlobalNewZealandAdapter;
 use App\Services\CctvAdapters\GlobalSingaporeLtaAdapter;
 use App\Services\CctvAdapters\GlobalSpainDgtAdapter;
@@ -58,6 +60,8 @@ class CctvSourceSyncService
         GlobalSpainDgtAdapter $globalSpainDgtAdapter,
         GlobalIcelandAdapter $globalIcelandAdapter,
         GlobalFinlandDigitrafficAdapter $globalFinlandDigitrafficAdapter,
+        GlobalJapanMlitAdapter $globalJapanMlitAdapter,
+        GlobalKoreaSeoulTopisAdapter $globalKoreaSeoulTopisAdapter,
         GlobalHongKongAdapter $globalHongKongAdapter,
         GlobalNewZealandAdapter $globalNewZealandAdapter,
         GlobalUkTflAdapter $globalUkTflAdapter,
@@ -82,6 +86,8 @@ class CctvSourceSyncService
             $globalSpainDgtAdapter,
             $globalIcelandAdapter,
             $globalFinlandDigitrafficAdapter,
+            $globalJapanMlitAdapter,
+            $globalKoreaSeoulTopisAdapter,
             $globalHongKongAdapter,
             $globalNewZealandAdapter,
             $globalUkTflAdapter,

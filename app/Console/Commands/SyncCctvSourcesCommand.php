@@ -7,7 +7,7 @@ use Illuminate\Console\Command;
 
 class SyncCctvSourcesCommand extends Command
 {
-    protected $signature = 'cctv:sync-sources {--portal= : Filter portal tertentu (mis. es.dgt, ca.511, is.vegagerdin, fi.digitraffic, us.iowa, us.511, global.worldcams, us.wsdot, hk.td, nz.nzta, uk.tfl, sg.lta, bogor.kota, surakarta.dishub, magelang.kota)}';
+    protected $signature = 'cctv:sync-sources {--portal= : Filter portal tertentu (mis. jp.mlit, kr.seoul.topis, es.dgt, ca.511, is.vegagerdin, fi.digitraffic, us.iowa, us.511, global.worldcams, us.wsdot, hk.td, nz.nzta, uk.tfl, sg.lta, bogor.kota, surakarta.dishub, magelang.kota)}';
 
     protected $description = 'Sinkronisasi feed CCTV Publik Indonesia & Dunia dari seluruh portal resmi dengan deduplikasi 3 lapis.';
 

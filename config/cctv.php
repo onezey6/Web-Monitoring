@@ -123,6 +123,16 @@ return [
                 'base_url' => 'https://tie.digitraffic.fi/',
                 'region' => 'Finlandia',
             ],
+            'jp.mlit' => [
+                'name' => 'Jepang MLIT River & City Cams (47 Prefektur)',
+                'base_url' => 'https://www.river.go.jp/',
+                'region' => 'Jepang',
+            ],
+            'kr.seoul.topis' => [
+                'name' => 'Korea Selatan — Seoul TOPIS (HLS Live)',
+                'base_url' => 'https://topis.seoul.go.kr/',
+                'region' => 'Korea Selatan',
+            ],
             'hk.td' => [
                 'name' => 'Hong Kong Transport Dept',
                 'base_url' => 'https://data.gov.hk/',

@@ -9,6 +9,8 @@ use App\Services\CctvAdapters\GlobalCanada511Adapter;
 use App\Services\CctvAdapters\GlobalFinlandDigitrafficAdapter;
 use App\Services\CctvAdapters\GlobalHongKongAdapter;
 use App\Services\CctvAdapters\GlobalIcelandAdapter;
+use App\Services\CctvAdapters\GlobalJapanMlitAdapter;
+use App\Services\CctvAdapters\GlobalKoreaSeoulTopisAdapter;
 use App\Services\CctvAdapters\GlobalNewZealandAdapter;
 use App\Services\CctvAdapters\GlobalSingaporeLtaAdapter;
 use App\Services\CctvAdapters\GlobalSpainDgtAdapter;
@@ -417,8 +419,73 @@ XML, 200),
 
         $world = app(GlobalWorldWebcamsAdapter::class)->fetchFeeds();
         $this->assertNull($world['error']);
-        $this->assertCount(9, $world['items']);
+        $this->assertCount(12, $world['items']);
         $this->assertSame('https://www.youtube-nocookie.com/embed/ABCdef12345?autoplay=1&mute=1', $world['items'][0]['stream_url']);
+    }
+
+    public function test_japan_mlit_and_south_korea_seoul_topis_adapters_parse_official_feeds(): void
+    {
+        Http::preventStrayRequests();
+        Http::fake([
+            'https://www.river.go.jp/kawabou/file/files/map/pref/prefarea.json' => Http::response([
+                'prefs' => [
+                    ['prefCd' => 101, 'prefNm' => '北海道', 'altPrefNm' => null],
+                    ['prefCd' => 104, 'prefNm' => '北海道', 'altPrefNm' => '北海道道央'],
+                    ['prefCd' => 1301, 'prefNm' => '東京都', 'altPrefNm' => null],
+                ],
+            ], 200),
+            'https://www.river.go.jp/kawabou/file/gjson/scam/104.json' => Http::response([
+                'features' => [
+                    [
+                        'geometry' => ['coordinates' => [141.3510, 43.0600]],
+                        'properties' => ['id' => 100081001, 'name' => '豊平川KP19.8', 'pause' => 0],
+                    ],
+                    [
+                        'geometry' => ['coordinates' => [141.3520, 43.0610]],
+                        'properties' => ['id' => 100081002, 'name' => 'Paused Cam', 'pause' => 1],
+                    ],
+                ],
+            ], 200),
+            'https://www.river.go.jp/kawabou/file/gjson/scam/1301.json' => Http::response([
+                'features' => [
+                    [
+                        'geometry' => ['coordinates' => [139.7319, 35.6472]],
+                        'properties' => ['id' => 303329013, 'name' => '四ノ橋', 'pause' => 0],
+                    ],
+                ],
+            ], 200),
+            'https://topis.seoul.go.kr/map/cctv/selectCctvList.do' => Http::response([
+                'rows' => [
+                    ['camId' => '920', 'camName' => '개화사거리', 'lat' => 37.5725, 'lng' => 126.80371],
+                ],
+            ], 200),
+            'https://topis.seoul.go.kr/map/selectCctvInfo.do' => Http::response([
+                'rows' => [
+                    [
+                        'cctvId' => '920',
+                        'cctvName' => '개화사거리',
+                        'roadNm' => '개화동로',
+                        'axX' => 126.80371,
+                        'axY' => 37.5725,
+                        'hlsUrl' => 'https://topiscctv1.eseoul.go.kr/edge12/ch133.stream/playlist.m3u8',
+                    ],
+                ],
+            ], 200),
+        ]);
+
+        $jp = app(GlobalJapanMlitAdapter::class)->fetchFeeds();
+        $this->assertNull($jp['error']);
+        $this->assertCount(2, $jp['items']);
+        $this->assertSame('Jepang', $jp['items'][0]['region']);
+        $this->assertSame('https://cam.river.go.jp/cam/now/100081001.jpg', $jp['items'][0]['stream_url']);
+        $this->assertSame('https://cam.river.go.jp/cam/now/303329013.jpg', $jp['items'][1]['stream_url']);
+
+        $kr = app(GlobalKoreaSeoulTopisAdapter::class)->fetchFeeds();
+        $this->assertNull($kr['error']);
+        $this->assertCount(1, $kr['items']);
+        $this->assertSame('Korea Selatan', $kr['items'][0]['region']);
+        $this->assertSame('HLS', $kr['items'][0]['stream_type']);
+        $this->assertSame('https://topiscctv1.eseoul.go.kr/edge12/ch133.stream/playlist.m3u8', $kr['items'][0]['stream_url']);
     }
 
     public function test_country_filter_groups_all_us_states_and_filters_new_global_countries(): void
