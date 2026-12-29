@@ -5123,7 +5123,28 @@
             );
             flagWhite.position.set(39.2, 11.68, -4);
             this.worldGroup.add(flagPole, flagRed, flagWhite);
-            this.addWindsock(34, -34);
+
+            // Animated Windsock Pole at NE corner of field
+            const sockPole = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.08, 0.11, 5.5, 8),
+                new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.6, roughness: 0.4 })
+            );
+            sockPole.position.set(34, 2.75, -34);
+            sockPole.castShadow = true;
+            this.worldGroup.add(sockPole);
+
+            this.windsockPivot = new THREE.Group();
+            this.windsockPivot.position.set(34, 5.3, -34);
+            const sockMat = new THREE.MeshStandardMaterial({
+                map: this.textures.lighthouseStripe(),
+                roughness: 0.7,
+                side: THREE.DoubleSide,
+            });
+            const sockCone = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.34, 2.4, 12, 1, true), sockMat);
+            sockCone.rotation.z = -Math.PI / 2;
+            sockCone.position.set(1.25, 0, 0);
+            this.windsockPivot.add(sockCone);
+            this.worldGroup.add(this.windsockPivot);
 
             // 9. HANGGAR PANJANG BERATAP LENGKUNG PERAK (Utara sepanjang Jl. Komp. Brimob: x=13, z=-138)
             const hangarGroup = new THREE.Group();
@@ -5238,8 +5259,25 @@
                 addBarak(-136, rz, 24, 18, 6.2);
             }
 
-            this.addMovingCar(-35, -140, -35, 110, 8.5, 0x1e293b);
-            this.addMovingCar(96, 100, 96, -130, 9.0, 0xf8fafc);
+            // Moving tactical patrol vehicles along Jl. Komp. Brimob & Jl. Rumbut
+            const patrolSpecs = [
+                { lane: -33.5, pos: -120, speed: 9.0, color: 0x1e293b },
+                { lane: -36.5, pos: 60, speed: -8.5, color: 0x334155 },
+                { lane: 94.5, pos: -80, speed: 10.0, color: 0xf8fafc },
+                { lane: 97.5, pos: 50, speed: -9.5, color: 0x38bdf8 },
+            ];
+            patrolSpecs.forEach((ps) => {
+                const car = this.buildDetailedCar(ps.color);
+                this.worldGroup.add(car);
+                this.movingCars.push({
+                    mesh: car,
+                    axis: 'z',
+                    lane: ps.lane,
+                    pos: ps.pos,
+                    y: 0.08,
+                    speed: ps.speed,
+                });
+            });
 
             // 12. 10-GATE TACTICAL FLIGHT CIRCUIT AROUND MAKO GEGANA KELAPA DUA
             const gateConfigs = [
@@ -5254,7 +5292,7 @@
                 { x: 34, y: 12, z: 24, ry: 0 },
                 { x: 0, y: 6, z: 18, ry: 0 },
             ];
-            gateConfigs.forEach((g, idx) => this.addGate(g.x, g.y, g.z, g.ry, idx + 1));
+            gateConfigs.forEach((g, idx) => this.addGate(g.x, g.y, g.z, g.ry, idx, 5.5));
         }
 
         buildCombatArena() {
