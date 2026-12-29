@@ -5,6 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex, nofollow">
     <title>{{ $report->report_number }} — Laporan Situasi Udara</title>
+    <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}?v=7">
+    <link rel="icon" type="image/png" sizes="32x32" href="{{ asset('favicon-32x32.png') }}?v=7">
+    <link rel="shortcut icon" href="{{ asset('favicon.ico') }}?v=7">
     <script src="{{ asset('js/tailwindcss-3.4.17.js') }}"></script>
     <style>
         @page {
@@ -92,10 +95,13 @@
     <article class="sheet max-w-4xl mx-auto bg-white rounded-2xl border border-slate-200 shadow-xl p-6 sm:p-10 space-y-6">
         {{-- Formal Kop / Header --}}
         <header class="border-b-2 border-slate-900 pb-4 flex flex-wrap items-start justify-between gap-4">
-            <div>
-                <div class="text-xs font-mono uppercase tracking-widest text-slate-500 font-semibold">MonitorBos Aerial Command Center</div>
-                <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-slate-950 mt-1">LAPORAN SITUASI PEMANTAUAN UDARA</h1>
-                <p class="text-sm font-medium text-slate-700 mt-0.5">{{ $report->title }}</p>
+            <div class="flex items-start gap-3">
+                <img src="{{ asset('images/monitorbos-emblem.svg') }}?v=7" alt="Logo MONITORBOS" class="w-12 h-12 shrink-0 mt-0.5">
+                <div>
+                    <div class="text-xs font-mono uppercase tracking-widest text-slate-500 font-semibold">MonitorBos Aerial Command Center</div>
+                    <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-slate-950 mt-1">LAPORAN SITUASI PEMANTAUAN UDARA</h1>
+                    <p class="text-sm font-medium text-slate-700 mt-0.5">{{ $report->title }}</p>
+                </div>
             </div>
             <div class="text-left sm:text-right space-y-1.5">
                 <div class="font-mono text-xs font-bold text-slate-800">{{ $report->report_number }}</div>

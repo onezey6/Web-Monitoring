@@ -47,11 +47,9 @@
     <header x-show="!tvWallMode" class="sticky top-0 z-30 hud-glass border-b border-slate-300/80 dark:border-amber-500/30">
         <div class="w-full px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-3">
             <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
-                <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-amber-500/15 border border-amber-500/50 flex items-center justify-center shrink-0">
-                    <svg class="w-4 h-4 sm:w-5 sm:h-5 text-amber-600 dark:text-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
-                    </svg>
-                </div>
+                <img src="{{ asset('images/monitorbos-emblem.svg') }}?v=7"
+                     alt="Logo MONITORBOS"
+                     class="w-9 h-9 sm:w-10 sm:h-10 shrink-0 drop-shadow-[0_0_10px_rgba(34,197,94,0.32)]">
                 <div class="min-w-0">
                     <div class="flex items-center gap-1.5 sm:gap-2">
                         <h1 class="font-bold text-sm sm:text-base tracking-tight text-slate-900 dark:text-white truncate">Live Drone Portal</h1>

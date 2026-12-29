@@ -49,19 +49,6 @@
         background: rgba(244, 63, 94, 0.22) !important;
     }
 
-    @keyframes creditMarquee {
-        from { transform: translateX(0); }
-        to { transform: translateX(-50%); }
-    }
-    .credit-marquee-track {
-        animation: creditMarquee 16s linear infinite;
-        will-change: transform;
-    }
-    .credit-marquee {
-        -webkit-mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
-        mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
-    }
-
     @keyframes logoDroneHover {
         0%, 100% { transform: translateY(0); }
         50% { transform: translateY(-2px); }
@@ -83,10 +70,6 @@
         .dual-orbit-cw, .dual-orbit-ccw, .dual-sonar,
         .logo-drone-hover, .logo-sig-flow, .logo-rec-dot {
             animation: none !important;
-        }
-        .credit-marquee-track {
-            animation: none !important;
-            justify-content: center;
         }
     }
 
@@ -597,34 +580,11 @@
 
         {{-- Right Column: Login Form (Crystal Glass Transparan) --}}
         <div class="lg:col-span-6 p-5 sm:p-8 flex flex-col justify-center bg-white/45 dark:bg-[#04100A]/25">
-            {{-- OPSI B: Dual-Badge Logo (CCTV ↔ Drone) + MONITORBOS COMMAND CENTER --}}
+            {{-- Official MONITORBOS Tactical Shield Emblem (Logo Opsi 7) --}}
             <div class="flex items-center gap-3 sm:gap-3.5 mb-4 sm:mb-6">
-                <div class="h-12 px-2.5 rounded-xl bg-white/75 dark:bg-[#040F09]/80 border border-emerald-500/45 shadow-[0_0_20px_rgba(34,197,94,0.18)] flex items-center gap-1.5 shrink-0 backdrop-blur-sm">
-                    {{-- Left: CCTV Camera --}}
-                    <svg class="w-6 h-6 shrink-0" viewBox="0 0 28 28" fill="none" aria-hidden="true">
-                        <polygon points="19,12 27,8 27,19 19,16" fill="rgba(74,222,128,0.28)" />
-                        <rect x="3" y="9" width="14" height="9" rx="2" class="fill-emerald-950/90" stroke="#4ADE80" stroke-width="1.8" />
-                        <polygon points="17,11 21,9.5 21,17.5 17,16" fill="#4ADE80" />
-                        <circle cx="7" cy="12.5" r="1.4" fill="#F43F5E" class="logo-rec-dot" />
-                        <path d="M8 18V22H13" stroke="#86EFAC" stroke-width="1.6" stroke-linecap="round" />
-                    </svg>
-                    {{-- Center: Active Uplink Signal --}}
-                    <svg class="w-4 h-5 shrink-0" viewBox="0 0 18 24" fill="none" aria-hidden="true">
-                        <line x1="1" y1="12" x2="17" y2="12" stroke="#38BDF8" stroke-width="1.8" class="logo-sig-flow" />
-                        <circle cx="9" cy="12" r="2.2" fill="#38BDF8" />
-                    </svg>
-                    {{-- Right: Quadcopter Drone --}}
-                    <svg class="w-6 h-6 shrink-0 logo-drone-hover" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-                        <line x1="6" y1="14" x2="26" y2="14" stroke="#F59E0B" stroke-width="2.2" stroke-linecap="round" />
-                        <line x1="2" y1="10.5" x2="10.5" y2="10.5" stroke="#FDE68A" stroke-width="2" stroke-linecap="round" />
-                        <line x1="21.5" y1="10.5" x2="30" y2="10.5" stroke="#FDE68A" stroke-width="2" stroke-linecap="round" />
-                        <line x1="6.5" y1="10.5" x2="6.5" y2="14" stroke="#F59E0B" stroke-width="1.8" />
-                        <line x1="25.5" y1="10.5" x2="25.5" y2="14" stroke="#F59E0B" stroke-width="1.8" />
-                        <rect x="11" y="12" width="10" height="5.5" rx="2.2" fill="#F59E0B" />
-                        <circle cx="16" cy="20" r="2.4" fill="#38BDF8" stroke="#031109" stroke-width="1" />
-                        <path d="M11 23.5L13 17.5M21 23.5L19 17.5" stroke="#F59E0B" stroke-width="1.5" stroke-linecap="round" />
-                    </svg>
-                </div>
+                <img src="{{ asset('images/monitorbos-emblem.svg') }}?v=7"
+                     alt="Logo MONITORBOS"
+                     class="w-12 h-12 sm:w-14 sm:h-14 shrink-0 drop-shadow-[0_0_16px_rgba(34,197,94,0.35)]">
                 <div class="min-w-0">
                     <h1 class="text-xl sm:text-[22px] font-black tracking-tight leading-none text-slate-900 dark:text-white">
                         MONITOR<span class="text-emerald-600 dark:text-emerald-400">BOS</span>
@@ -710,17 +670,6 @@
                     <span x-text="submitting ? 'MEMVERIFIKASI OTORISASI...' : 'BUKA AKSES MONITORBOS'"></span>
                 </button>
             </form>
-        </div>
-    </div>
-
-    <div class="relative z-10 mt-6 flex flex-col items-center gap-2">
-        <div class="credit-marquee w-[min(90vw,720px)] overflow-hidden rounded-full border border-slate-300/70 bg-white/60 py-1.5 dark:border-cyan-500/25 dark:bg-cyan-500/5">
-            <div class="credit-marquee-track flex w-max font-mono text-[10px] uppercase tracking-[0.3em] text-cyan-600 dark:text-cyan-400/80">
-                <span class="shrink-0 px-6">Created by xZeyyOne</span>
-                <span class="shrink-0 px-6" aria-hidden="true">Created by xZeyyOne</span>
-                <span class="shrink-0 px-6" aria-hidden="true">Created by xZeyyOne</span>
-                <span class="shrink-0 px-6" aria-hidden="true">Created by xZeyyOne</span>
-            </div>
         </div>
     </div>
 </div>

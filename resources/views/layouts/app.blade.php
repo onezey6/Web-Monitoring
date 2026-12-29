@@ -6,6 +6,11 @@
     <meta name="robots" content="noindex, nofollow">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', 'CCTV Command Center')</title>
+    <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}?v=7">
+    <link rel="icon" type="image/png" sizes="32x32" href="{{ asset('favicon-32x32.png') }}?v=7">
+    <link rel="shortcut icon" href="{{ asset('favicon.ico') }}?v=7">
+    <link rel="apple-touch-icon" sizes="180x180" href="{{ asset('apple-touch-icon.png') }}?v=7">
+    <meta name="theme-color" content="#050D09">
 
     <link rel="stylesheet" href="{{ asset('fonts/fonts.css') }}">
 
