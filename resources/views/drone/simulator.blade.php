@@ -6,6 +6,9 @@
 <style>
     .sim-hud-layer {
         isolation: isolate;
+        transform: translate3d(0, 0, 0);
+        -webkit-transform: translate3d(0, 0, 0);
+        will-change: transform;
         backface-visibility: hidden;
         -webkit-backface-visibility: hidden;
         -webkit-font-smoothing: antialiased;
@@ -19,7 +22,7 @@
 <script defer src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js" integrity="sha384-qOkzR5Ke/XkQxuGVJ9hpFEpDlcoLtWwVYhnJf06cLIZa2vaIptSqaubivErzmD5O" crossorigin="anonymous"></script>
 <script defer src="{{ asset('js/drone-dji-serial.js') }}?v=4"></script>
 <script defer src="{{ asset('js/drone-sim-cinematic-fx.js') }}?v=3"></script>
-<script defer src="{{ asset('js/drone-fpv-simulator.js') }}?v=16"></script>
+<script defer src="{{ asset('js/drone-fpv-simulator.js') }}?v=17"></script>
 
 <div x-data="droneSimulatorPage()"
      x-init="init()"
@@ -140,10 +143,10 @@
 
     {{-- MAIN 3D FLIGHT VIEWPORT --}}
     <main class="relative flex-1 min-h-0 overflow-hidden bg-[#08131d]">
-        {{-- Three.js WebGL Mount (no CSS filter on 60 FPS WebGL canvas so Chromium compositor never flickers overlapping text) --}}
+        {{-- Three.js WebGL Mount (isolated GPU layer, zero CSS filter so overlapping HUD text never blinks) --}}
         <div x-ref="simContainer"
              class="absolute inset-0 w-full h-full z-0"
-             style="isolation: isolate;"></div>
+             style="isolation: isolate; transform: translate3d(0, 0, 0);"></div>
 
         {{-- Zero-cost static CSS FPV Optical Vignette (replaces per-frame Canvas2D radial gradient) --}}
         <div x-show="state.cameraView === 'fpv'"
@@ -151,7 +154,8 @@
              style="background: radial-gradient(circle at center, rgba(0,0,0,0) 46%, rgba(0,0,0,0.08) 76%, rgba(0,0,0,0.42) 100%);"></div>
 
         {{-- Artificial Horizon & Gate Indicator Canvas --}}
-        <canvas x-ref="osdCanvas" class="absolute inset-0 w-full h-full pointer-events-none z-10"></canvas>
+        <canvas x-ref="osdCanvas" class="absolute inset-0 w-full h-full pointer-events-none z-10"
+                style="transform: translate3d(0, 0, 0);"></canvas>
 
         {{-- Loading Notice --}}
         <div x-show="!engineReady" class="absolute inset-0 z-30 flex items-center justify-center bg-[#060D14]/95">
@@ -203,7 +207,7 @@
         {{-- LEFT FLOATING TELEMETRY & FLIGHT TUNING PANEL --}}
         <aside x-show="!realFullscreen || fullscreenShowPanels"
                class="sim-hud-layer absolute top-3 left-3 z-20 w-56 max-h-[calc(100%-6.5rem)] overflow-y-auto no-scrollbar space-y-2 font-mono text-[11px]">
-            <div class="rounded-xl border border-cyan-500/45 p-3 space-y-2 shadow-[0_12px_32px_rgba(0,0,0,0.7)]"
+            <div class="rounded-xl border border-cyan-500/45 p-3 space-y-2 shadow-md"
                  style="background-color: #071018;">
                 <div class="flex items-center justify-between text-[10px] text-cyan-300 font-bold"
                      :style="leftHudOpen ? 'border-bottom:1px solid rgba(51,65,85,0.85);padding-bottom:6px' : ''">
@@ -374,35 +378,35 @@
 
         {{-- RIGHT FLOATING BEGINNER ACADEMY, GATE CIRCUIT OR COMBAT MISSION PANEL --}}
         <aside x-show="!realFullscreen || fullscreenShowPanels"
-               class="sim-hud-layer absolute z-20 max-h-[calc(100%-6.5rem)] overflow-y-auto no-scrollbar font-mono text-[11px] space-y-2"
-               :class="[realFullscreen ? 'top-12 right-3' : 'top-3 right-3', state.simMode === 'beginner' ? 'w-64' : 'w-56']">
+               class="sim-hud-layer absolute right-3 z-20 max-h-[calc(100%-6.5rem)] overflow-y-auto no-scrollbar font-mono text-[11px] space-y-2"
+               :style="{ top: realFullscreen ? '3rem' : '0.75rem', width: state.simMode === 'beginner' ? '16rem' : '14rem' }">
 
             {{-- BEGINNER ACADEMY 7-STEP INTERACTIVE PANEL --}}
             <div x-show="state.simMode === 'beginner'" x-cloak
-                 class="rounded-xl border border-cyan-400/55 p-3 space-y-2.5 shadow-[0_12px_32px_rgba(0,0,0,0.75)]"
+                 class="rounded-xl border border-cyan-400/55 p-3 space-y-2.5 shadow-md"
                  style="background-color: #071018;">
                 <div class="flex items-center justify-between text-[10px] font-bold text-cyan-300"
-                     :class="rightHudOpen ? 'border-b border-slate-700/80 pb-1.5' : ''">
+                     :style="rightHudOpen ? 'border-bottom:1px solid rgba(51,65,85,0.85);padding-bottom:6px' : ''">
                     <span>AKADEMI PILOT PEMULA</span>
                     <div class="flex items-center gap-1.5">
-                        <span class="px-1.5 py-0.5 rounded bg-emerald-500/25 text-emerald-200"
+                        <span class="px-1.5 py-0.5 rounded bg-emerald-950 border border-emerald-500/50 text-emerald-200"
                               x-text="'TAHAP ' + state.beginnerStepNumber + '/' + state.beginnerTotalSteps"></span>
                         <button type="button" @click.prevent="rightHudOpen = !rightHudOpen"
-                                class="px-1.5 py-0.5 rounded border border-slate-600 bg-slate-800/90 hover:border-cyan-400 text-slate-200 text-[9px] leading-none cursor-pointer"
+                                class="px-1.5 py-0.5 rounded border border-slate-600 bg-slate-800 hover:border-cyan-400 text-slate-200 text-[9px] leading-none cursor-pointer"
                                 x-text="rightHudOpen ? '−' : '+'"></button>
                     </div>
                 </div>
 
                 <div x-show="rightHudOpen" class="space-y-2.5">
-                    {{-- 7 Step Progress Indicators --}}
+                    {{-- 7 Step Progress Indicators (inline style prevents Tailwind CDN MutationObserver flicker) --}}
                     <div class="grid grid-cols-7 gap-1">
                         <template x-for="n in [1,2,3,4,5,6,7]" :key="n">
                             <div class="h-5 rounded flex items-center justify-center text-[9px] font-bold border"
-                                 :class="state.beginnerCompleted || n < state.beginnerStepNumber
-                                     ? 'bg-emerald-500/30 border-emerald-400 text-emerald-200'
+                                 :style="state.beginnerCompleted || n < state.beginnerStepNumber
+                                     ? { backgroundColor: '#064e3b', borderColor: '#34d399', color: '#a7f3d0' }
                                      : (n === state.beginnerStepNumber
-                                         ? 'bg-cyan-500/35 border-cyan-300 text-white'
-                                         : 'bg-slate-900/90 border-slate-700 text-slate-500')"
+                                         ? { backgroundColor: '#0e7490', borderColor: '#67e8f9', color: '#ffffff' }
+                                         : { backgroundColor: '#0f172a', borderColor: '#334155', color: '#64748b' })"
                                  x-text="state.beginnerCompleted || n < state.beginnerStepNumber ? '✓' : n"></div>
                         </template>
                     </div>
@@ -414,23 +418,26 @@
                     </div>
 
                     {{-- Highlighted Key / Stick Action Badge --}}
-                    <div class="rounded-lg bg-cyan-500/15 border border-cyan-400/50 px-2.5 py-1.5 text-center text-[10px] font-bold text-cyan-200 tracking-wide"
+                    <div class="rounded-lg border border-cyan-400/50 px-2.5 py-1.5 text-center text-[10px] font-bold text-cyan-200 tracking-wide"
+                         style="background-color: #0b2633;"
                          x-text="state.beginnerStepKeys"></div>
 
-                    {{-- Live Step Progress Bar --}}
+                    {{-- Live Step Progress Bar (GPU scaleX transform — zero layout reflow / zero text blink) --}}
                     <div class="space-y-1">
                         <div class="flex justify-between text-[9px] text-slate-300">
                             <span>PROGRES TAHAP INI</span>
-                            <span class="font-bold text-emerald-300" x-text="state.beginnerProgress + '%'"></span>
+                            <span class="font-bold text-emerald-300 tabular-nums" x-text="state.beginnerProgress + '%'"></span>
                         </div>
                         <div class="h-2 rounded-full bg-slate-900 border border-slate-700 overflow-hidden">
-                            <div class="h-full bg-gradient-to-r from-cyan-400 to-emerald-400 transition-all duration-150"
-                                 :style="'width:' + state.beginnerProgress + '%'"></div>
+                            <div class="h-full w-full"
+                                 style="background: linear-gradient(90deg, #22d3ee, #34d399); transform-origin: left center; will-change: transform;"
+                                 :style="{ transform: 'scaleX(' + (state.beginnerProgress / 100) + ')' }"></div>
                         </div>
                     </div>
 
                     {{-- Helpful Pilot Coach Tip --}}
-                    <div class="rounded-lg bg-slate-900/90 border border-slate-700/80 px-2.5 py-1.5 text-[9.5px] text-amber-200/95 font-sans leading-snug">
+                    <div class="rounded-lg border border-slate-700/80 px-2.5 py-1.5 text-[9.5px] text-amber-200 font-sans leading-snug"
+                         style="background-color: #0f172a;">
                         <strong class="font-mono text-amber-300">TIPS:</strong>
                         <span x-text="state.beginnerStepTip"></span>
                     </div>
@@ -438,12 +445,12 @@
                     {{-- Beginner Action Buttons --}}
                     <div class="grid grid-cols-2 gap-1.5 pt-1 border-t border-slate-700/80 text-[10px]">
                         <button type="button" @click.prevent="restartBeginner()"
-                                class="py-1.5 rounded-lg border border-slate-600 bg-slate-900/90 hover:border-amber-400 text-slate-200 font-bold cursor-pointer">
+                                class="py-1.5 rounded-lg border border-slate-600 bg-slate-900 hover:border-amber-400 text-slate-200 font-bold cursor-pointer">
                             Ulang Tahap 1
                         </button>
                         <button type="button" @click.prevent="skipBeginnerStep()"
                                 :disabled="state.beginnerCompleted"
-                                class="py-1.5 rounded-lg border border-cyan-500/60 bg-cyan-500/20 hover:bg-cyan-500/35 text-cyan-100 font-bold cursor-pointer disabled:opacity-40">
+                                class="py-1.5 rounded-lg border border-cyan-500/60 bg-cyan-950 hover:bg-cyan-900 text-cyan-100 font-bold cursor-pointer disabled:opacity-40">
                             Lewati &rarr;
                         </button>
                     </div>
@@ -452,15 +459,16 @@
 
             {{-- Beginner Step Achievement Toast --}}
             <div x-show="state.simMode === 'beginner' && state.beginnerToast" x-cloak
-                 class="rounded-xl bg-emerald-950/95 border border-emerald-400 px-3 py-2 text-center text-[10px] font-bold text-emerald-100 shadow-lg">
+                 class="rounded-xl border border-emerald-400 px-3 py-2 text-center text-[10px] font-bold text-emerald-100 shadow-md"
+                 style="background-color: #042f2e;">
                 <span x-text="state.beginnerToast"></span>
             </div>
 
             {{-- TRAINING MODE PANEL --}}
-            <div x-show="state.simMode === 'training'" class="rounded-xl border border-emerald-500/45 p-3 space-y-1.5 shadow-[0_12px_32px_rgba(0,0,0,0.7)]"
+            <div x-show="state.simMode === 'training'" class="rounded-xl border border-emerald-500/45 p-3 space-y-1.5 shadow-md"
                  style="background-color: #071018;">
                 <div class="flex items-center justify-between text-[10px] font-bold text-emerald-300"
-                     :class="rightHudOpen ? 'border-b border-slate-700/80 pb-1.5' : ''">
+                     :style="rightHudOpen ? 'border-bottom:1px solid rgba(51,65,85,0.85);padding-bottom:6px' : ''">
                     <span>MISI LATIHAN GATE</span>
                     <div class="flex items-center gap-1.5">
                         <span class="px-1.5 py-0.5 rounded bg-amber-500/25 text-amber-200" x-text="'LV ' + state.levelNumber + '/4'"></span>
@@ -510,10 +518,10 @@
             </div>
 
             {{-- COMBAT MODE PANEL (FPV KAMIKAZE & TACTICAL DROP) --}}
-            <div x-show="state.simMode === 'combat'" x-cloak class="rounded-xl border border-rose-500/55 p-3 space-y-2 shadow-[0_12px_32px_rgba(0,0,0,0.75)]"
+            <div x-show="state.simMode === 'combat'" x-cloak class="rounded-xl border border-rose-500/55 p-3 space-y-2 shadow-md"
                  style="background-color: #14080d;">
                 <div class="flex items-center justify-between text-[10px] font-bold text-rose-300"
-                     :class="rightHudOpen ? 'border-b border-rose-900/70 pb-1.5' : ''">
+                     :style="rightHudOpen ? 'border-bottom:1px solid rgba(136,19,55,0.7);padding-bottom:6px' : ''">
                     <span>MISI TEMPUR FPV</span>
                     <div class="flex items-center gap-1.5">
                         <span class="px-1.5 py-0.5 rounded bg-rose-500/30 text-rose-100" x-text="'WAVE ' + state.combatWave"></span>

@@ -5463,14 +5463,15 @@
 
             const alt = Math.max(0, this.pos.y - 0.45);
             if (step.id === 'takeoff_hover') {
-                if (this.airborne && alt >= 3.2) {
+                if (this.airborne && alt >= 3.0) {
                     this._begHoverTimer += dt;
-                    this.beginnerProgress = Math.min(100, Math.round((this._begHoverTimer / 1.8) * 100));
+                    this.beginnerProgress = Math.min(100, 40 + Math.round((this._begHoverTimer / 1.8) * 60));
                     if (this._begHoverTimer >= 1.8) {
                         this._completeCurrentBeginnerStep(false);
                     }
                 } else {
-                    this.beginnerProgress = Math.min(60, Math.round((alt / 3.2) * 60));
+                    const climbPct = Math.min(40, Math.round((alt / 3.0) * 40));
+                    this.beginnerProgress = Math.max(climbPct, this.beginnerProgress > 40 ? 40 : climbPct);
                 }
             } else if (step.id === 'pitch_forward') {
                 const dist = this.pos.distanceTo(this.beginnerTargetPos);
