@@ -844,15 +844,6 @@
                         @php
                             $searchableSelects = [
                                 [
-                                    'key' => 'portal',
-                                    'defaultLabel' => 'Semua Portal',
-                                    'getter' => '() => filters.source_portal',
-                                    'setter' => '(v) => { filters.source_portal = v; onFilterChanged(); }',
-                                    'placeholder' => 'Ketik nama portal...',
-                                    'width' => 'w-56',
-                                    'options' => $portals->map(fn ($p) => ['value' => $p, 'label' => $p, 'group' => 'Portal'])->values()->all(),
-                                ],
-                                [
                                     'key' => 'country',
                                     'defaultLabel' => 'Semua Negara',
                                     'getter' => '() => filters.country',
