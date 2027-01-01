@@ -207,48 +207,190 @@ class CameraController extends Controller
     {
         $requestedIds = $this->parseCameraIdList(trim($request->string('ids')->toString()));
         $category = $request->string('category')->toString();
+        $includeBounds = $request->boolean('include_bounds');
+        $bbox = $this->extractBoundingBox($request);
 
         if ($requestedIds !== [] || $category === 'Pilihan') {
             $targetIds = $requestedIds !== []
                 ? $requestedIds
                 : $this->getUserSelectedCameraIds($request);
 
-            $cameras = collect($this->fetchCamerasByOrderedIds(
+            $matchingCameras = collect($this->fetchCamerasByOrderedIds(
                 $targetIds,
                 $requestedIds === [] ? $request : null
-            ))
-                ->filter(fn (Camera $cam): bool => $cam->latitude !== null && $cam->longitude !== null)
-                ->take(1500)
+            ));
+
+            $totalMatching = $matchingCameras->count();
+            $gpsCameras = $matchingCameras
+                ->filter(fn (Camera $cam): bool => $this->hasValidGps($cam))
                 ->values();
-        } else {
-            $cameras = $this->buildFilteredQuery($request)
-                ->whereNotNull('latitude')
-                ->whereNotNull('longitude')
-                ->limit(1500)
-                ->get();
+            $totalWithGps = $gpsCameras->count();
+            $totalWithoutGps = max(0, $totalMatching - $totalWithGps);
+
+            $bounds = $includeBounds ? $this->computeBoundsFromCollection($gpsCameras) : null;
+
+            $viewportCameras = $bbox !== null
+                ? $gpsCameras->filter(fn (Camera $cam): bool => $this->isWithinBoundingBox((float) $cam->latitude, (float) $cam->longitude, $bbox))->values()
+                : $gpsCameras;
+
+            $inViewport = $viewportCameras->count();
+            $points = $viewportCameras
+                ->take(2500)
+                ->map(fn (Camera $cam): array => $this->serializeMapPoint($cam))
+                ->values();
+
+            $response = [
+                'mode' => 'points',
+                'clusters' => [],
+                'points' => $points,
+                'meta' => [
+                    'total_matching' => $totalMatching,
+                    'total_with_gps' => $totalWithGps,
+                    'total_without_gps' => $totalWithoutGps,
+                    'in_viewport' => $inViewport,
+                    'returned' => $points->count(),
+                    'mode' => 'points',
+                ],
+            ];
+
+            if ($bounds !== null) {
+                $response['bounds'] = $bounds;
+            }
+
+            return response()->json($response);
         }
 
-        $points = $cameras->map(fn (Camera $cam): array => [
-            'id' => $cam->id,
-            'camera_code' => $cam->camera_code,
-            'name' => $cam->name,
-            'category' => $cam->category,
-            'region' => $cam->region,
-            'source_portal' => $cam->source_portal,
-            'stream_type' => $cam->stream_type,
-            'stream_url' => $cam->stream_url,
-            'resolved_stream_url' => $cam->resolved_stream_url,
-            'proxy_url' => route('proxy.stream', ['camera' => $cam->id]),
-            'backup_urls' => $cam->backup_urls ?? [],
-            'use_proxy' => $cam->use_proxy,
-            'latitude' => $cam->latitude,
-            'longitude' => $cam->longitude,
-            'location' => $cam->location,
-            'status' => $cam->status,
-            'is_pinned' => $cam->is_pinned,
-        ]);
+        $baseQuery = $this->buildFilteredQuery($request);
+        $totalMatching = (clone $baseQuery)->count();
+        $gpsQuery = $this->applyValidGpsFilter(clone $baseQuery);
+        $totalWithGps = (clone $gpsQuery)->count();
+        $totalWithoutGps = max(0, $totalMatching - $totalWithGps);
 
-        return response()->json(['points' => $points]);
+        $bounds = null;
+        if ($includeBounds && $totalWithGps > 0) {
+            $boundsRow = (clone $gpsQuery)
+                ->selectRaw('MIN(latitude) as min_lat, MAX(latitude) as max_lat, MIN(longitude) as min_lng, MAX(longitude) as max_lng')
+                ->first();
+
+            if ($boundsRow !== null && $boundsRow->min_lat !== null) {
+                $bounds = [
+                    'min_lat' => (float) $boundsRow->min_lat,
+                    'max_lat' => (float) $boundsRow->max_lat,
+                    'min_lng' => (float) $boundsRow->min_lng,
+                    'max_lng' => (float) $boundsRow->max_lng,
+                ];
+            }
+        }
+
+        $viewportQuery = clone $gpsQuery;
+        if ($bbox !== null) {
+            $viewportQuery->whereBetween('latitude', [$bbox['south'], $bbox['north']]);
+            if ($bbox['west'] <= $bbox['east']) {
+                $viewportQuery->whereBetween('longitude', [$bbox['west'], $bbox['east']]);
+            } else {
+                $viewportQuery->where(function (Builder $sub) use ($bbox): void {
+                    $sub->where('longitude', '>=', $bbox['west'])
+                        ->orWhere('longitude', '<=', $bbox['east']);
+                });
+            }
+        }
+
+        $inViewport = (clone $viewportQuery)->count();
+        $useCluster = $request->boolean('cluster');
+        $zoom = max(1, min(20, (int) $request->integer('zoom', 5)));
+        $clusterThreshold = max(1, (int) $request->integer('cluster_threshold', 2000));
+
+        if ($useCluster && $inViewport > $clusterThreshold && $zoom < 13) {
+            $cellSize = match (true) {
+                $zoom <= 2 => 10.0,
+                $zoom <= 4 => 5.0,
+                $zoom <= 6 => 2.0,
+                $zoom <= 8 => 0.6,
+                $zoom <= 10 => 0.2,
+                default => 0.05,
+            };
+
+            $clusters = (clone $viewportQuery)
+                ->selectRaw("
+                    COUNT(*) as total,
+                    SUM(CASE WHEN status = 'Online' THEN 1 ELSE 0 END) as online_count,
+                    SUM(CASE WHEN status = 'Offline' THEN 1 ELSE 0 END) as offline_count,
+                    AVG(latitude) as lat,
+                    AVG(longitude) as lng,
+                    MIN(latitude) as min_lat,
+                    MAX(latitude) as max_lat,
+                    MIN(longitude) as min_lng,
+                    MAX(longitude) as max_lng,
+                    MIN(region) as sample_region
+                ")
+                ->groupByRaw("ROUND(latitude / {$cellSize}), ROUND(longitude / {$cellSize})")
+                ->orderByDesc('total')
+                ->get()
+                ->map(fn (object $row): array => [
+                    'lat' => (float) $row->lat,
+                    'lng' => (float) $row->lng,
+                    'count' => (int) $row->total,
+                    'online_count' => (int) $row->online_count,
+                    'offline_count' => (int) $row->offline_count,
+                    'min_lat' => (float) $row->min_lat,
+                    'max_lat' => (float) $row->max_lat,
+                    'min_lng' => (float) $row->min_lng,
+                    'max_lng' => (float) $row->max_lng,
+                    'sample_region' => $row->sample_region,
+                ])
+                ->values();
+
+            $response = [
+                'mode' => 'clusters',
+                'clusters' => $clusters,
+                'points' => [],
+                'meta' => [
+                    'total_matching' => $totalMatching,
+                    'total_with_gps' => $totalWithGps,
+                    'total_without_gps' => $totalWithoutGps,
+                    'in_viewport' => $inViewport,
+                    'returned' => $clusters->count(),
+                    'mode' => 'clusters',
+                ],
+            ];
+
+            if ($bounds !== null) {
+                $response['bounds'] = $bounds;
+            }
+
+            return response()->json($response);
+        }
+
+        $cameras = (clone $viewportQuery)
+            ->orderByRaw("CASE WHEN status = 'Online' THEN 0 ELSE 1 END")
+            ->orderByDesc('is_pinned')
+            ->orderByDesc('id')
+            ->limit(2500)
+            ->get();
+
+        $points = $cameras
+            ->map(fn (Camera $cam): array => $this->serializeMapPoint($cam))
+            ->values();
+
+        $response = [
+            'mode' => 'points',
+            'clusters' => [],
+            'points' => $points,
+            'meta' => [
+                'total_matching' => $totalMatching,
+                'total_with_gps' => $totalWithGps,
+                'total_without_gps' => $totalWithoutGps,
+                'in_viewport' => $inViewport,
+                'returned' => $points->count(),
+                'mode' => 'points',
+            ],
+        ];
+
+        if ($bounds !== null) {
+            $response['bounds'] = $bounds;
+        }
+
+        return response()->json($response);
     }
 
     public function selectFiltered(Request $request): JsonResponse
@@ -737,6 +879,114 @@ class CameraController extends Controller
         }
 
         return $query;
+    }
+
+    private function applyValidGpsFilter(Builder $query): Builder
+    {
+        return $query
+            ->whereNotNull('latitude')
+            ->whereNotNull('longitude')
+            ->where(function (Builder $sub): void {
+                $sub->where('latitude', '!=', 0)
+                    ->orWhere('longitude', '!=', 0);
+            });
+    }
+
+    private function hasValidGps(Camera $camera): bool
+    {
+        if ($camera->latitude === null || $camera->longitude === null) {
+            return false;
+        }
+
+        return (float) $camera->latitude !== 0.0 || (float) $camera->longitude !== 0.0;
+    }
+
+    /**
+     * @return array{south: float, west: float, north: float, east: float}|null
+     */
+    private function extractBoundingBox(Request $request): ?array
+    {
+        $south = $request->input('south');
+        $west = $request->input('west');
+        $north = $request->input('north');
+        $east = $request->input('east');
+
+        if (! is_numeric($south) || ! is_numeric($west) || ! is_numeric($north) || ! is_numeric($east)) {
+            return null;
+        }
+
+        $s = max(-90.0, min(90.0, (float) $south));
+        $n = max(-90.0, min(90.0, (float) $north));
+        $w = max(-180.0, min(180.0, (float) $west));
+        $e = max(-180.0, min(180.0, (float) $east));
+
+        if ($s > $n) {
+            [$s, $n] = [$n, $s];
+        }
+
+        return [
+            'south' => $s,
+            'west' => $w,
+            'north' => $n,
+            'east' => $e,
+        ];
+    }
+
+    /**
+     * @param  array{south: float, west: float, north: float, east: float}  $bbox
+     */
+    private function isWithinBoundingBox(float $lat, float $lng, array $bbox): bool
+    {
+        if ($lat < $bbox['south'] || $lat > $bbox['north']) {
+            return false;
+        }
+
+        if ($bbox['west'] <= $bbox['east']) {
+            return $lng >= $bbox['west'] && $lng <= $bbox['east'];
+        }
+
+        return $lng >= $bbox['west'] || $lng <= $bbox['east'];
+    }
+
+    /**
+     * @param  \Illuminate\Support\Collection<int, Camera>  $cameras
+     * @return array{min_lat: float, max_lat: float, min_lng: float, max_lng: float}|null
+     */
+    private function computeBoundsFromCollection(\Illuminate\Support\Collection $cameras): ?array
+    {
+        if ($cameras->isEmpty()) {
+            return null;
+        }
+
+        return [
+            'min_lat' => (float) $cameras->min('latitude'),
+            'max_lat' => (float) $cameras->max('latitude'),
+            'min_lng' => (float) $cameras->min('longitude'),
+            'max_lng' => (float) $cameras->max('longitude'),
+        ];
+    }
+
+    private function serializeMapPoint(Camera $cam): array
+    {
+        return [
+            'id' => $cam->id,
+            'camera_code' => $cam->camera_code,
+            'name' => $cam->name,
+            'category' => $cam->category,
+            'region' => $cam->region,
+            'source_portal' => $cam->source_portal,
+            'stream_type' => $cam->stream_type,
+            'stream_url' => $cam->stream_url,
+            'resolved_stream_url' => $cam->resolved_stream_url,
+            'proxy_url' => route('proxy.stream', ['camera' => $cam->id]),
+            'backup_urls' => $cam->backup_urls ?? [],
+            'use_proxy' => $cam->use_proxy,
+            'latitude' => $cam->latitude,
+            'longitude' => $cam->longitude,
+            'location' => $cam->location,
+            'status' => $cam->status,
+            'is_pinned' => (bool) $cam->is_pinned,
+        ];
     }
 
     private function serializeCamera(Camera $cam): array

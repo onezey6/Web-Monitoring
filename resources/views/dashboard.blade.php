@@ -1525,26 +1525,69 @@
             {{-- VIEW MODE 1: INTERACTIVE TACTICAL RADAR MAP --}}
             <section x-show="viewMode === 'map'" x-cloak class="hud-glass hud-bracket border border-cyan-500/35 rounded-xl overflow-hidden shadow-2xl">
                 <div class="px-4 py-2.5 border-b border-slate-200 dark:border-cyan-500/20 flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
-                    <div class="flex items-center gap-2">
+                    <div class="flex flex-wrap items-center gap-2">
                         <span class="text-cyan-600 dark:text-hudcyan font-semibold">RADAR GEOSPASIAL // KLIK PIN UNTUK BUKA LIVE FEED</span>
-                        <span class="text-slate-500 dark:text-slate-400" x-text="'(' + mapPointsCount + ' titik GPS)'"></span>
+                        <span class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-600 dark:text-hudemerald border border-emerald-500/30 font-semibold"
+                              x-text="mapTotalWithGps.toLocaleString('id-ID') + ' titik GPS tersinkron'"></span>
+                        <span x-show="mapInViewport > 0 && mapInViewport < mapTotalWithGps"
+                              class="text-slate-500 dark:text-slate-400"
+                              x-text="'(' + mapInViewport.toLocaleString('id-ID') + ' di area tampilan)'"></span>
+                        <span x-show="mapTotalWithoutGps > 0"
+                              class="px-1.5 py-0.5 rounded bg-slate-500/15 text-slate-500 dark:text-slate-400 text-[11px]"
+                              x-text="'+ ' + mapTotalWithoutGps.toLocaleString('id-ID') + ' tanpa GPS'"></span>
+                        <span x-show="mapLoading" class="inline-flex items-center gap-1 text-cyan-500 text-[11px]">
+                            <svg class="w-3.5 h-3.5 animate-spin" fill="none" viewBox="0 0 24 24">
+                                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+                            </svg>
+                            <span>Memuat...</span>
+                        </span>
                     </div>
-                    <div class="inline-flex flex-wrap items-center gap-1">
-                        <template x-for="st in [
-                            { id: 'google', label: 'Google Maps' },
-                            { id: 'hybrid', label: 'Satelit Hybrid' },
-                            { id: 'dark', label: 'Dark Modern' },
-                            { id: 'classic', label: 'Radar Lama' }
-                        ]" :key="st.id">
-                            <button type="button"
-                                    @click.prevent="setMapStyle(st.id)"
-                                    class="px-2.5 py-1 rounded-md border text-[11px] transition-all cursor-pointer"
-                                    :class="mapStyle === st.id
-                                        ? 'bg-cyan-500 text-slate-950 border-cyan-400 font-bold shadow'
-                                        : 'border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-cyan-500/60 hover:text-cyan-400'"
-                                    x-text="st.label"></button>
-                        </template>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <div class="inline-flex flex-wrap items-center gap-1 pr-2 border-r border-slate-300 dark:border-slate-700">
+                            <button type="button" @click.prevent="setMapPreset('indonesia')"
+                                    class="px-2 py-1 rounded-md border border-slate-300 dark:border-slate-700 text-[11px] text-slate-600 dark:text-slate-300 hover:border-cyan-500/60 hover:text-cyan-400 transition-all cursor-pointer">
+                                Indonesia
+                            </button>
+                            <button type="button" @click.prevent="setMapPreset('jakarta')"
+                                    class="px-2 py-1 rounded-md border border-slate-300 dark:border-slate-700 text-[11px] text-slate-600 dark:text-slate-300 hover:border-cyan-500/60 hover:text-cyan-400 transition-all cursor-pointer">
+                                Jakarta
+                            </button>
+                            <button type="button" @click.prevent="setMapPreset('global')"
+                                    class="px-2 py-1 rounded-md border border-slate-300 dark:border-slate-700 text-[11px] text-slate-600 dark:text-slate-300 hover:border-cyan-500/60 hover:text-cyan-400 transition-all cursor-pointer">
+                                Global
+                            </button>
+                            <button type="button" @click.prevent="loadRadarMap({ fitFilter: false })"
+                                    class="px-2 py-1 rounded-md border border-emerald-500/40 bg-emerald-500/10 text-[11px] text-emerald-600 dark:text-hudemerald hover:bg-emerald-500/20 transition-all cursor-pointer">
+                                Sinkron
+                            </button>
+                        </div>
+                        <div class="inline-flex flex-wrap items-center gap-1">
+                            <template x-for="st in [
+                                { id: 'google', label: 'Google Maps' },
+                                { id: 'hybrid', label: 'Satelit Hybrid' },
+                                { id: 'dark', label: 'Dark Modern' },
+                                { id: 'classic', label: 'Radar Lama' }
+                            ]" :key="st.id">
+                                <button type="button"
+                                        @click.prevent="setMapStyle(st.id)"
+                                        class="px-2.5 py-1 rounded-md border text-[11px] transition-all cursor-pointer"
+                                        :class="mapStyle === st.id
+                                            ? 'bg-cyan-500 text-slate-950 border-cyan-400 font-bold shadow'
+                                            : 'border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-cyan-500/60 hover:text-cyan-400'"
+                                        x-text="st.label"></button>
+                            </template>
+                        </div>
                     </div>
+                </div>
+                <div class="px-4 py-1.5 border-b border-slate-200/70 dark:border-cyan-500/10 bg-slate-950/30 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                    <div class="flex flex-wrap items-center gap-3">
+                        <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-400 inline-block"></span> Online</span>
+                        <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-400 inline-block"></span> Favorit</span>
+                        <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-red-500 inline-block"></span> Offline</span>
+                        <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-cyan-400 inline-block"></span> Klaster Area (klik untuk zoom)</span>
+                    </div>
+                    <span x-text="mapMode === 'clusters' ? 'Mode Klaster Regional • Zoom masuk untuk pin individu' : 'Mode Pin Individu (' + mapPointsCount.toLocaleString('id-ID') + ' pin)'"></span>
                 </div>
                 <div id="tactical-map"
                      :class="mapStyle === 'classic' ? 'map-style-classic' : ''"
@@ -2540,9 +2583,18 @@ function commandCenter(config) {
         leafletMap: null,
         leafletLayer: null,
         leafletTile: null,
+        mapClusterLayer: null,
         mapStyle: ['google', 'hybrid', 'dark', 'classic'].includes(localStorage.getItem('cctv_map_style')) ? localStorage.getItem('cctv_map_style') : 'google',
         mapPointsById: {},
         mapPointsCount: 0,
+        mapTotalWithGps: 0,
+        mapTotalWithoutGps: 0,
+        mapInViewport: 0,
+        mapMode: 'points',
+        mapLoading: false,
+        mapMoveTimer: null,
+        mapAbortController: null,
+        mapPendingFocusCam: null,
         toast: { visible: false, message: '', type: 'info' },
         form: {
             camera_code: '', name: '', category: 'Publik', region: '', source_portal: '',
@@ -3186,7 +3238,7 @@ function commandCenter(config) {
 
         onFilterChanged() {
             if (this.viewMode === 'map') {
-                this.loadRadarMap();
+                this.loadRadarMap({ fitFilter: true });
             }
             this.fetchCameras(1);
         },
@@ -3935,17 +3987,57 @@ function commandCenter(config) {
             this.leafletTile.addTo(this.leafletMap);
         },
 
-        async loadRadarMap() {
+        setMapPreset(preset) {
+            if (!this.leafletMap) return;
+            if (preset === 'indonesia') {
+                this.leafletMap.setView([-2.5, 118.0], 5);
+            } else if (preset === 'jakarta') {
+                this.leafletMap.setView([-6.2, 106.82], 11);
+            } else if (preset === 'global') {
+                this.leafletMap.setView([15, 20], 2);
+            }
+        },
+
+        async loadRadarMap({ fromViewport = false, fitFilter = false } = {}) {
             if (!window.L) return;
             if (!this.leafletMap) {
-                this.leafletMap = L.map('tactical-map', { zoomControl: true }).setView([-6.2, 106.82], 11);
+                this.leafletMap = L.map('tactical-map', {
+                    zoomControl: true,
+                    worldCopyJump: true,
+                    minZoom: 2,
+                }).setView([-2.5, 118.0], 5);
                 this.updateMapTileLayer();
                 this.leafletLayer = L.markerClusterGroup({ chunkedLoading: true });
+                this.mapClusterLayer = L.layerGroup();
                 this.leafletMap.addLayer(this.leafletLayer);
+                this.leafletMap.addLayer(this.mapClusterLayer);
+                this.leafletMap.on('moveend', () => {
+                    if (this.viewMode !== 'map') return;
+                    clearTimeout(this.mapMoveTimer);
+                    this.mapMoveTimer = setTimeout(() => {
+                        this.loadRadarMap({ fromViewport: true });
+                    }, 250);
+                });
             }
             setTimeout(() => this.leafletMap.invalidateSize(), 150);
 
+            if (this.mapAbortController) {
+                this.mapAbortController.abort();
+            }
+            this.mapAbortController = new AbortController();
+            this.mapLoading = true;
+
             try {
+                const hasActiveFilter = (
+                    (this.filters.category && this.filters.category !== 'ALL' && this.filters.category !== 'Semua') ||
+                    (this.filters.source_portal && this.filters.source_portal !== 'ALL') ||
+                    (this.filters.country && this.filters.country !== 'ALL') ||
+                    (this.filters.region && this.filters.region !== 'ALL') ||
+                    (this.filters.status && this.filters.status !== 'ALL') ||
+                    (this.filters.q && this.filters.q.trim() !== '')
+                );
+                const shouldFitFilter = !fromViewport && (fitFilter || hasActiveFilter) && !this.mapPendingFocusCam;
+
                 const params = new URLSearchParams({
                     category: this.filters.category,
                     source_portal: this.filters.source_portal,
@@ -3953,16 +4045,90 @@ function commandCenter(config) {
                     region: this.filters.region,
                     status: this.filters.status,
                     q: this.filters.q,
+                    cluster: '1',
+                    zoom: String(this.leafletMap.getZoom()),
                 });
+
+                if (shouldFitFilter) {
+                    params.set('include_bounds', '1');
+                } else {
+                    const b = this.leafletMap.getBounds();
+                    const clampLat = (v) => Math.max(-90, Math.min(90, v));
+                    const clampLng = (v) => Math.max(-180, Math.min(180, v));
+                    params.set('south', clampLat(b.getSouth()).toFixed(6));
+                    params.set('west', clampLng(b.getWest()).toFixed(6));
+                    params.set('north', clampLat(b.getNorth()).toFixed(6));
+                    params.set('east', clampLng(b.getEast()).toFixed(6));
+                }
+
                 const res = await fetch(`${this.baseUrl}/api/cameras/map-points?` + params.toString(), {
                     headers: { 'Accept': 'application/json' },
+                    signal: this.mapAbortController.signal,
                 });
                 if (!res.ok) throw new Error('Gagal memuat titik GPS radar');
                 const json = await res.json();
+                const meta = json.meta || {};
+                this.mapMode = json.mode || meta.mode || 'points';
+                this.mapTotalWithGps = Number(meta.total_with_gps ?? (json.points || []).length);
+                this.mapTotalWithoutGps = Number(meta.total_without_gps ?? 0);
+                this.mapInViewport = Number(meta.in_viewport ?? (json.points || []).length);
+
+                this.leafletLayer.clearLayers();
+                this.mapClusterLayer.clearLayers();
+                this.mapPointsById = {};
+
+                if (shouldFitFilter && json.bounds && json.bounds.min_lat !== undefined) {
+                    const b = json.bounds;
+                    this.leafletMap.fitBounds(
+                        [[b.min_lat, b.min_lng], [b.max_lat, b.max_lng]],
+                        { padding: [35, 35], maxZoom: 14 }
+                    );
+                }
+
+                if (this.mapMode === 'clusters') {
+                    const clusters = json.clusters || [];
+                    this.mapPointsCount = 0;
+
+                    for (const c of clusters) {
+                        const total = Number(c.count || 0);
+                        const online = Number(c.online_count || 0);
+                        const offline = Number(c.offline_count || 0);
+                        const ratio = total > 0 ? online / total : 1;
+                        const borderColor = ratio >= 0.8 ? '#4ADE80' : (ratio >= 0.4 ? '#F59E0B' : '#EF4444');
+                        const glowColor = ratio >= 0.8 ? 'rgba(74,222,128,0.45)' : (ratio >= 0.4 ? 'rgba(245,158,11,0.45)' : 'rgba(239,68,68,0.45)');
+                        const size = total >= 1000 ? 48 : (total >= 100 ? 42 : 36);
+                        const label = total >= 1000 ? (total / 1000).toFixed(1).replace(/\.0$/, '') + 'k' : total.toLocaleString('id-ID');
+
+                        const clusterIcon = L.divIcon({
+                            className: 'cctv-cluster-marker',
+                            iconSize: [size, size],
+                            iconAnchor: [size / 2, size / 2],
+                            html: '<div style="width:' + size + 'px;height:' + size + 'px;border-radius:9999px;background:rgba(5,10,20,0.9);border:2px solid ' + borderColor + ';box-shadow:0 0 14px ' + glowColor + ';display:flex;align-items:center;justify-content:center;color:#F8FAFC;font-family:monospace;font-size:11px;font-weight:700;">' + label + '</div>',
+                        });
+
+                        const marker = L.marker([c.lat, c.lng], { icon: clusterIcon });
+                        const regionLabel = String(c.sample_region || 'Area Kamera').replace(/[<>&"']/g, '');
+                        marker.bindTooltip(
+                            '<div style="font-family:monospace;font-size:11px;">' +
+                            '<strong>' + regionLabel + '</strong><br>' +
+                            total.toLocaleString('id-ID') + ' kamera (' + online.toLocaleString('id-ID') + ' online, ' + offline.toLocaleString('id-ID') + ' offline)' +
+                            '</div>',
+                            { direction: 'top', offset: [0, -size / 2] }
+                        );
+                        marker.on('click', () => {
+                            if (Math.abs(c.max_lat - c.min_lat) < 0.0005 && Math.abs(c.max_lng - c.min_lng) < 0.0005) {
+                                this.leafletMap.setView([c.lat, c.lng], Math.min(this.leafletMap.getZoom() + 3, 14));
+                            } else {
+                                this.leafletMap.fitBounds([[c.min_lat, c.min_lng], [c.max_lat, c.max_lng]], { padding: [40, 40], maxZoom: 13 });
+                            }
+                        });
+                        this.mapClusterLayer.addLayer(marker);
+                    }
+                    return;
+                }
+
                 const pts = json.points || [];
                 this.mapPointsCount = pts.length;
-                this.mapPointsById = {};
-                this.leafletLayer.clearLayers();
 
                 const makeCctvIcon = (borderColor, glowColor) => L.divIcon({
                     className: 'cctv-map-marker',
@@ -3980,7 +4146,7 @@ function commandCenter(config) {
                     offline: makeCctvIcon('#EF4444', 'rgba(239,68,68,0.55)'),
                 };
 
-                const bounds = [];
+                let pendingMarker = null;
                 for (const p of pts) {
                     this.mapPointsById[p.id] = p;
                     const icon = p.status === 'Offline' ? icons.offline : (p.is_pinned ? icons.pinned : icons.online);
@@ -4002,13 +4168,23 @@ function commandCenter(config) {
                         '+ COMMAND</button></div></div>'
                     );
                     this.leafletLayer.addLayer(marker);
-                    bounds.push([p.latitude, p.longitude]);
+                    if (this.mapPendingFocusCam && Number(this.mapPendingFocusCam.id) === Number(p.id)) {
+                        pendingMarker = marker;
+                    }
                 }
-                if (bounds.length > 0) {
-                    this.leafletMap.fitBounds(bounds, { padding: [30, 30], maxZoom: 15 });
+
+                if (pendingMarker) {
+                    setTimeout(() => {
+                        pendingMarker.openPopup();
+                    }, 120);
+                    this.mapPendingFocusCam = null;
                 }
             } catch (e) {
-                this.showToast(e.message, 'error');
+                if (e.name !== 'AbortError') {
+                    this.showToast(e.message, 'error');
+                }
+            } finally {
+                this.mapLoading = false;
             }
         },
 
@@ -4125,10 +4301,12 @@ function commandCenter(config) {
 
         focusOnRadarMap(cam) {
             if (!cam || !cam.latitude || !cam.longitude) return;
+            this.mapPendingFocusCam = cam;
             this.switchMode('map');
             setTimeout(() => {
                 if (this.leafletMap) {
                     this.leafletMap.setView([cam.latitude, cam.longitude], 17);
+                    this.loadRadarMap({ fromViewport: true });
                 }
             }, 350);
         },
